@@ -25,6 +25,7 @@ from jarvis.memory.commands import resolve_memory_command
 from jarvis.memory.context import chat_context
 from jarvis.memory.suggestions import list_suggestions, review_suggestion, suggest_from_dialogue
 from jarvis.ollama import OllamaClient, OllamaError
+from jarvis.model_router import ModelRouter
 from jarvis.researcher import WebResearcher
 from jarvis.tool_registry import ToolRegistry, run_tool_chat, run_tool_chat_stream
 from jarvis.tools import WindowsToolError, WindowsTools
@@ -128,6 +129,7 @@ def make_handler(
     researcher: WebResearcher | None = None,
 ) -> type[BaseHTTPRequestHandler]:
     ollama = client or OllamaClient(settings)
+    model_router = ModelRouter(settings)
     project_root = Path(__file__).resolve().parents[2]
     memories = memory or MemoryStore(
         os.getenv("JARVIS_MEMORY_DB", str(project_root / "data" / "jarvis.sqlite3"))
@@ -399,7 +401,7 @@ def make_handler(
             if request.path == "/coding/catalog" and not request.query:
                 from jarvis import coding
 
-                model = coding.client_for(settings).settings.model
+                model = coding.client_for(settings, model_router).settings.model
                 try:
                     installed = model in ollama.list_models()
                 except OllamaError:
@@ -1160,7 +1162,7 @@ def make_handler(
                 try:
                     enabled, plugins = coding.validate(payload["coding"])
                     if enabled:
-                        coding_client = coding.client_for(settings)
+                        coding_client = coding.client_for(settings, model_router)
                         messages[0]["content"] = messages[0]["content"].replace(
                             f"модель {settings.model}.", f"модель {coding_client.settings.model}.")
                         messages[0]["content"] += coding.CODING_PROMPT
