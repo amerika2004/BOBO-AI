@@ -5,23 +5,29 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from jarvis.memory import MemoryStore
-from jarvis.voice.manager import (
-    DeviceSwitchRequested,
-    VoiceManager,
-    contains_wake_word,
-    explicit_forget_text,
-    explicit_memory_text,
-    explicit_preference_delete_number,
-    explicit_preference_statement,
-    is_forget_recall_query,
-    is_interrupt_phrase,
-    is_memory_recall_query,
-    is_preference_query,
-    is_stop_command,
-    strip_wake_prefix,
-)
+try:
+    from jarvis.voice.manager import (
+        DeviceSwitchRequested,
+        VoiceManager,
+        contains_wake_word,
+        explicit_forget_text,
+        explicit_memory_text,
+        explicit_preference_delete_number,
+        explicit_preference_statement,
+        is_forget_recall_query,
+        is_interrupt_phrase,
+        is_memory_recall_query,
+        is_preference_query,
+        is_stop_command,
+        strip_wake_prefix,
+    )
+except ImportError as exc:
+    _VOICE_IMPORT_ERROR = exc
+else:
+    _VOICE_IMPORT_ERROR = None
 
 
+@unittest.skipIf(_VOICE_IMPORT_ERROR is not None, f"optional voice stack unavailable: {_VOICE_IMPORT_ERROR}")
 class WakePrefixTests(unittest.TestCase):
     def test_wake_word_matches_as_a_separate_word(self):
         self.assertTrue(contains_wake_word("да, Бобо"))
@@ -44,6 +50,7 @@ class WakePrefixTests(unittest.TestCase):
         self.assertEqual(strip_wake_prefix("Бобоай."), "")
 
 
+@unittest.skipIf(_VOICE_IMPORT_ERROR is not None, f"optional voice stack unavailable: {_VOICE_IMPORT_ERROR}")
 class InterruptTests(unittest.TestCase):
     def test_non_stop_words_interrupt_speech(self):
         self.assertTrue(is_interrupt_phrase("хватит"))
@@ -53,6 +60,7 @@ class InterruptTests(unittest.TestCase):
         self.assertFalse(is_interrupt_phrase("Продолжай, пожалуйста"))
 
 
+@unittest.skipIf(_VOICE_IMPORT_ERROR is not None, f"optional voice stack unavailable: {_VOICE_IMPORT_ERROR}")
 class StopCommandTests(unittest.TestCase):
     def test_stop_commands_are_recognized(self):
         for text in ("стоп", "Остановись!", "выключи микрофон", "прекрати слушать"):
@@ -64,6 +72,7 @@ class StopCommandTests(unittest.TestCase):
         self.assertFalse(is_stop_command("хватит говорить"))
 
 
+@unittest.skipIf(_VOICE_IMPORT_ERROR is not None, f"optional voice stack unavailable: {_VOICE_IMPORT_ERROR}")
 class ExplicitMemoryCommandTests(unittest.TestCase):
     def test_requires_explicit_remember_prefix_and_returns_literal_content(self):
         self.assertEqual(
@@ -227,6 +236,7 @@ class ExplicitMemoryCommandTests(unittest.TestCase):
             self.assertEqual(items[0].content, "Я предпочитаю короткие ответы.")
 
 
+@unittest.skipIf(_VOICE_IMPORT_ERROR is not None, f"optional voice stack unavailable: {_VOICE_IMPORT_ERROR}")
 class StartupStatusTests(unittest.TestCase):
     def test_status_reports_model_and_default_microphone_for_console(self):
         manager = object.__new__(VoiceManager)
@@ -241,6 +251,7 @@ class StartupStatusTests(unittest.TestCase):
         self.assertEqual(status, (True, "Test Microphone"))
 
 
+@unittest.skipIf(_VOICE_IMPORT_ERROR is not None, f"optional voice stack unavailable: {_VOICE_IMPORT_ERROR}")
 class ConversationPersistenceTests(unittest.TestCase):
     def test_reply_saves_user_and_assistant_messages_and_runtime_context(self):
         class Memory:
@@ -287,6 +298,7 @@ class ConversationPersistenceTests(unittest.TestCase):
         self.assertIn("Не выдумывай факты", manager.client.messages[0]["content"])
 
 
+@unittest.skipIf(_VOICE_IMPORT_ERROR is not None, f"optional voice stack unavailable: {_VOICE_IMPORT_ERROR}")
 class DeviceSwitchTests(unittest.TestCase):
     def test_selecting_device_requests_stream_reopen(self):
         manager = object.__new__(VoiceManager)
