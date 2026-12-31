@@ -2,12 +2,10 @@
 from __future__ import annotations
 
 import hashlib
-from dataclasses import replace
 from importlib.metadata import entry_points
 from pathlib import Path
 
 from jarvis import coding_docs
-from jarvis.ollama import OllamaClient
 
 BUILTINS = {
     "language_docs": {"title": "Справочники языков", "description": "Локальные главы официальной документации."},
