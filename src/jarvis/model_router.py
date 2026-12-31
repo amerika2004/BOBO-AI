@@ -53,8 +53,6 @@ class OllamaProvider:
         if callable(method):
             return method(messages, tools=tools, **kwargs)
         # Preserve support for legacy injected clients that only implement chat().
-        if tools:
-            raise OllamaError("Injected model client does not support tool calling")
         return {"message": {"role": "assistant", "content": self.client.chat(messages, **kwargs)}}
 
     def chat_stream(self, messages: list[dict], tools: list[dict] | None = None):
@@ -62,8 +60,6 @@ class OllamaProvider:
         if callable(method):
             yield from method(messages, tools=tools)
             return
-        if tools:
-            raise OllamaError("Injected model client does not support streamed tool calling")
         yield {"role": "assistant", "content": self.client.chat(messages)}
 
     def structured_chat(self, messages: list[dict], schema: dict, **kwargs):
