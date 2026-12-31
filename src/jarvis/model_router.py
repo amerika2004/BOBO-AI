@@ -43,8 +43,26 @@ class OllamaProvider:
     def model(self) -> str:
         return self.settings.model
 
+    def chat(self, messages: list[dict], **kwargs):
+        return self.client.chat(messages, **kwargs)
+
+    def chat_response(self, messages: list[dict], tools: list[dict] | None = None, **kwargs):
+        return self.client.chat_response(messages, tools=tools, **kwargs)
+
+    def chat_stream(self, messages: list[dict], tools: list[dict] | None = None):
+        return self.client.chat_stream(messages, tools=tools)
+
+    def structured_chat(self, messages: list[dict], schema: dict, **kwargs):
+        return self.client.structured_chat(messages, schema, **kwargs)
+
+    def embed(self, texts: list[str], timeout: float | None = None):
+        return self.client.embed(texts, timeout=timeout)
+
+    def list_models(self):
+        return self.client.list_models()
+
     def __getattr__(self, name):
-        # Keep compatibility while the runtime migrates to the provider contract.
+        # Preserve access to Ollama-specific extensions during migration.
         return getattr(self.client, name)
 
 
