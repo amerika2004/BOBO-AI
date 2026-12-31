@@ -48,6 +48,7 @@ SYSTEM_PROMPT = (
 )
 USER_TOOL_NAMES = {
     "web_research",
+    "web_fetch",
     "memory_search",
     "task_list",
     "task_create",

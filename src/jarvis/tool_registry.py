@@ -23,6 +23,7 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
     {"type": "function", "function": {"name": "list_directory", "description": "Посмотреть содержимое каталога в разрешённых корнях.", "parameters": {"type": "object", "properties": {"path": _string("path", "Путь к каталогу"), "limit": {"type": "integer", "minimum": 1, "maximum": 100}}, "required": ["path"]}}},
     {"type": "function", "function": {"name": "read_text_file", "description": "Прочитать текстовый файл в разрешённом корне.", "parameters": {"type": "object", "properties": {"path": _string("path", "Путь к текстовому файлу")}, "required": ["path"]}}},
     {"type": "function", "function": {"name": "web_research", "description": "Найти актуальную информацию в интернете и прочитать найденные страницы.", "parameters": {"type": "object", "properties": {"query": _string("query", "Поисковый запрос")}, "required": ["query"]}}},
+    {"type": "function", "function": {"name": "web_fetch", "description": "Открыть и прочитать конкретную публичную веб-страницу по URL из источника или запроса пользователя.", "parameters": {"type": "object", "properties": {"url": _string("url", "Полный публичный URL страницы")}, "required": ["url"]}}},
     {"type": "function", "function": {"name": "memory_search", "description": "Найти ранее сохранённые сведения о пользователе и проектах.", "parameters": {"type": "object", "properties": {"query": _string("query", "Что искать в памяти"), "limit": {"type": "integer", "minimum": 1, "maximum": 20}}, "required": ["query"]}}},
     {"type": "function", "function": {"name": "jarvis_health", "description": "Проверить локальный BoboAI, Ollama, микрофон, голосовые модели и базу памяти.", "parameters": {"type": "object", "properties": {}, "required": []}}},
     {"type": "function", "function": {"name": "recent_event_errors", "description": "Прочитать последние ошибки и критические события журнала Windows.", "parameters": {"type": "object", "properties": {"log": {"type": "string", "enum": ["System", "Application"]}, "limit": {"type": "integer", "minimum": 1, "maximum": 20}}, "required": []}}},
@@ -132,6 +133,8 @@ class ToolRegistry:
         if name == "web_research" and set(arguments) == {"query"} and isinstance(arguments["query"], str):
             results, pages = self.researcher.research(arguments["query"], limit=5)
             return {"results": [asdict(item) for item in results], "pages": [asdict(page) for page in pages]}
+        if name == "web_fetch" and set(arguments) == {"url"} and isinstance(arguments["url"], str):
+            return asdict(self.researcher.fetch(arguments["url"]))
         if name == "memory_search" and set(arguments) <= {"query", "limit"} and isinstance(arguments.get("query"), str):
             return {"items": [asdict(item) for item in self.memory.search_memories(arguments["query"], limit=int(arguments.get("limit", 10)))]}
         if name == "jarvis_health" and not arguments:

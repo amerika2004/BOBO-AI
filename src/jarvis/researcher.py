@@ -214,24 +214,48 @@ class WebResearcher:
         return unique
 
     def fetch(self, url: str) -> ResearchPage:
-        if not self._is_public_url(url):
+        current_url = url
+        if not self._is_public_url(current_url):
             raise ResearchError("Only public HTTP(S) pages can be fetched")
-        self._require_public_dns(url)
-        request = urllib.request.Request(
-            url,
-            headers={"User-Agent": USER_AGENT, "Accept": "text/html,text/plain"},
-        )
         opener = urllib.request.build_opener(_NoRedirectHandler())
-        try:
-            with opener.open(request, timeout=self.timeout_seconds) as response:
+        body = b""
+        final_url = current_url
+        for redirect_count in range(6):
+            if not self._is_public_url(current_url):
+                raise ResearchError("Redirect target is not a public HTTP(S) URL")
+            self._require_public_dns(current_url)
+            request = urllib.request.Request(
+                current_url,
+                headers={"User-Agent": USER_AGENT,
+                         "Accept": "text/html,text/plain,application/json,application/xhtml+xml,text/markdown"},
+            )
+            try:
+                response = opener.open(request, timeout=self.timeout_seconds)
+            except urllib.error.HTTPError as exc:
+                location = exc.headers.get("Location", "")
+                if exc.code in {301, 302, 303, 307, 308} and location:
+                    exc.close()
+                    if redirect_count == 5:
+                        raise ResearchError("Page exceeded the redirect limit")
+                    current_url = self._redirect_target(current_url, location)
+                    continue
+                raise ResearchError(f"Page returned HTTP {exc.code}") from exc
+            except (OSError, urllib.error.URLError, TimeoutError) as exc:
+                raise ResearchError(f"Page could not be read: {exc}") from exc
+            with response:
                 if response.status != 200:
                     raise ResearchError(f"Page returned HTTP {response.status}")
-                if response.headers.get_content_type() not in {"text/html", "text/plain"}:
-                    raise ResearchError("Only HTML and plain text pages can be read")
+                content_type = response.headers.get_content_type()
+                if content_type not in {
+                    "text/html", "text/plain", "application/json",
+                    "application/xhtml+xml", "text/markdown",
+                }:
+                    raise ResearchError("Unsupported page content type")
                 body = response.read(MAX_PAGE_BYTES + 1)
                 final_url = response.geturl()
-        except (OSError, urllib.error.URLError, TimeoutError) as exc:
-            raise ResearchError(f"Page could not be read: {exc}") from exc
+            break
+        else:
+            raise ResearchError("Page exceeded the redirect limit")
         if len(body) > MAX_PAGE_BYTES:
             raise ResearchError("Page exceeded the 1 MB read limit")
         parser = _PageTextParser()
@@ -245,6 +269,13 @@ class WebResearcher:
             retrieved_at=datetime.now(UTC).isoformat(timespec="seconds"),
             content=content,
         )
+
+    @classmethod
+    def _redirect_target(cls, current_url: str, location: str) -> str:
+        target = urllib.parse.urljoin(current_url, location)
+        if not cls._is_public_url(target):
+            raise ResearchError("Redirect target is not a public HTTP(S) URL")
+        return target
 
     def research(self, query: str, limit: int = 5) -> tuple[list[SearchResult], list[ResearchPage]]:
         results = self.search(query, limit)

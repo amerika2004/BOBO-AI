@@ -73,3 +73,18 @@ class ResearchSafetyAndRoutingTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+    def test_redirect_target_rejects_private_networks(self):
+        from jarvis.researcher import WebResearcher
+
+        with self.assertRaises(ResearchError):
+            WebResearcher._redirect_target("https://example.com/start", "http://127.0.0.1/admin")
+
+    def test_redirect_target_resolves_relative_locations(self):
+        from jarvis.researcher import WebResearcher
+
+        self.assertEqual(
+            WebResearcher._redirect_target("https://example.com/docs/start", "../api"),
+            "https://example.com/api",
+        )
