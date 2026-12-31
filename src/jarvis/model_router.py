@@ -69,9 +69,13 @@ class OllamaProvider:
 class ModelRouter:
     """Build and cache providers for named model roles."""
 
-    def __init__(self, settings: Settings):
+    def __init__(self, settings: Settings, *, primary_client: OllamaClient | None = None):
         self.settings = settings
         self._providers: dict[str, OllamaProvider] = {}
+        if primary_client is not None:
+            if primary_client.settings != settings:
+                raise ValueError("Primary client settings must match router settings")
+            self._providers["primary"] = OllamaProvider(primary_client)
 
     def provider(self, role: str = "primary") -> OllamaProvider:
         if role not in {"primary", "coding"}:
