@@ -56,6 +56,17 @@ class ModelRouterTests(unittest.TestCase):
         self.assertIs(router.primary.client, client)
         self.assertIs(router.primary, router.provider("primary"))
 
+
+    def test_primary_route_accepts_legacy_client_without_settings_attribute(self):
+        settings = Settings()
+        client = Mock(spec=["chat", "chat_response", "chat_stream", "structured_chat", "embed", "list_models"])
+
+        router = ModelRouter(settings, primary_client=client)
+
+        self.assertIs(router.primary.client, client)
+        self.assertEqual(router.primary.settings, settings)
+        self.assertEqual(router.primary.model, settings.model)
+
     def test_unknown_role_is_rejected(self):
         with self.assertRaises(ValueError):
             ModelRouter(Settings()).provider("vision")
