@@ -689,6 +689,7 @@ def make_handler(
                     self._send_json(401, {"error": "invalid_developer_code", "detail": "Код разработчика не подошёл."})
                     return
                 accounts.set_role(self.jarvis_user["id"], "developer")
+                clear_auth_attempts(self.client_address[0])
                 self._send_json(200, {"user": accounts.get_user(self.jarvis_user["id"])})
                 return
             if not self._require_auth():
