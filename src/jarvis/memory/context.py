@@ -22,7 +22,7 @@ def project_location(root, name):
     return None
 
 
-def chat_context(store, query, conversation_id, client=None, *, project_root=None):
+def chat_context(store, query, conversation_id, client=None, *, embedding_client=None, project_root=None):
     """Use durable records and optional local project sources, never past dialogue excerpts."""
     session = getattr(store, "_session", None)
     if not callable(session):
@@ -34,7 +34,8 @@ def chat_context(store, query, conversation_id, client=None, *, project_root=Non
         return ""
     project = row["project"]
     from jarvis.community import shared_context, style_context
-    context = (memory_context(store, query, client=client, project=project)
+    retrieval_client = embedding_client if embedding_client is not None else client
+    context = (memory_context(store, query, client=retrieval_client, project=project)
                + style_context(store) + shared_context(store, query))
     location = project_location(project_root, project) if project_root is not None else None
     if location is not None:
@@ -45,7 +46,7 @@ def chat_context(store, query, conversation_id, client=None, *, project_root=Non
             key = hashlib.sha256(str(location).encode()).hexdigest()[:16]
             index = store.path.with_name(f"project_{key}_index.sqlite3")
         try:
-            context += source_context(location, index, query, client=client)
+            context += source_context(location, index, query, client=retrieval_client)
         except (OSError, ValueError, __import__("sqlite3").Error):
             # Conversation remains available if project files cannot be indexed.
             pass
