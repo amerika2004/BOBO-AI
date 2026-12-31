@@ -1172,20 +1172,30 @@ def make_handler(
                     self._send_invalid(exc)
                     return
                 if enabled:
+                    coding_registry = tool_registry.for_scope(
+                        self.user_memory,
+                        None if self.jarvis_user["role"] == "developer" else USER_TOOL_NAMES,
+                        owner_id=self.jarvis_user["id"],
+                    )
                     if "application/x-ndjson" in self.headers.get("Accept", ""):
-                        self._stream_coding_chat(messages, conversation_id, payload["message"],
-                                                 coding_client, plugins, context_options)
+                        self._stream_coding_chat(
+                            messages, conversation_id, payload["message"], coding_client,
+                            plugins, context_options, coding_registry,
+                        )
                         return
                     try:
                         messages[0]["content"] += coding.context(payload["message"], plugins, **context_options)
-                        reply = coding_client.chat(messages)
+                        reply, tool_events = run_tool_chat(
+                            coding_client, messages, coding_registry,
+                            conversation_id=conversation_id,
+                        )
                     except OllamaError as exc:
                         self._send_json(502, {"error": "coding_model_unavailable", "detail": str(exc)})
                         return
                     self.user_memory.add_message(conversation_id, "user", payload["message"])
                     self.user_memory.add_message(conversation_id, "assistant", reply or "Ответ пуст.")
                     self._send_json(200, {"reply": reply, "model": coding_client.settings.model,
-                                          "conversation_id": conversation_id, "tool_events": []})
+                                          "conversation_id": conversation_id, "tool_events": tool_events})
                     return
             suggest_from_dialogue(self.user_memory, ollama, payload["message"])
             if "application/x-ndjson" in self.headers.get("Accept", ""):
@@ -1234,7 +1244,7 @@ def make_handler(
                 },
             )
 
-        def _stream_coding_chat(self, messages, conversation_id, message, client, plugins, context_options):
+        def _stream_coding_chat(self, messages, conversation_id, message, client, plugins, context_options, registry):
             self.send_response(200)
             self.send_header("Content-Type", "application/x-ndjson; charset=utf-8")
             self.send_header("Cache-Control", "no-store")
@@ -1252,15 +1262,21 @@ def make_handler(
                 emit({"type": "status", "text": "Подбираю материалы для задачи"})
                 messages[0]["content"] += coding.context(message, plugins, **context_options)
                 emit({"type": "status", "text": f"Ожидаю ответ {client.settings.model}"})
-                reply = ""
-                for part in client.chat_stream(messages):
-                    text = part.get("content", "")
-                    if text:
-                        reply += text
-                        emit({"type": "token", "text": text})
+                reply, tool_events = "", []
+                for kind, value in run_tool_chat_stream(
+                    client, messages, registry, conversation_id=conversation_id,
+                ):
+                    if kind == "token":
+                        reply += value
+                        emit({"type": "token", "text": value})
+                    elif kind == "tool":
+                        tool_events.append(value)
+                        emit({"type": "tool", "event": value})
+                    elif kind == "done":
+                        reply, tool_events = value
                 self.user_memory.add_message(conversation_id, "user", message)
                 self.user_memory.add_message(conversation_id, "assistant", reply or "Ответ пуст.")
-                emit({"type": "done", "reply": reply, "tool_events": [],
+                emit({"type": "done", "reply": reply, "tool_events": tool_events,
                       "conversation_id": conversation_id, "model": client.settings.model})
             except OllamaError as exc:
                 try:

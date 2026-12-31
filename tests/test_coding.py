@@ -52,3 +52,9 @@ class CodingTests(unittest.TestCase):
 
     def test_project_documentation_not_added_without_project_access(self):
         self.assertEqual(coding.context("Документация проекта", [], project_root=None), "")
+
+
+    def test_coding_prompt_exposes_agent_tools_and_web_access(self):
+        self.assertIn("web_research", coding.CODING_PROMPT)
+        self.assertIn("инструментами", coding.CODING_PROMPT)
+        self.assertNotIn("доступен только предоставленный контекст", coding.CODING_PROMPT)
