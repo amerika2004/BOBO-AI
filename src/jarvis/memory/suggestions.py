@@ -6,6 +6,7 @@ import json
 import re
 import threading
 
+from jarvis.memory.commands import is_memory_recall_query, is_preference_query
 from jarvis.memory.retrieval import _tokens
 
 
@@ -20,6 +21,8 @@ def _initialize(store):
 
 def suggest_from_dialogue(store, client, user_text):
     """Extract only facts explicitly supported by a quote from the user."""
+    if is_memory_recall_query(user_text) or is_preference_query(user_text):
+        return
     if len(user_text.strip()) < 15 or not re.search(
         r"\b(я|мне|меня|мой|моя|моё|мои|мы|наш|наша|проект|решили|договорились)\b",
         user_text, re.IGNORECASE,
