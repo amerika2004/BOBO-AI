@@ -1219,8 +1219,14 @@ def make_handler(
                 reply, command_name = memory_command
                 tool_events = [{"tool": command_name, "status": "completed"}]
             else:
-                messages[0]["content"] += chat_context(self.user_memory, payload["message"], conversation_id, client=ollama,
-                                                    project_root=project_root if self.jarvis_user["role"] == "developer" else None)
+                messages[0]["content"] += chat_context(
+                    self.user_memory,
+                    payload["message"],
+                    conversation_id,
+                    client=ollama,
+                    embedding_client=model_router.embeddings,
+                    project_root=project_root if self.jarvis_user["role"] == "developer" else None,
+                )
                 try:
                     request_registry = tool_registry.for_scope(
                         self.user_memory,
