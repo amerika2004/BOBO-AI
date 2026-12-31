@@ -75,7 +75,7 @@ class ModelRouterTests(unittest.TestCase):
         provider = ModelRouter(settings, primary_client=client).primary
 
         self.assertEqual(provider.chat_response([{"role": "user", "content": "hi"}], tools=[{"type": "function"}])["message"]["content"], "legacy reply")
-        self.assertEqual(list(provider.chat_stream([{"role": "user", "content": "hi"}]))[0]["content"], "legacy reply")
+        self.assertEqual(next(iter(provider.chat_stream([{"role": "user", "content": "hi"}])))["content"], "legacy reply")
         with self.assertRaises(RuntimeError):
             provider.embed(["text"])
         self.assertEqual(provider.list_models(), [])
