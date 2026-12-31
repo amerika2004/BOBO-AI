@@ -2,17 +2,18 @@ import unittest
 from unittest.mock import Mock, patch
 
 from jarvis.config import Settings
-from jarvis.model_router import ModelRouter, ModelProvider, OllamaProvider
+from jarvis.model_router import ModelProvider, ModelRouter, OllamaProvider
 
 
 class ModelRouterTests(unittest.TestCase):
     @patch("jarvis.model_router.OllamaClient")
     def test_primary_route_uses_default_model_and_caches_provider(self, client_type):
+        settings = Settings()
         client = Mock()
-        client.settings = Settings()
+        client.settings = settings
         client_type.return_value = client
 
-        router = ModelRouter(Settings())
+        router = ModelRouter(settings)
         first = router.primary
         second = router.provider("primary")
 
@@ -24,10 +25,14 @@ class ModelRouterTests(unittest.TestCase):
     @patch.dict("os.environ", {"JARVIS_CODING_MODEL": "coder:test", "JARVIS_CODING_TIMEOUT": "321"})
     @patch("jarvis.model_router.OllamaClient")
     def test_coding_route_has_separate_model_settings(self, client_type):
-        client = Mock()
-        client.settings = Settings()
-        client_type.return_value = client
         settings = Settings()
+        client = Mock()
+
+        def make_client(configured, **kwargs):
+            client.settings = configured
+            return client
+
+        client_type.side_effect = make_client
         router = ModelRouter(settings)
 
         provider = router.coding
