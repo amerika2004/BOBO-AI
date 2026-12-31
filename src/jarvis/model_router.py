@@ -139,7 +139,10 @@ class ModelRouter:
     def status(self) -> dict:
         """Report configured model roles against one live Ollama inventory read."""
         try:
-            installed = set(self.primary.list_models())
+            installed = {
+            name.removesuffix(":latest")
+            for name in self.primary.list_models()
+        }
         except (OllamaError, OSError, TimeoutError):
             return {
                 "ollama": False,
