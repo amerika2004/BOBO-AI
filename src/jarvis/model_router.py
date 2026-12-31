@@ -135,3 +135,29 @@ class ModelRouter:
     def embeddings(self) -> OllamaProvider:
         """Dedicated Ollama route for bge-m3 vector generation."""
         return self.provider("embeddings")
+
+    def status(self) -> dict:
+        """Report configured model roles against one live Ollama inventory read."""
+        try:
+            installed = set(self.primary.list_models())
+        except (OllamaError, OSError, TimeoutError):
+            return {
+                "ollama": False,
+                "models": {
+                    "primary": {"model": self.settings.model, "installed": None},
+                    "coding": {"model": os.getenv("JARVIS_CODING_MODEL", "qwen3-coder:30b").strip(), "installed": None},
+                    "embeddings": {"model": self.settings.embedding_model, "installed": None},
+                },
+            }
+        roles = {
+            "primary": self.settings.model,
+            "coding": os.getenv("JARVIS_CODING_MODEL", "qwen3-coder:30b").strip(),
+            "embeddings": self.settings.embedding_model,
+        }
+        return {
+            "ollama": True,
+            "models": {
+                role: {"model": model, "installed": bool(model) and model in installed}
+                for role, model in roles.items()
+            },
+        }
