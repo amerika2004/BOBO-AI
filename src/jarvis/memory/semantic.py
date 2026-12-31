@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import sqlite3
 import threading
 import time
 
@@ -60,7 +61,7 @@ def _index(store, client, model, key):
                         "INSERT OR REPLACE INTO memory_vectors(memory_id,model,fingerprint,vector) "
                         "SELECT id,?,?,? FROM memories WHERE id=? AND owner_id IS ?",
                         (model, fingerprint, json.dumps(vector), item.id, store.owner_id))
-    except (OSError, ValueError, RuntimeError):
+    except (OSError, ValueError, RuntimeError, sqlite3.Error):
         with _LOCK:
             _RETRY_AFTER[key] = time.monotonic() + 300
     finally:
