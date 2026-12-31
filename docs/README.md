@@ -4,7 +4,7 @@
 
 | Документ | Назначение |
 |---|---|
-| [ARCHITECTURE.md](ARCHITECTURE.md) | Структура модулей и архитектурные потоки |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Текущая структура модулей и архитектурные потоки |\n| [MODULAR_ARCHITECTURE.md](MODULAR_ARCHITECTURE.md) | Целевая архитектура самостоятельного ядра и подключаемых модулей |
 | [REQUIREMENTS.md](REQUIREMENTS.md) | Исходное полное техническое задание и целевые требования |
 | [STATUS.md](STATUS.md) | Единственный актуальный сводный статус реализации |
 | [ROADMAP.md](ROADMAP.md) | Порядок развития проекта |
