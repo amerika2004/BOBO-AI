@@ -235,5 +235,3 @@ BoboAI, искать публикации и копировать их в лич
 Дополнительные локальные Python-плагины можно подключить через группу entry points `boboai.context_plugins`. Имя entry point становится идентификатором плагина, а функция принимает строку запроса и возвращает строку контекста. Устанавливайте такие пакеты в окружение BoboAI и перезапускайте сервер. Подключайте только пакеты, которым доверяете.
 
 Режим формирует ответы и примеры кода. Автоматическое выполнение сгенерированного кода не включено.
-# BOBO-AI
-BoboAI — A self-hosted personal AI assistant powered by local LLMs, featuring intelligent memory, voice interaction, automation, and a modern web interface. Built for privacy, extensibility, and full control.
