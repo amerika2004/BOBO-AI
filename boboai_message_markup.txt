@@ -1,0 +1,246 @@
+﻿
+  D:\myLLM\interface\index.html:61:    .message { max-width: 800px; margin: 0 auto 22px; display: flex; gap: 14px; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
+> D:\myLLM\interface\index.html:62:    .avatar { width: 30px; height: 30px; flex: 0 0 30px; display: grid; place-items: center; border-radius: 50%; background: #393939; font-size: 13px; }
+> D:\myLLM\interface\index.html:63:    .message.user .avatar { background: #5b5b5b; }
+  D:\myLLM\interface\index.html:64:    .body { padding-top: 2px; min-width: 0; }
+  D:\myLLM\interface\index.html:65:    .activity { max-width: 800px; margin: 0 auto 10px; color: #a6a6a6; font-size: 13px; padding-left: 44px; }
+> D:\myLLM\interface\index.html:66:    #composer-wrap { padding: 14px 18px 22px; }
+  D:\myLLM\interface\index.html:67:    #composer { max-width: 800px; margin: auto; display: flex; align-items: flex-end; gap: 10px; background: #2f2f2f; border: 1px solid #484848; border-radius: 16px; padding: 9px 10px 9
+px 15px; }
+  D:\myLLM\interface\index.html:68:    textarea { flex: 1; resize: none; max-height: 200px; min-height: 26px; border: 0; outline: 0; color: inherit; background: transparent; font: inherit; line-height: 1.5; }
+  D:\myLLM\interface\index.html:89:    .message { max-width: 820px; gap: 15px; margin-bottom: 26px; line-height: 1.72; }
+> D:\myLLM\interface\index.html:90:    .avatar { width: 32px; height: 32px; flex-basis: 32px; color: #0a1520; background: linear-gradient(135deg, #a5e5ff, #9b9eff); font-weight: 700; box-shadow: 0 3px 16px #88cfff26; }
+> D:\myLLM\interface\index.html:91:    .message.user .avatar { color: #dce5f2; background: #263246; box-shadow: none; }
+> D:\myLLM\interface\index.html:92:    #composer-wrap { padding-bottom: max(22px, env(safe-area-inset-bottom)); }
+  D:\myLLM\interface\index.html:93:    #composer { background: rgba(27,36,51,.82); border-color: rgba(186,207,238,.16); border-radius: 19px; box-shadow: 0 16px 45px #0004, inset 0 1px 0 #ffffff08; backdrop-filter: blur(1
+8px); }
+  D:\myLLM\interface\index.html:94:    #composer:focus-within { border-color: rgba(139,216,255,.4); box-shadow: 0 16px 45px #0004, 0 0 0 3px rgba(139,216,255,.07); }
+  D:\myLLM\interface\index.html:266:
+> D:\myLLM\interface\index.html:267:.avatar {
+  D:\myLLM\interface\index.html:268:  width:35px;
+  D:\myLLM\interface\index.html:269:  height:35px;
+  D:\myLLM\interface\index.html:283:
+> D:\myLLM\interface\index.html:284:.message.user .avatar { border-radius:11px; }
+  D:\myLLM\interface\index.html:285:
+  D:\myLLM\interface\index.html:286:.activity {
+  D:\myLLM\interface\index.html:292:
+> D:\myLLM\interface\index.html:293:#composer-wrap {
+  D:\myLLM\interface\index.html:294:  padding:15px 24px 25px;
+  D:\myLLM\interface\index.html:295:}
+  D:\myLLM\interface\index.html:519:  .message { gap:10px; font-size:13px; margin-bottom:22px; }
+> D:\myLLM\interface\index.html:520:  .avatar { width:30px; height:30px; flex-basis:30px; }
+  D:\myLLM\interface\index.html:521:  .activity { padding-left:40px; }
+> D:\myLLM\interface\index.html:522:  #composer-wrap { padding:10px 10px max(12px,env(safe-area-inset-bottom)); }
+  D:\myLLM\interface\index.html:523:  #composer { min-height:56px; padding:8px 9px 8px 13px; border-radius:16px; }
+  D:\myLLM\interface\index.html:524:  #send { width:38px; height:38px; flex-basis:38px; }
+  D:\myLLM\interface\index.html:557:.message .body code { font-family:Consolas,monospace; background:#ffffff12; padding:2px 5px; border-radius:5px; }
+> D:\myLLM\interface\index.html:558:.code-card { margin:12px 0; border:1px solid #ffffff20; border-radius:12px; overflow:hidden; background:#080d18; }
+  D:\myLLM\interface\index.html:559:.code-toolbar { display:flex; justify-content:space-between; align-items:center; padding:8px 12px; background:#ffffff0b; color:#9eacc7; font-size:11px; letter-spacing:1px; }
+  D:\myLLM\interface\index.html:560:.code-toolbar button,.message-copy { border:1px solid #ffffff22; background:#ffffff0b; color:inherit; border-radius:7px; padding:5px 10px; cursor:pointer; font-size:12px; }
+> D:\myLLM\interface\index.html:561:.code-card pre { margin:0; padding:14px; overflow-x:auto; }
+> D:\myLLM\interface\index.html:562:.code-card pre code { background:none; padding:0; white-space:pre; }
+  D:\myLLM\interface\index.html:563:.message-copy { margin:8px 0 0 42px; opacity:.7; }
+  D:\myLLM\interface\index.html:564:.message-copy:hover,.code-toolbar button:hover { opacity:1; background:#ffffff18; }
+  D:\myLLM\interface\index.html:615:.message-reuse { margin-left:4px; }
+> D:\myLLM\interface\index.html:616:.code-card {
+  D:\myLLM\interface\index.html:617:  margin:15px 0;
+  D:\myLLM\interface\index.html:618:  border:1px solid #ffffff1c;
+  D:\myLLM\interface\index.html:626:}
+> D:\myLLM\interface\index.html:627:.code-card pre {
+  D:\myLLM\interface\index.html:628:  max-height:560px;
+  D:\myLLM\interface\index.html:629:  overflow:auto;
+  D:\myLLM\interface\index.html:631:}
+> D:\myLLM\interface\index.html:632:.code-card pre code {
+  D:\myLLM\interface\index.html:633:  font-size:12.5px;
+  D:\myLLM\interface\index.html:634:  line-height:1.65;
+  D:\myLLM\interface\index.html:636:}
+> D:\myLLM\interface\index.html:637:.code-card .hljs {
+  D:\myLLM\interface\index.html:638:  background:transparent;
+  D:\myLLM\interface\index.html:639:}
+  D:\myLLM\interface\index.html:641:  .message .body { font-size:13.5px; }
+> D:\myLLM\interface\index.html:642:  .code-card pre { max-height:420px; }
+  D:\myLLM\interface\index.html:643:  .message-copy { margin-left:38px; }
+  D:\myLLM\interface\index.html:644:}
+  D:\myLLM\interface\index.html:655:
+> D:\myLLM\interface\index.html:656:.message > .avatar {
+  D:\myLLM\interface\index.html:657:  grid-column: 1;
+  D:\myLLM\interface\index.html:658:  grid-row: 1;
+  D:\myLLM\interface\index.html:668:
+> D:\myLLM\interface\index.html:669:.message > .message-actions {
+  D:\myLLM\interface\index.html:670:  grid-column: 2;
+  D:\myLLM\interface\index.html:671:  grid-row: 2;
+  D:\myLLM\interface\index.html:679:
+> D:\myLLM\interface\index.html:680:.message .message-actions button.message-copy {
+  D:\myLLM\interface\index.html:681:  display: inline-flex !important;
+  D:\myLLM\interface\index.html:682:  flex: 0 0 auto !important;
+  D:\myLLM\interface\index.html:698:
+> D:\myLLM\interface\index.html:699:.message .message-actions button.message-copy:hover {
+  D:\myLLM\interface\index.html:700:  filter: brightness(1.2);
+  D:\myLLM\interface\index.html:701:}
+  D:\myLLM\interface\index.html:736:
+> D:\myLLM\interface\index.html:737:  .message .message-actions button.message-copy {
+  D:\myLLM\interface\index.html:738:    height: 32px;
+  D:\myLLM\interface\index.html:739:    min-height: 32px;
+  D:\myLLM\interface\index.html:770:/* Аватары */
+> D:\myLLM\interface\index.html:771:.message > .avatar {
+  D:\myLLM\interface\index.html:772:  width: 38px;
+  D:\myLLM\interface\index.html:773:  height: 38px;
+  D:\myLLM\interface\index.html:869:/* Код */
+> D:\myLLM\interface\index.html:870:.code-card {
+  D:\myLLM\interface\index.html:871:  margin: 16px 0;
+  D:\myLLM\interface\index.html:872:  border: 1px solid rgba(151, 181, 226, .19);
+  D:\myLLM\interface\index.html:883:
+> D:\myLLM\interface\index.html:884:.code-card pre {
+  D:\myLLM\interface\index.html:885:  padding: 16px 18px;
+  D:\myLLM\interface\index.html:886:  max-width: 100%;
+  D:\myLLM\interface\index.html:890:
+> D:\myLLM\interface\index.html:891:.code-card pre code {
+  D:\myLLM\interface\index.html:892:  font-size: 13px;
+  D:\myLLM\interface\index.html:893:  line-height: 1.65;
+  D:\myLLM\interface\index.html:896:/* Панель действий */
+> D:\myLLM\interface\index.html:897:.message > .message-actions {
+  D:\myLLM\interface\index.html:898:  padding-top: 2px;
+  D:\myLLM\interface\index.html:899:  gap: 8px;
+  D:\myLLM\interface\index.html:901:
+> D:\myLLM\interface\index.html:902:.message .message-actions button.message-copy {
+  D:\myLLM\interface\index.html:903:  height: 32px;
+  D:\myLLM\interface\index.html:904:  min-height: 32px;
+  D:\myLLM\interface\index.html:912:
+> D:\myLLM\interface\index.html:913:.message .message-actions button.message-copy:hover {
+  D:\myLLM\interface\index.html:914:  background: rgba(130, 165, 225, .13);
+  D:\myLLM\interface\index.html:915:  border-color: rgba(130, 165, 225, .34);
+  D:\myLLM\interface\index.html:927:/* Поле ввода */
+> D:\myLLM\interface\index.html:928:#composer-wrap {
+  D:\myLLM\interface\index.html:929:  padding-left: clamp(18px, 3vw, 48px);
+  D:\myLLM\interface\index.html:930:  padding-right: clamp(18px, 3vw, 48px);
+  D:\myLLM\interface\index.html:975:
+> D:\myLLM\interface\index.html:976:  #composer-wrap {
+  D:\myLLM\interface\index.html:977:    padding-left: 18px;
+  D:\myLLM\interface\index.html:978:    padding-right: 18px;
+  D:\myLLM\interface\index.html:993:
+> D:\myLLM\interface\index.html:994:  .message > .avatar {
+  D:\myLLM\interface\index.html:995:    width: 30px;
+  D:\myLLM\interface\index.html:996:    height: 30px;
+  D:\myLLM\interface\index.html:1026:
+> D:\myLLM\interface\index.html:1027:  .code-card pre {
+  D:\myLLM\interface\index.html:1028:    padding: 12px;
+  D:\myLLM\interface\index.html:1029:  }
+  D:\myLLM\interface\index.html:1030:
+> D:\myLLM\interface\index.html:1031:  .code-card pre code {
+  D:\myLLM\interface\index.html:1032:    font-size: 12px;
+  D:\myLLM\interface\index.html:1033:  }
+  D:\myLLM\interface\index.html:1038:
+> D:\myLLM\interface\index.html:1039:  #composer-wrap {
+  D:\myLLM\interface\index.html:1040:    padding-left: 10px;
+  D:\myLLM\interface\index.html:1041:    padding-right: 10px;
+  D:\myLLM\interface\index.html:1043:
+> D:\myLLM\interface\index.html:1044:  .message > .message-actions {
+  D:\myLLM\interface\index.html:1045:    gap: 6px;
+  D:\myLLM\interface\index.html:1046:  }
+  D:\myLLM\interface\index.html:1079:      <section id="messages" aria-live="polite"></section>
+> D:\myLLM\interface\index.html:1080:      <div id="composer-wrap">
+  D:\myLLM\interface\index.html:1081:        <div id="state"></div>
+  D:\myLLM\interface\index.html:1082:        <form id="composer">
+  D:\myLLM\interface\index.html:1179:    for (const thread of threads) {
+> D:\myLLM\interface\index.html:1180:      const row = document.createElement('div'); row.className = 'thread-row';
+> D:\myLLM\interface\index.html:1181:      const b = document.createElement('button'); b.className = 'thread' + (thread.id === activeId ? ' active' : ''); b.textContent = thread.title || 'Новый чат'; b.onclick = () => { 
+activeId = thread.id; persist(); render(); };
+> D:\myLLM\interface\index.html:1182:      const remove = document.createElement('button'); remove.className = 'thread-delete'; remove.textContent = '×'; remove.title = 'Удалить чат'; remove.setAttribute('aria-label', 'У
+далить чат');
+  D:\myLLM\interface\index.html:1183:      remove.onclick = async event => {
+  D:\myLLM\interface\index.html:1184:        event.stopPropagation();
+  D:\myLLM\interface\index.html:1225:      const block = codeBlocks[i];
+> D:\myLLM\interface\index.html:1226:      const html = `<div class="code-card">
+  D:\myLLM\interface\index.html:1227:        <div class="code-toolbar">
+  D:\myLLM\interface\index.html:1228:          <span>${escape(block.lang || 'CODE')}</span>
+  D:\myLLM\interface\index.html:1272:    button.type = 'button';
+> D:\myLLM\interface\index.html:1273:    button.className = 'message-copy message-reuse';
+  D:\myLLM\interface\index.html:1274:    button.textContent = 'Изменить запрос';
+  D:\myLLM\interface\index.html:1275:    button.addEventListener('click', () => {
+  D:\myLLM\interface\index.html:1285:    button.type = 'button';
+> D:\myLLM\interface\index.html:1286:    button.className = 'message-copy';
+  D:\myLLM\interface\index.html:1287:    button.textContent = 'Копировать';
+  D:\myLLM\interface\index.html:1288:    button.addEventListener('click', async () => {
+  D:\myLLM\interface\index.html:1302:    button.type = 'button';
+> D:\myLLM\interface\index.html:1303:    button.className = 'message-copy message-retry';
+  D:\myLLM\interface\index.html:1304:    button.textContent = 'Повторить ответ';
+  D:\myLLM\interface\index.html:1305:    button.addEventListener('click', () => {
+  D:\myLLM\interface\index.html:1317:
+> D:\myLLM\interface\index.html:1318:  messagesEl.addEventListener('click', async event => {
+  D:\myLLM\interface\index.html:1319:    const button = event.target.closest('.copy-code');
+  D:\myLLM\interface\index.html:1320:    if (!button) return;
+> D:\myLLM\interface\index.html:1321:    const code = button.closest('.code-card')?.querySelector('pre code')?.textContent;
+  D:\myLLM\interface\index.html:1322:    if (code == null) return;
+  D:\myLLM\interface\index.html:1323:    try {
+  D:\myLLM\interface\index.html:1331:  function render() {
+> D:\myLLM\interface\index.html:1332:    renderThreads(); messagesEl.replaceChildren();
+  D:\myLLM\interface\index.html:1333:    const thread = current();
+  D:\myLLM\interface\index.html:1334:    if (thread) thread.messages.forEach((message, index) => addMessage(message.role, message.content, message.tools || [], index));
+> D:\myLLM\interface\index.html:1335:    else { const welcome = document.createElement('div'); welcome.className = 'message'; welcome.innerHTML = '<div class="avatar">J</div><div class="body">Привет. Я BoboAI. Напишите, 
+чем помочь.</div>'; messagesEl.append(welcome); }
+> D:\myLLM\interface\index.html:1336:    messagesEl.scrollTop = messagesEl.scrollHeight;
+  D:\myLLM\interface\index.html:1337:  }
+  D:\myLLM\interface\index.html:1338:  function addMessage(role, content, tools = [], messageIndex = -1) {
+> D:\myLLM\interface\index.html:1339:    const row = document.createElement('article'); row.className = 'message ' + role; row.dataset.messageIndex = String(messageIndex);
+> D:\myLLM\interface\index.html:1340:    const avatar = document.createElement('div'); avatar.className = 'avatar'; avatar.textContent = role === 'user' ? 'Вы' : 'J';
+> D:\myLLM\interface\index.html:1341:    const body = document.createElement('div'); body.className = 'body';
+  D:\myLLM\interface\index.html:1342:    if (role === 'assistant') { body.innerHTML = renderMarkdown(content); applyCodeHighlighting(body); }
+  D:\myLLM\interface\index.html:1343:    else body.textContent = content;
+  D:\myLLM\interface\index.html:1344:    const actions = document.createElement('div');
+> D:\myLLM\interface\index.html:1345:    actions.className = 'message-actions';
+  D:\myLLM\interface\index.html:1346:    addCopyButton(actions, content);
+  D:\myLLM\interface\index.html:1347:    if (role === 'user') addEditButton(actions, content);
+  D:\myLLM\interface\index.html:1350:    }
+> D:\myLLM\interface\index.html:1351:    row.append(avatar, body, actions);
+> D:\myLLM\interface\index.html:1352:    messagesEl.append(row);    messagesEl.append(row);
+> D:\myLLM\interface\index.html:1353:    if (tools.length) { const status = document.createElement('div'); status.className = 'activity'; status.textContent = 'Инструменты: ' + tools.map(item => `${item.tool} — ${item.st
+atus === 'completed' ? 'готово' : 'ошибка'}`).join(' · '); messagesEl.append(status); }
+  D:\myLLM\interface\index.html:1354:    for (const toolEvent of tools) {
+  D:\myLLM\interface\index.html:1355:      const action = toolEvent.result;
+  D:\myLLM\interface\index.html:1356:      if (action?.confirmed || action?.cancelled) {
+> D:\myLLM\interface\index.html:1357:        const completed = document.createElement('div'); completed.className = 'activity'; completed.textContent = action.confirmed ? `Подтверждено: ${action.path}` : `Отменено: ${act
+ion.path}`; messagesEl.append(completed); continue;
+  D:\myLLM\interface\index.html:1358:      }
+  D:\myLLM\interface\index.html:1359:      if (!action?.confirmation_required) continue;
+> D:\myLLM\interface\index.html:1360:      const card = document.createElement('section'); card.className = 'pending-card';
+  D:\myLLM\interface\index.html:1361:      const heading = document.createElement('strong'); heading.textContent = 'Подготовлено изменение файла';
+  D:\myLLM\interface\index.html:1362:      const path = document.createElement('div'); path.textContent = action.path;
+> D:\myLLM\interface\index.html:1363:      const preview = document.createElement('pre'); preview.className = 'pending-preview'; preview.textContent = 'Загружаю подготовленный текст…';
+> D:\myLLM\interface\index.html:1364:      const controls = document.createElement('div'); controls.className = 'item-actions';
+  D:\myLLM\interface\index.html:1365:      const confirmButton = document.createElement('button'); confirmButton.textContent = 'Подтвердить и записать';
+  D:\myLLM\interface\index.html:1366:      const cancelButton = document.createElement('button'); cancelButton.textContent = 'Отмена';
+  D:\myLLM\interface\index.html:1382:      };
+> D:\myLLM\interface\index.html:1383:      controls.append(confirmButton, cancelButton); card.append(heading, path, preview, controls, outcome); messagesEl.append(card);
+  D:\myLLM\interface\index.html:1384:      api('/tools/files/pending-edit/' + encodeURIComponent(action.token)).then(data => { preview.textContent = data.content; }).catch(error => { preview.textContent = `Предложение бо
+льше недоступно: ${error.message}`; confirmButton.disabled = cancelButton.disabled = true; });
+  D:\myLLM\interface\index.html:1385:      if (!activeThread) { confirmButton.disabled = cancelButton.disabled = true; }
+  D:\myLLM\interface\index.html:1477:      for (const item of data.items) {
+> D:\myLLM\interface\index.html:1478:        const card = document.createElement('article'); card.className = 'panel-item';
+  D:\myLLM\interface\index.html:1479:        const title = document.createElement('strong'); title.textContent = `${item.title} · ${item.kind}`;
+  D:\myLLM\interface\index.html:1480:        const content = document.createElement('p'); content.textContent = item.content;
+  D:\myLLM\interface\index.html:1481:        const source = document.createElement('small'); source.textContent = `Источник: ${item.source || 'не указан'}${item.project ? ' · Проект: ' + item.project : ''}`;
+> D:\myLLM\interface\index.html:1482:        const actions = document.createElement('div'); actions.className = 'item-actions';
+  D:\myLLM\interface\index.html:1483:        const remove = document.createElement('button'); remove.textContent = 'Удалить'; remove.onclick = async () => { if (!confirm(`Удалить запись «${item.title}» из памяти?`)) retu
+rn; try { await api('/memory/' + item.id, 'DELETE'); await loadMemories(); } catch (error) { $('memory-error').textContent = error.message; } };
+  D:\myLLM\interface\index.html:1484:        actions.append(remove); card.append(title, content, source, actions); $('memory-items').append(card);
+  D:\myLLM\interface\index.html:1497:      for (const item of data.items) {
+> D:\myLLM\interface\index.html:1498:        const card = document.createElement('article'); card.className = 'panel-item';
+  D:\myLLM\interface\index.html:1499:        const title = document.createElement('strong'); title.textContent = item.title;
+  D:\myLLM\interface\index.html:1500:        const description = document.createElement('p'); description.textContent = item.description || 'Без описания';
+  D:\myLLM\interface\index.html:1501:        const source = document.createElement('small'); source.textContent = `Статус: ${item.status}${item.project ? ' · Проект: ' + item.project : ''}`;
+> D:\myLLM\interface\index.html:1502:        const actions = document.createElement('div'); actions.className = 'item-actions';
+  D:\myLLM\interface\index.html:1503:        const status = document.createElement('button'); status.textContent = item.status === 'completed' ? 'Вернуть в ожидание' : 'Отметить выполненной'; status.onclick = async () =>
+ { try { await api('/tasks/' + encodeURIComponent(item.id), 'PATCH', {status:item.status === 'completed' ? 'pending' : 'completed'}); await loadTasks(); } catch (error) { $('task-error').textContent = error.message; } };
+  D:\myLLM\interface\index.html:1504:        const remove = document.createElement('button'); remove.textContent = 'Удалить'; remove.onclick = async () => { if (!confirm(`Удалить задачу «${item.title}»?`)) return; try { 
+await api('/tasks/' + encodeURIComponent(item.id), 'DELETE'); await loadTasks(); } catch (error) { $('task-error').textContent = error.message; } };
+  D:\myLLM\interface\index.html:1518:      for (const item of data.items) {
+> D:\myLLM\interface\index.html:1519:        const card = document.createElement('article'); card.className = 'panel-item';
+  D:\myLLM\interface\index.html:1520:        const title = document.createElement('strong'); title.textContent = item.title;
+  D:\myLLM\interface\index.html:1521:        const snippet = document.createElement('p'); snippet.textContent = item.snippet || 'Поисковик не предоставил краткое описание.';
+  D:\myLLM\interface\index.html:1525:      for (const page of data.pages) {
+> D:\myLLM\interface\index.html:1526:        const card = document.createElement('article'); card.className = 'panel-item';
+  D:\myLLM\interface\index.html:1527:        const title = document.createElement('strong'); title.textContent = `Прочитано: ${page.title}`;
+  D:\myLLM\interface\index.html:1528:        const content = document.createElement('p'); content.textContent = page.content;
+
+
+

@@ -1,0 +1,84 @@
+﻿<body>
+<aside>
+<div class="brand">
+<svg class="brand-mark" viewBox="0 0 48 48" role="img" aria-label="BoboAI">
+<defs><linearGradient id="boboai-gradient" x1="4" y1="5" x2="44" y2="43" gradientUnits="userSpaceOnUse"><stop stop-color="#a9e9ff"/><stop offset="1" stop-color="#969dff"/></linearGradient></defs>
+</svg><span class="brand-word">BoboAI</span>
+<button id="new-chat">＋ Новый чат</button>
+<nav class="nav-group" aria-label="Разделы BoboAI">
+<button class="nav-button active" data-view="chat"><svg class="nav-icon" viewBox="0 0 20 20"><path d="M3 4.5h14v10H9l-4 3v-3H3z"/></svg><span class="nav-label">Чат</span></button>
+<button class="nav-button" data-view="memory"><svg class="nav-icon" viewBox="0 0 20 20"><path d="M4 3.5h12v13H4zM7 7h6M7 10h6M7 13h4"/></svg><span class="nav-label">Память</span></button>
+<button class="nav-button" data-view="tasks"><svg class="nav-icon" viewBox="0 0 20 20"><path d="m4 10 4 4 8-9M4 4h3M4 16h3"/></svg><span class="nav-label">Задачи</span></button>
+<button class="nav-button" data-view="research"><svg class="nav-icon" viewBox="0 0 20 20"><circle cx="8.5" cy="8.5" r="5.5"/><path d="m13 13 4 4M6 8.5h5M8.5 6v5"/></svg><span class="nav-label">Исследовать</span></button>
+<nav id="threads" aria-label="История чатов"></nav>
+<div class="sidebar-bottom">
+<button id="open-settings">⚙ Настройки</button>
+<div class="side-note">Локальный чат<br>Модель: Ollama</div>
+<main>
+<header>BoboAI <span id="user-label" style="margin-left:auto"></span><span id="connection" style="margin-left:12px">Проверяю подключение…</span></header>
+<section id="chat-view" class="view">
+<section id="messages" aria-live="polite"></section>
+<div id="composer-wrap">
+<div id="state"></div>
+<form id="composer">
+<textarea id="input" rows="1" placeholder="Напишите сообщение BoboAI" aria-label="Сообщение"></textarea>
+<button id="send" aria-label="Отправить">↑</button>
+<section id="memory-view" class="view panel" hidden>
+<input id="memory-search" class="search-box" placeholder="Поиск по сохранённым сведениям">
+<form id="memory-form" class="panel-form">
+<select id="memory-kind"><option value="long_term">О пользователе</option><option value="project">Проект</option><option value="knowledge">Знание</option><option value="experience">Опыт</option></select>
+<input id="memory-title" placeholder="Название" required>
+<textarea id="memory-content" placeholder="Содержание" required></textarea>
+<input id="memory-project" placeholder="Проект (необязательно)">
+<input id="memory-source" placeholder="Источник (обязателен для знания)">
+<button type="submit">Сохранить запись</button><div id="memory-error" class="panel-error"></div>
+<div id="memory-items"></div>
+<section id="tasks-view" class="view panel" hidden>
+<form id="task-form" class="panel-form">
+<input id="task-title" placeholder="Что нужно сделать" required>
+<textarea id="task-description" placeholder="Описание (необязательно)"></textarea>
+<input id="task-project" placeholder="Проект (необязательно)">
+<button type="submit">Добавить задачу</button><div id="task-error" class="panel-error"></div>
+<div id="task-items"></div>
+<section id="research-view" class="view panel" hidden>
+<form id="research-form" class="panel-form" style="grid-template-columns:1fr auto">
+<input id="research-query" placeholder="Что найти и проверить?" required>
+<button type="submit">Найти</button>
+<div id="research-error" class="panel-error"></div>
+<div id="research-items"></div>
+<dialog id="settings">
+<div class="dialog-head"><h2>Настройки BoboAI</h2><button id="close-settings" style="margin-left:auto;padding:5px 10px">Закрыть</button></div>
+<div class="dialog-body">
+<div class="setting-row"><div><strong id="account-label">Учётная запись</strong><small id="account-role"></small></div><button id="logout">Выйти</button></div>
+<div id="developer-upgrade" hidden>
+<input id="developer-upgrade-code" type="password" inputmode="numeric" autocomplete="off" pattern="[0-9]{6}" maxlength="6" placeholder="6 цифр">
+<button id="activate-developer">Включить профиль разработчика</button>
+<small id="developer-upgrade-note"></small>
+<div class="setting-row"><div><strong>Модель</strong><small id="model-name">Проверяю подключение…</small></div><button id="refresh-status">Обновить состояние</button></div>
+<div class="setting-row"><label for="voice-device"><strong>Устройство ввода</strong><small id="voice-device-note">Выбор применяется после перезапуска голосового BoboAI</small></label><select id="voice-device" style="max-width:230px;background:#191919;color:inherit;padding:9px;border:1px solid #484848;border-radius:8px"></select></div>
+<button id="save-voice-device">Сохранить микрофон</button>
+<label class="setting-row"><span><strong>Отправлять по Enter</strong><small>Shift + Enter добавляет новую строку</small></span><input id="enter-send" type="checkbox" checked></label>
+<div><strong>Состояние служб и компьютера</strong><pre class="setting-output" id="system-output">Нажмите «Обновить состояние».</pre></div>
+<div><div class="setting-row"><strong>Журнал действий BoboAI</strong><button id="refresh-audit">Обновить журнал</button></div><pre class="setting-output" id="audit-output">Действия инструментов будут появляться здесь.</pre></div>
+<dialog id="auth-dialog">
+<div class="dialog-body">
+<div class="auth-brand"><svg class="brand-mark" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21" fill="#17263a" stroke="#a4dfff" stroke-width="1.5"/><path d="M17 14v20m0-19h8a5 5 0 0 1 0 10h-8m0 0h9a5 5 0 0 1 0 10h-9" fill="none" stroke="#a4dfff" stroke-width="3" stroke-linecap="round"/></svg>BoboAI</div>
+<h2 id="auth-title" style="margin:0">Вход в BoboAI</h2>
+<p id="auth-intro" style="margin:0;color:#aaa">Введите данные своей учётной записи.</p>
+<form id="login-form" class="panel-form">
+<input id="login-name" autocomplete="username" placeholder="Имя пользователя" required>
+<input id="login-pin" type="password" inputmode="numeric" autocomplete="current-password" pattern="[0-9]{4}" maxlength="4" placeholder="PIN из 4 цифр" required>
+<button type="submit">Войти</button>
+<form id="register-form" class="panel-form" hidden>
+<input id="register-name" autocomplete="name" placeholder="Имя пользователя" required>
+<label>Дата рождения<input id="register-birth" type="date" required></label>
+<input id="register-pin" type="password" inputmode="numeric" autocomplete="new-password" pattern="[0-9]{4}" maxlength="4" placeholder="Создайте PIN из 4 цифр" required>
+<input id="register-developer-code" type="password" inputmode="numeric" autocomplete="off" pattern="[0-9]{6}" maxlength="6" placeholder="Код разработчика (необязательно)">
+<button type="submit">Создать учётную запись</button>
+<div id="auth-error" class="panel-error"></div>
+<button id="auth-switch" type="button">Создать учётную запись</button>
+const html = `<div class="code-card">
+<div class="code-toolbar">
+<button type="button" class="copy-code">Копировать</button>
+<pre><code class="language-${escape(block.lang.replace(/[^a-zA-Z0-9_+-]/g, ''))}">${escape(block.code)}</code></pre>
+else { const welcome = document.createElement('div'); welcome.className = 'message'; welcome.innerHTML = '<div class="avatar">J</div><div class="body">Привет. Я BoboAI. Напишите, чем помочь.</div>'; messagesEl.append(welcome); }

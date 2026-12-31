@@ -1,0 +1,86 @@
+/* Visual hierarchy and progressive disclosure for BoboUI Lab V2 */
+:root { --accent:#9bcaff; --violet:#a6a6ff; --line2:rgba(164,184,211,.22); --surface:#111a26; --raised:#192534; --hover:#223247 }
+body { background:radial-gradient(ellipse at 72% -20%,#1b2b41 0,transparent 42%),var(--bg) }
+.sidebar { background:linear-gradient(165deg,#172332,#0d1520 70%); border-color:var(--line2) }
+.brand { padding-bottom:1.2rem }
+.brand-word { letter-spacing:-.055em }
+#new-chat { border-color:#95c9ff60 !important; background:linear-gradient(110deg,#29445c,#273451) !important; color:#edf6ff; box-shadow:inset 0 1px #ffffff12 }
+#new-chat:hover { filter:brightness(1.12) }
+.workspace-nav > summary,.project-disclosure > summary,.create-disclosure > summary,.settings-disclosure > summary { list-style:none; cursor:pointer }
+.workspace-nav > summary { display:flex; align-items:center; gap:.7rem; padding:.7rem .8rem; border-radius:.7rem; color:var(--soft); font-size:.86rem; font-weight:600 }
+.workspace-nav > summary:hover,.project-disclosure > summary:hover { background:var(--hover); color:var(--text) }
+.workspace-symbol { width:1.2rem; text-align:center; font-size:1.2rem; color:var(--accent) }
+.nav-chevron { margin-left:auto; transition:transform 150ms ease }
+.workspace-nav[open] .nav-chevron { transform:rotate(180deg) }
+.workspace-nav:has(.active) > summary { color:var(--text) }
+.workspace-links { display:grid; gap:.15rem; margin:.25rem 0 .3rem .7rem; padding-left:.45rem; border-left:1px solid var(--line2) }
+.workspace-links .nav-button { font-size:.86rem; padding:.55rem .65rem }
+.project-disclosure { margin:.8rem .2rem 0; color:var(--muted); font-size:.74rem }
+.project-disclosure > summary { padding:.4rem .55rem; border-radius:.5rem }
+.project-disclosure > summary::before,.create-disclosure > summary::before,.settings-disclosure > summary::before { content:'›'; display:inline-block; margin-right:.5rem; color:var(--accent); transition:transform 150ms ease }
+.project-disclosure[open] > summary::before,.create-disclosure[open] > summary::before,.settings-disclosure[open] > summary::before { transform:rotate(90deg) }
+.project-disclosure .chat-project-label { margin:.3rem .5rem }
+.project-disclosure .chat-project-input { width:calc(100% - 1rem); margin:0 .5rem .4rem }
+#threads { flex:1 1 auto }
+#user-label { display:none }
+.topbar { background:rgba(14,21,31,.7) }
+.status-pill { background:transparent; border-color:var(--line2); color:var(--soft) }
+.top-avatar { background:linear-gradient(145deg,#385572,#27374c) }
+.conversation-meta { color:var(--muted); letter-spacing:.01em }
+#messages:has(.welcome) { display:flex; align-items:center; justify-content:center; background:radial-gradient(ellipse at 50% 35%,#27385235,transparent 62%) }
+.welcome { margin:0; padding:.5rem 0 1.25rem }
+.welcome-mark { width:3.5rem; height:3.5rem; border-radius:1.15rem; box-shadow:0 6px 24px #8faaff30; font-size:1.8rem }
+.welcome h1 { font-size:clamp(2rem,4vw,3.25rem); letter-spacing:-.065em; font-weight:730; margin:1.2rem 0 .45rem }
+.welcome > p { font-size:clamp(.95rem,1.3vw,1.1rem); color:#aabbd0; margin-bottom:1.8rem }
+.welcome .feature-grid { gap:.8rem }
+.welcome .feature-card { display:flex; flex-direction:column; align-items:flex-start; gap:.35rem; padding:1rem; min-height:8.5rem; border:1px solid var(--line2); border-radius:1rem; background:linear-gradient(145deg,#1b293a,#111a26); box-shadow:inset 0 1px #ffffff08; transition:transform 150ms ease,border-color 150ms ease,background-color 150ms ease }
+.welcome .feature-card:hover { border-color:#9bcaff80; transform:translateY(-2px); background:var(--hover) }
+.suggestion-icon { display:grid; place-items:center; width:2.25rem; height:2.25rem; margin-bottom:.3rem; border-radius:.7rem; background:#83b9ff19; color:#acd5ff }
+.feature-card:nth-child(2) .suggestion-icon { color:#b6a9ff; background:#a99aff1a }
+.feature-card:nth-child(3) .suggestion-icon { color:#8be0cd; background:#70d9bc18 }
+.suggestion-icon svg,.voice-disclosure summary svg { width:1.2rem; height:1.2rem; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round }
+.welcome .feature-card strong { font-size:.95rem; font-weight:650 }
+.welcome .feature-card small { font-size:.78rem; color:var(--soft) }
+#composer { position:relative; align-items:flex-end; gap:.7rem; border-radius:1.25rem; background:linear-gradient(135deg,#1d2a3a,#14202e); border-color:#9bb6d342; box-shadow:0 8px 28px #0003,inset 0 1px #ffffff0b }
+#composer:focus-within { border-color:#9bcaff85 }
+.voice-disclosure { position:relative; flex:none; margin:0; font-size:.8rem }
+.voice-disclosure summary { display:grid; place-items:center; width:2.3rem; height:2.3rem; border:0; border-radius:.75rem; color:var(--soft); background:transparent }
+.voice-disclosure summary:hover,.voice-disclosure[open] summary { background:var(--hover); color:var(--text) }
+.voice-disclosure summary.enabled { color:var(--success) }
+.voice-disclosure:not([open]) > :not(summary),.workspace-nav:not([open]) > :not(summary),.project-disclosure:not([open]) > :not(summary),.create-disclosure:not([open]) > :not(summary),.settings-disclosure:not([open]) > :not(summary),.device-card:not([open]) > :not(summary) { display:none !important }
+.voice-controls { position:absolute; bottom:2.9rem; left:0; z-index:8; width:min(18rem,calc(100vw - 3rem)); padding:.8rem; display:grid; gap:.45rem; background:var(--surface); border:1px solid var(--line2); border-radius:1rem; box-shadow:0 10px 32px #0006 }
+.voice-controls:has(#voice-toggle[aria-pressed=false]) #voice-finish,.voice-controls:has(#voice-toggle[aria-pressed=false]) #voice-interrupt { display:none }
+#send { border-radius:.85rem; box-shadow:0 3px 12px #91bfff30 }
+.disclaimer { opacity:.8 }
+.create-disclosure,.settings-disclosure { margin:.8rem 0; border:1px solid var(--line2); border-radius:.85rem; background:var(--surface) }
+.create-disclosure > summary,.settings-disclosure > summary { padding:.75rem 1rem; color:var(--text); font-weight:600 }
+.create-disclosure .panel-form,.settings-disclosure > div { margin:.6rem; padding:.8rem }
+.settings-disclosure > div { display:grid; gap:.5rem }
+#device-items { display:flex; flex-direction:column; gap:.5rem; margin-top:1.2rem }
+.device-card { display:block; width:100%; margin:0; padding:0; background:linear-gradient(135deg,#182433,#111a26); border:1px solid var(--line2); border-radius:1rem; overflow:hidden }
+.device-card summary { display:flex; align-items:center; justify-content:space-between; gap:1rem; padding:1rem 1.1rem; list-style:none; cursor:pointer; color:var(--text) }
+.device-card summary:hover { background:#9bcaff0b }
+.device-chevron { color:var(--soft); transition:transform 150ms ease }
+.device-card[open] .device-chevron { transform:rotate(180deg) }
+.device-card[open] summary { border-bottom:1px solid var(--line) }
+.device-content { padding:.3rem 1.1rem .75rem }
+.device-card dl { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.4fr); gap:.5rem 1rem; margin:.6rem 0; padding:0; border:0; font-size:.86rem }
+.device-card dl + dl { border-top:1px solid var(--line); padding-top:.75rem }
+.device-card dd { overflow-wrap:anywhere }
+.device-toolbar { gap:.5rem }
+@media(max-width:600px) {
+  .welcome .feature-card { min-height:0; display:grid; grid-template-columns:2.25rem 1fr; align-items:center; gap:.1rem .7rem; padding:.7rem }
+  .welcome .suggestion-icon { grid-row:span 2; margin:0 }
+  .welcome .feature-card small { grid-column:2 }
+  .welcome-mark { width:2.75rem; height:2.75rem; border-radius:.85rem }
+  .welcome h1 { margin:.8rem 0 .4rem }
+  .welcome > p { margin-bottom:1rem }
+  #messages:has(.welcome) { align-items:flex-start }
+  .welcome { padding:.5rem 0 }
+  .device-card dl { grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:.45rem }
+}
+@media (prefers-reduced-motion:reduce) {
+  .welcome .feature-card:hover { transform:none }
+  .nav-chevron,.device-chevron { transition:none }
+}
+

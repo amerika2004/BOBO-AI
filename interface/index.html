@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>BoboAI — чат</title>
+
+<link rel="stylesheet" href="/assets/boboui-lab-v2/app.css?v=vision-layout-2">
+</head>
+<body><button id="sidebar-backdrop" aria-label="Закрыть навигацию" hidden></button>
+  <aside class="sidebar" id="sidebar" aria-label="Навигация">
+    <div class="brand">
+      <svg class="brand-mark" viewBox="0 0 48 48" role="img" aria-label="BoboAI">
+        <defs><linearGradient id="boboai-gradient" x1="4" y1="5" x2="44" y2="43" gradientUnits="userSpaceOnUse"><stop stop-color="#a9e9ff"/><stop offset="1" stop-color="#969dff"/></linearGradient></defs>
+        <circle cx="24" cy="24" r="21" fill="#17263a" stroke="url(#boboai-gradient)" stroke-width="1.5"/>
+        <path d="M17 14v20m0-19h8a5 5 0 0 1 0 10h-8m0 0h9a5 5 0 0 1 0 10h-9" fill="none" stroke="url(#boboai-gradient)" stroke-width="3" stroke-linecap="round"/>
+        <circle cx="35" cy="14" r="2" fill="#a9e9ff"/><circle cx="35" cy="34" r="2" fill="#a9e9ff"/>
+      </svg><span class="brand-word">BoboAI</span>
+    </div>
+    <button id="new-chat">＋ Новый чат</button>
+    <nav class="nav-group" aria-label="Разделы BoboAI">
+      <button class="nav-button active" data-view="chat"><svg class="nav-icon" viewBox="0 0 20 20"><path d="M3 4.5h14v10H9l-4 3v-3H3z"/></svg><span class="nav-label">Чат</span></button>
+      <details class="workspace-nav">
+        <summary><span class="workspace-symbol" aria-hidden="true">▦</span><span>Рабочее пространство</span><span class="nav-chevron" aria-hidden="true">⌄</span></summary>
+        <div class="workspace-links">
+      <button class="nav-button" data-view="memory"><svg class="nav-icon" viewBox="0 0 20 20"><path d="M4 3.5h12v13H4zM7 7h6M7 10h6M7 13h4"/></svg><span class="nav-label">Память</span></button>
+      <button class="nav-button" data-view="shared"><svg class="nav-icon" viewBox="0 0 20 20" aria-hidden="true"><circle cx="7" cy="7" r="2.5"/><circle cx="14" cy="8" r="2"/><path d="M2.5 16c0-3.5 2-5 4.5-5s4.5 1.5 4.5 5m1-4c2.5 0 4.5 1.5 4.5 4"/></svg><span class="nav-label">Общие знания</span></button>
+      <button class="nav-button" data-view="tasks"><svg class="nav-icon" viewBox="0 0 20 20"><path d="m4 10 4 4 8-9M4 4h3M4 16h3"/></svg><span class="nav-label">Задачи</span></button>
+      <button class="nav-button" data-view="research"><svg class="nav-icon" viewBox="0 0 20 20"><circle cx="8.5" cy="8.5" r="5.5"/><path d="m13 13 4 4M6 8.5h5M8.5 6v5"/></svg><span class="nav-label">Исследовать</span></button>
+      <button class="nav-button" data-view="learning"><svg class="nav-icon" viewBox="0 0 20 20"><path d="M3 5l7-3 7 3-7 3zM5 8v5l5 3 5-3V8"/></svg><span class="nav-label">Обучение</span></button>
+      <button class="nav-button" data-view="vision"><span class="nav-label">Зрение</span></button>
+      <button class="nav-button" data-view="device"><svg class="nav-icon" viewBox="0 0 20 20"><rect x="3" y="4" width="14" height="10" rx="1"/><path d="M7 17h6M10 14v3"/></svg><span class="nav-label">Устройство</span></button>
+        </div>
+      </details>
+    </nav>
+    <details class="project-disclosure"><summary>Контекст новых чатов</summary>
+    <label class="chat-project-label" for="chat-project">Проект новых чатов</label>
+    <input id="chat-project" class="chat-project-input" maxlength="120" placeholder="Общий контекст" autocomplete="off">
+    </details>
+    <nav id="threads" aria-label="История чатов"></nav>
+    <div class="sidebar-bottom">
+      <div class="profile"><div class="profile-avatar">B</div><div><strong id="profile-name">Локальный профиль</strong><small>Ollama · локально</small></div><i></i></div>
+      <button id="open-settings">⚙ Настройки</button>
+    </div>
+  </aside>
+  <main class="workspace">
+    <header class="topbar"><div class="mobile-brand"><strong>BoboAI</strong></div>
+      <div class="breadcrumb">Рабочее пространство <span>/</span> <strong id="view-title">Чат</strong></div>
+      <div class="topbar-right"><button id="compact-new-chat" class="icon-button" aria-label="Новый чат" title="Новый чат">＋</button><button id="sidebar-toggle" class="icon-button" aria-label="Открыть навигацию">☰</button><span id="user-label"></span><span class="status-pill"><i></i><span id="connection">Проверяю подключение…</span></span><button id="top-profile" class="top-avatar" aria-label="Настройки профиля">B</button></div>
+    </header>
+    <section id="chat-view" class="view chat-stage">
+      <div class="conversation-meta"><b>✦ BoboAI Assistant</b><span></span>Локальная модель</div>
+      <section id="messages" aria-label="Сообщения диалога"></section>
+      <div id="composer-wrap">
+        <div id="state" role="status"></div>
+        <form id="composer">
+          <div id="composer-attachments" class="composer-attachments" hidden></div>
+          <textarea id="input" rows="1" placeholder="Напишите сообщение BoboAI" aria-label="Сообщение"></textarea>
+          <div class="composer-toolbar">
+            <button type="button" id="coding-settings" class="coding-toggle" aria-haspopup="dialog" aria-pressed="false">⌘ Код</button>
+            <div class="composer-add">
+              <button id="composer-add-button" class="composer-tool" type="button" aria-label="Добавить действие" aria-expanded="false" aria-controls="composer-options">＋</button>
+              <div id="composer-options" class="composer-options" hidden>
+                <div class="options-heading">Добавить</div>
+                <button type="button" data-composer-action="files"><span class="option-icon">▤</span><span><strong>Файлы</strong><small>Добавить текстовые файлы</small></span></button>
+                <button type="button" data-composer-action="folder"><span class="option-icon">▱</span><span><strong>Папка</strong><small>Добавить текстовые файлы из папки</small></span></button>
+                <button type="button" data-composer-action="vision"><span class="option-icon">◉</span><span><strong>Зрение</strong><small>Анализ фото или снимка</small></span></button>
+                <div class="options-heading">Способ работы</div>
+                <button type="button" data-composer-action="plan"><span class="option-icon">☷</span><span><strong>Планирование</strong><small>Разбить задачу на шаги</small></span></button>
+                <button type="button" data-composer-action="goal"><span class="option-icon">◎</span><span><strong>Цель</strong><small>Сформулировать цель и критерии</small></span></button>
+                <button type="button" data-composer-action="brief"><span class="option-icon">≡</span><span><strong>Краткий ответ</strong><small>Сосредоточиться на главном</small></span></button>
+                <div class="options-heading">Рабочее пространство</div>
+                <button type="button" data-composer-action="research"><span class="option-icon">⌕</span><span><strong>Исследование</strong><small>Перейти к поиску</small></span></button>
+                <button type="button" data-composer-action="memory"><span class="option-icon">▤</span><span><strong>Память</strong><small>Открыть сохранённые сведения</small></span></button>
+                <button type="button" data-composer-action="tasks"><span class="option-icon">✓</span><span><strong>Задачи</strong><small>Открыть список задач</small></span></button>
+              </div>
+            </div>
+            <span class="composer-hint">Shift + Enter — новая строка</span>
+            <details class="voice-disclosure"><summary aria-label="Голосовой режим" title="Голосовой режим"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4m-4 0h8"/></svg></summary><div class="voice-controls">
+          <button id="voice-toggle" type="button" aria-pressed="false">Включить голос</button>
+          <button id="voice-finish" type="button">Закончить фразу</button>
+          <button id="voice-interrupt" type="button">Прервать озвучку</button>
+          <small id="voice-status" aria-live="polite">Голос выключен</small><small id="voice-model-status"></small>
+        </div></details>
+
+            <button id="send" aria-label="Отправить">↑</button><button id="stop-chat" type="button" hidden aria-label="Остановить ответ">■</button>
+          </div>
+          <input id="composer-files" type="file" multiple hidden>
+          <input id="composer-folder" type="file" webkitdirectory multiple hidden>
+          <div id="composer-notice" role="status" hidden></div>
+        </form>
+        <p class="disclaimer">BoboAI может допускать ошибки. Сообщения сохраняются на сервере, в том числе после удаления чата из списка.</p>
+      </div>
+    </section>
+    <section id="memory-view" class="view panel" hidden>
+      <h1>Память</h1>
+      <div id="project-index-panel" hidden>
+        <button id="project-index-refresh" type="button">Обновить индекс файлов BoboAI</button>
+        <p id="project-index-status" aria-live="polite">Исходники и документация проекта</p>
+      </div>
+      <input id="memory-search" class="search-box" placeholder="Поиск по сохранённым сведениям" aria-label="Поиск по памяти">
+      <select id="memory-filter" aria-label="Тип записи"><option value="">Все типы</option><option value="long_term">О пользователе</option><option value="project">Проект</option><option value="knowledge">Знание</option><option value="experience">Опыт</option></select>
+      <label class="archive-toggle"><input type="checkbox" id="memory-archived"> Показывать архив</label>
+      <p id="memory-count" aria-live="polite"></p>
+      <div id="memory-error" class="panel-error"></div>
+      <div id="memory-items"></div>
+    </section>
+    <section id="shared-view" class="view panel" hidden>
+      <h1>Общие знания</h1>
+      <div class="device-toolbar"><input id="shared-search" class="search-box" placeholder="Поиск публикаций">
+      <button id="shared-refresh" type="button">Найти</button></div>
+      <p id="shared-status" aria-live="polite"></p><div id="shared-items"></div>
+    </section>
+    <section id="tasks-view" class="view panel" hidden>
+      <h1>Задачи</h1>
+      <details class="create-disclosure"><summary>＋ Добавить задачу</summary><form id="task-form" class="panel-form">
+        <strong>Добавить задачу</strong>
+        <input id="task-title" placeholder="Что нужно сделать" required>
+        <textarea id="task-description" placeholder="Описание (необязательно)"></textarea>
+        <input id="task-project" placeholder="Проект (необязательно)">
+        <button type="submit">Добавить задачу</button><div id="task-error" class="panel-error"></div>
+      </form></details>
+      <div id="task-items"></div>
+    </section>
+    <section id="research-view" class="view panel" hidden>
+      <h1>Исследование в интернете</h1>
+      <form id="research-form" class="panel-form">
+        <input id="research-query" placeholder="Что найти и проверить?" required>
+        <button type="submit">Найти</button>
+      </form>
+      <div id="research-error" class="panel-error"></div>
+      <div id="research-items"></div>
+    </section>
+    <section id="learning-view" class="view panel" hidden>
+      <h1>Обучение</h1>
+      <p>Знания из исследований и опыт задач обрабатываются автоматически. Здесь отображается история обработки.</p>
+      <div class="device-toolbar">
+        <select id="learning-filter" aria-label="Статус"><option value="pending">На проверке</option><option value="accepted">Принятые</option><option value="rejected">Отклонённые</option><option value="">Все</option></select>
+        <button id="learning-refresh">Обновить</button>
+      </div>
+      <p id="learning-status" aria-live="polite"></p><div id="learning-items"></div>
+    </section>
+    <section id="vision-view" class="view panel vision-workspace" hidden>
+      <header class="vision-heading">
+        <div><span class="vision-eyebrow">BoboAI · мультимодальный анализ</span>
+          <h1>Зрение</h1><p>Анализ изображения и поиск информации в интернете.</p></div>
+      </header>
+      <div id="vision-progress" class="vision-progress" hidden aria-live="polite">
+        <div class="vision-progress-top"><strong id="vision-stage">Подготовка</strong><span id="vision-percent">0%</span></div>
+        <div class="vision-progress-track" role="progressbar" aria-label="Этап обработки" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="vision-progress-fill"></div></div>
+        <small id="vision-time"></small>
+      </div>
+      <div class="vision-grid">
+        <form id="vision-form" class="vision-input-card">
+          <h2>Изображение</h2>
+          <div class="vision-previews" id="vision-previews">
+          <div class="vision-image-stage vision-scan-target" data-caption="Снимок 1">
+            <div id="vision-placeholder"><span aria-hidden="true">▧</span><strong>Добавьте фотографию</strong><small>Выберите файл или откройте камеру</small></div>
+            <video id="vision-video" playsinline muted hidden></video>
+            <img id="vision-preview" alt="Предпросмотр снимка" hidden>
+          </div>
+          <div id="vision-reference-stage" class="vision-image-stage vision-scan-target" data-caption="Снимок 2" hidden>
+            <img id="vision-reference-preview" alt="Фото для сравнения">
+          </div>
+          </div>
+          <div class="vision-actions">
+            <label class="vision-file-button">Выбрать фото<input id="vision-file" type="file" accept="image/*"></label>
+            <label class="vision-file-button">Снять фото<input id="vision-capture" type="file" accept="image/*" capture="environment"></label>
+            <button type="button" id="vision-open-camera">Камера</button>
+            <button type="button" id="vision-snap" hidden>Снимок</button>
+            <button type="button" id="vision-close-camera" hidden>Закрыть</button>
+          </div>
+          <label class="vision-field">Фото для сравнения <small>Необязательно</small>
+            <input id="vision-reference" type="file" accept="image/*"></label>
+          <label class="vision-field">Вопрос к изображению
+            <textarea id="vision-question" maxlength="2000" required>Опиши изображение</textarea></label>
+          <button class="vision-primary" type="submit">Проанализировать</button>
+        </form>
+        <div class="vision-output">
+          <section class="vision-result-card">
+            <h2>Результат анализа</h2>
+            <p id="vision-status" aria-live="polite">Здесь появится описание изображения и результаты анализа лиц.</p>
+          </section>
+          <section class="vision-result-card">
+            <h2>Поиск в интернете</h2>
+            <p>Введите известное имя, название или тему для поиска публичных сведений.</p>
+            <form id="vision-web-form" class="vision-web-form">
+              <label class="vision-field">Поисковый запрос
+                <input id="vision-web-query" maxlength="500" placeholder="Имя или тема" required></label>
+              <button type="submit">Найти источники</button>
+            </form>
+            <p id="vision-web-status" aria-live="polite"></p>
+            <div id="vision-web-results"></div>
+          </section>
+        </div>
+      </div>
+    </section>
+    <section id="device-view" class="view panel" hidden>
+      <h1>Характеристики устройства</h1>
+      <p>Показатели компьютера BoboAI и доступные сведения браузера.</p>
+      <div class="device-toolbar"><input id="device-filter" class="search-box" placeholder="Найти характеристику"><button id="device-refresh">Обновить</button><button id="device-export">Экспорт JSON</button></div>
+      <p id="device-status" aria-live="polite"></p><small id="device-notes"></small><div id="device-items"></div><p id="device-empty" hidden>Характеристики не найдены.</p>
+    </section>
+  </main>
+<dialog id="settings">
+    <div class="dialog-head"><h2>Настройки BoboAI</h2><button id="close-settings">Закрыть</button></div>
+    <div class="dialog-body">
+      <div class="setting-row"><div><strong id="account-label">Учётная запись</strong><small id="account-role"></small></div><button id="logout">Выйти</button></div>
+      <div id="developer-upgrade" hidden>
+        <label for="developer-upgrade-code">Код разработчика</label>
+        <input id="developer-upgrade-code" type="password" inputmode="numeric" autocomplete="off" pattern="[0-9]{6}" maxlength="6" placeholder="6 цифр">
+        <button id="activate-developer">Включить профиль разработчика</button>
+        <small id="developer-upgrade-note"></small>
+      </div>
+      <details class="settings-disclosure" open><summary>Внешний вид</summary>
+        <label>Тема <select id="pref-theme"><option value="dark">Тёмная</option><option value="light">Светлая</option><option value="system">Системная</option></select></label>
+        <label>Акцент <select id="pref-accent"><option value="blue">Голубой</option><option value="violet">Фиолетовый</option><option value="green">Зелёный</option></select></label>
+        <label>Плотность <select id="pref-density"><option value="comfortable">Обычная</option><option value="compact">Компактная</option></select></label>
+      </details>
+      <details class="settings-disclosure"><summary>Диалог и ответы</summary>
+        <label>Подробность ответов <select id="pref-answer_style"><option value="balanced">Обычная</option><option value="brief">Кратко</option><option value="detailed">Подробно</option></select></label>
+      </details>
+      <details class="settings-disclosure"><summary>Конфиденциальность и общие знания</summary>
+        <label><input id="pref-shared_context" type="checkbox"> Использовать общие публикации в ответах</label>
+        <label><input id="pref-show_author" type="checkbox"> Предлагать имя профиля при публикации</label>
+        <p>Импорт создаёт личную копию. Удаление публикации не удаляет уже импортированные копии.</p>
+        <p>Личные чаты автоматически не публикуются. Перед публикацией можно изменить текст и подпись.</p>
+      </details>
+      <div class="setting-row"><div><strong>Модель</strong><small id="model-name">Проверяю подключение…</small></div><button id="refresh-status">Обновить состояние</button></div>
+      <div class="setting-row"><label for="voice-device"><strong>Устройство ввода</strong><small id="voice-device-note">Выбор применяется после перезапуска голосового BoboAI</small></label><select id="voice-device"></select></div>
+      <button id="save-voice-device">Сохранить микрофон</button>
+      <details class="settings-disclosure" open><summary>Голос и ввод</summary>
+      <label><input id="pref-read_aloud" type="checkbox" checked> Озвучивать ответы в голосовом режиме</label>
+      <label class="setting-row"><span><strong>Отправлять по Enter</strong><small>Shift + Enter добавляет новую строку</small></span><input id="enter-send" type="checkbox" checked></label>
+      </details>
+      <button id="save-preferences" type="button">Сохранить личные настройки</button>
+      <p id="preferences-status" aria-live="polite"></p>
+      <details class="settings-disclosure"><summary>Диагностика и журнал</summary>
+      <div><strong>Состояние служб и компьютера</strong><pre class="setting-output" id="system-output">Нажмите «Обновить состояние».</pre></div>
+      <div><div class="setting-row"><strong>Журнал действий BoboAI</strong><button id="refresh-audit">Обновить журнал</button></div><pre class="setting-output" id="audit-output">Действия инструментов будут появляться здесь.</pre></div>
+      </details>
+    </div>
+  </dialog>
+  <dialog id="auth-dialog">
+    <div class="dialog-body">
+      <div class="auth-brand"><svg class="brand-mark" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21" fill="#17263a" stroke="#a4dfff" stroke-width="1.5"/><path d="M17 14v20m0-19h8a5 5 0 0 1 0 10h-8m0 0h9a5 5 0 0 1 0 10h-9" fill="none" stroke="#a4dfff" stroke-width="3" stroke-linecap="round"/></svg>BoboAI</div>
+      <h2 id="auth-title">Вход в BoboAI</h2>
+      <p id="auth-intro">Введите данные своей учётной записи.</p>
+      <form id="login-form" class="panel-form">
+        <input id="login-name" autocomplete="username" placeholder="Имя пользователя" required>
+        <input id="login-pin" type="password" inputmode="numeric" autocomplete="current-password" pattern="[0-9]{4}" maxlength="4" placeholder="PIN из 4 цифр" required>
+        <button type="submit">Войти</button>
+      </form>
+      <form id="register-form" class="panel-form" hidden>
+        <input id="register-name" autocomplete="name" placeholder="Имя пользователя" required>
+        <label>Дата рождения<input id="register-birth" type="date" required></label>
+        <input id="register-pin" type="password" inputmode="numeric" autocomplete="new-password" pattern="[0-9]{4}" maxlength="4" placeholder="Создайте PIN из 4 цифр" required>
+        <input id="register-developer-code" type="password" inputmode="numeric" autocomplete="off" pattern="[0-9]{6}" maxlength="6" placeholder="Код разработчика (необязательно)">
+        <button type="submit">Создать учётную запись</button>
+      </form>
+      <div id="auth-error" class="panel-error"></div>
+      <button id="auth-switch" type="button">Создать учётную запись</button>
+    </div>
+  </dialog>
+<dialog id="coding-dialog" class="coding-dialog" aria-labelledby="coding-title">
+  <div class="coding-dialog-head"><div><small>Рабочее пространство</small><h2 id="coding-title">Программирование</h2></div>
+    <button type="button" id="coding-close" aria-label="Закрыть">×</button></div>
+  <p id="coding-model-status" aria-live="polite">Проверяю модель…</p>
+  <label class="coding-option"><input id="coding-enabled" type="checkbox"><span><strong>Режим программирования</strong><small>Использовать отдельную модель для этого чата.</small></span></label>
+  <h3>Плагины контекста</h3>
+  <div id="coding-plugins" class="coding-plugins"></div>
+  <div class="coding-dialog-actions"><button type="button" id="coding-save" class="vision-primary">Применить</button></div>
+</dialog>
+<script src="/assets/boboui-lab-v2/coding-ui.js"></script>
+<script src="/assets/boboui-lab-v2/vision-ui.js"></script>
+<script src="/assets/boboui-lab-v2/community-ui.js"></script>
+<script src="/assets/boboui-lab-v2/voice-web.js"></script>
+<script src="/assets/boboui-lab-v2/device.js"></script>
+<script src="/assets/boboui-lab-v2/composer-ui.js"></script>
+<script src="/assets/boboui-lab-v2/work-log.js"></script>
+<script src="/assets/boboui-lab-v2/app.js"></script>
+</body>
+</html>

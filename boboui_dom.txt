@@ -1,0 +1,68 @@
+﻿1053: <body>
+1054: <aside>
+1055: <div class="brand">
+1062: </div>
+1064: <nav class="nav-group" aria-label="Разделы BoboAI">
+1069: </nav>
+1070: <nav id="threads" aria-label="История чатов"></nav>
+1071: <div class="sidebar-bottom">
+1073: <div class="side-note">Локальный чат<br>Модель: Ollama</div>
+1074: </div>
+1075: </aside>
+1076: <main>
+1077: <header>BoboAI <span id="user-label" style="margin-left:auto"></span><span id="connection" style="margin-left:12px">Проверяю подключение…</span></header>
+1078: <section id="chat-view" class="view">
+1079: <section id="messages" aria-live="polite"></section>
+1080: <div id="composer-wrap">
+1081: <div id="state"></div>
+1082: <form id="composer">
+1085: </form>
+1086: </div>
+1087: </section>
+1088: <section id="memory-view" class="view panel" hidden>
+1091: <form id="memory-form" class="panel-form">
+1098: <button type="submit">Сохранить запись</button><div id="memory-error" class="panel-error"></div>
+1099: </form>
+1100: <div id="memory-items"></div>
+1101: </section>
+1102: <section id="tasks-view" class="view panel" hidden>
+1104: <form id="task-form" class="panel-form">
+1109: <button type="submit">Добавить задачу</button><div id="task-error" class="panel-error"></div>
+1110: </form>
+1111: <div id="task-items"></div>
+1112: </section>
+1113: <section id="research-view" class="view panel" hidden>
+1115: <form id="research-form" class="panel-form" style="grid-template-columns:1fr auto">
+1118: </form>
+1119: <div id="research-error" class="panel-error"></div>
+1120: <div id="research-items"></div>
+1121: </section>
+1122: </main>
+1123: <dialog id="settings">
+1124: <div class="dialog-head"><h2>Настройки BoboAI</h2><button id="close-settings" style="margin-left:auto;padding:5px 10px">Закрыть</button></div>
+1125: <div class="dialog-body">
+1126: <div class="setting-row"><div><strong id="account-label">Учётная запись</strong><small id="account-role"></small></div><button id="logout">Выйти</button></div>
+1127: <div id="developer-upgrade" hidden>
+1132: </div>
+1133: <div class="setting-row"><div><strong>Модель</strong><small id="model-name">Проверяю подключение…</small></div><button id="refresh-status">Обновить состояние</button></div>
+1134: <div class="setting-row"><label for="voice-device"><strong>Устройство ввода</strong><small id="voice-device-note">Выбор применяется после перезапуска голосового BoboAI</small></label><select id="voice-device" style="max-width:230px;background:#191919;color:inherit;padding:9px;border:1px solid #484848;border-radius:8px"></select></div>
+1137: <div><strong>Состояние служб и компьютера</strong><pre class="setting-output" id="system-output">Нажмите «Обновить состояние».</pre></div>
+1138: <div><div class="setting-row"><strong>Журнал действий BoboAI</strong><button id="refresh-audit">Обновить журнал</button></div><pre class="setting-output" id="audit-output">Действия инструментов будут появляться здесь.</pre></div>
+1139: </div>
+1140: </dialog>
+1141: <dialog id="auth-dialog">
+1142: <div class="dialog-body">
+1143: <div class="auth-brand"><svg class="brand-mark" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21" fill="#17263a" stroke="#a4dfff" stroke-width="1.5"/><path d="M17 14v20m0-19h8a5 5 0 0 1 0 10h-8m0 0h9a5 5 0 0 1 0 10h-9" fill="none" stroke="#a4dfff" stroke-width="3" stroke-linecap="round"/></svg>BoboAI</div>
+1146: <form id="login-form" class="panel-form">
+1150: </form>
+1151: <form id="register-form" class="panel-form" hidden>
+1157: </form>
+1158: <div id="auth-error" class="panel-error"></div>
+1160: </div>
+1161: </dialog>
+1226: const html = `<div class="code-card">
+1227: <div class="code-toolbar">
+1230: </div>
+1232: </div>`;
+1335: else { const welcome = document.createElement('div'); welcome.className = 'message'; welcome.innerHTML = '<div class="avatar">J</div><div class="body">Привет. Я BoboAI. Напишите, чем помочь.</div>'; messagesEl.append(welcome); }
+1606: </body>

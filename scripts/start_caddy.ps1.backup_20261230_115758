@@ -1,0 +1,93 @@
+$ErrorActionPreference = "Stop"
+
+$Exe = "C:\Caddy\caddy.exe"
+$Cfg = "C:\Caddy\Caddyfile"
+
+try {
+    if (!(Test-Path $Exe) -or !(Test-Path $Cfg)) {
+        throw "Caddy executable or configuration missing."
+    }
+
+    $Existing = @(Get-CimInstance Win32_Process |
+        Where-Object {
+            $_.Name -eq "caddy.exe"
+        })
+
+    $Matching = @($Existing | Where-Object {
+        $_.CommandLine -and
+        $_.CommandLine.IndexOf(
+            $Cfg,
+            [StringComparison]::OrdinalIgnoreCase
+        ) -ge 0
+    })
+
+    if ($Matching.Count -gt 0) {
+        Write-Host "Caddy already running."
+        $CaddyProcessId = $Matching[0].ProcessId
+    }
+    else {
+        if ($Existing.Count -gt 0) {
+            throw "Another Caddy instance is running with a different configuration. Refusing duplicate startup."
+        }
+
+        Write-Host "Validating Caddy configuration..."
+
+        $Validation = & $Exe validate --config $Cfg --adapter caddyfile 2>&1
+
+        if ($LASTEXITCODE -ne 0) {
+            $Validation | ForEach-Object { Write-Host $_ }
+            throw "Caddy configuration validation failed."
+        }
+
+        Write-Host "Starting Caddy..."
+
+        $Process = Start-Process `
+            -FilePath $Exe `
+            -ArgumentList "run --config `"$Cfg`"" `
+            -WorkingDirectory "C:\Caddy" `
+            -WindowStyle Hidden `
+            -PassThru
+
+        $CaddyProcessId = $Process.Id
+    }
+
+    $Ready = $false
+
+    for ($i = 0; $i -lt 30; $i++) {
+        Start-Sleep -Seconds 1
+
+        $ProcessCheck = Get-Process -Id $CaddyProcessId -ErrorAction SilentlyContinue
+
+        if (!$ProcessCheck) {
+            throw "Caddy stopped unexpectedly."
+        }
+
+        $Listeners = @(Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue)
+
+        $Port80 = @($Listeners | Where-Object {
+            $_.LocalPort -eq 80 -and
+            $_.OwningProcess -eq $CaddyProcessId
+        }).Count -gt 0
+
+        $Port443 = @($Listeners | Where-Object {
+            $_.LocalPort -eq 443 -and
+            $_.OwningProcess -eq $CaddyProcessId
+        }).Count -gt 0
+
+        if ($Port80 -and $Port443) {
+            $Ready = $true
+            break
+        }
+    }
+
+    if (!$Ready) {
+        throw "Caddy did not become ready on ports 80 and 443."
+    }
+
+    Write-Host "Caddy is ready. Ports 80 and 443 are listening."
+    exit 0
+}
+catch {
+    Write-Host "CADDY STARTUP ERROR: $_" -ForegroundColor Red
+    exit 1
+}

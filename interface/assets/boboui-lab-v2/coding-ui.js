@@ -1,0 +1,60 @@
+(() => {
+  const byId = id => document.getElementById(id);
+  const dialog = byId('coding-dialog'), toggle = byId('coding-settings');
+  const enabled = byId('coding-enabled'), list = byId('coding-plugins');
+  const status = byId('coding-model-status'), save = byId('coding-save');
+  const defaults = () => ({enabled:false, plugins:['language_docs']});
+  let draft = defaults(), options = draft, catalog = {}, current = () => null, persist = () => {};
+  function readOptions() {
+    const stored = current()?.codingOptions;
+    return stored && typeof stored.enabled === 'boolean' && Array.isArray(stored.plugins)
+      ? stored : (current() ? defaults() : draft);
+  }
+  function updateToggle() {
+    toggle.setAttribute('aria-pressed', String(options.enabled));
+    toggle.textContent = options.enabled ? '⌘ Код · вкл.' : '⌘ Код';
+  }
+  updateToggle();
+  async function load() {
+    status.textContent = 'Проверяю модель…'; list.replaceChildren(); save.disabled = true;
+    try {
+      const response = await fetch('/coding/catalog');
+      if (!response.ok) throw new Error('Не удалось загрузить каталог.');
+      const data = await response.json(); catalog = data.plugins;
+      status.textContent = data.model + ' · ' + (data.installed === true ? 'установлена' :
+        data.installed === false ? 'не установлена. Выполните ollama pull ' + data.model : 'Ollama недоступна');
+      if (!data.docs_ready) status.textContent += ' · Справочники ещё не установлены';
+      enabled.checked = options.enabled;
+      for (const [id, plugin] of Object.entries(catalog)) {
+        const row = document.createElement('label'); row.className = 'coding-option';
+        const check = document.createElement('input'); check.type = 'checkbox';
+        check.value = id; check.checked = options.plugins.includes(id);
+        const text = document.createElement('span'), title = document.createElement('strong');
+        const description = document.createElement('small');
+        title.textContent = plugin.title; description.textContent = plugin.description;
+        text.append(title, description); row.append(check, text); list.append(row);
+      }
+      save.disabled = false;
+    } catch (error) { status.textContent = error.message; }
+  }
+  toggle.addEventListener('click', () => { options = readOptions(); dialog.showModal(); load(); });
+  byId('coding-close').addEventListener('click', () => dialog.close());
+  save.addEventListener('click', () => {
+    options = {enabled:enabled.checked, plugins:[...list.querySelectorAll('input:checked')].map(x => x.value)};
+    const thread = current();
+    if (thread) { thread.codingOptions = options; persist(); } else { draft = options; }
+    updateToggle(); dialog.close();
+  });
+  window.boboCoding = {
+    bind(getCurrent, saveThreads) { current = getCurrent; persist = saveThreads; this.sync(); },
+    sync() { options = readOptions(); updateToggle(); },
+    adopt(thread) {
+      thread.codingOptions = {...draft, plugins:[...draft.plugins]};
+      draft = defaults(); persist();
+    },
+    options(thread) {
+      const value = thread?.codingOptions || defaults();
+      return value.enabled ? value : undefined;
+    }
+  };
+})();

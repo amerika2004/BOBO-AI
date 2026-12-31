@@ -1,0 +1,259 @@
+"""Allowlisted tool catalog used by BoboAI chat orchestration."""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Callable
+from dataclasses import asdict
+from typing import Any
+
+from jarvis.memory import MemoryStore
+from jarvis.researcher import WebResearcher
+from jarvis.tools import GitTools, WindowsTools
+
+
+def _string(name: str, description: str) -> dict[str, Any]:
+    return {"type": "string", "description": description}
+
+
+TOOL_DEFINITIONS: list[dict[str, Any]] = [
+    {"type": "function", "function": {"name": "system_status", "description": "Проверить актуальное состояние компьютера, ОЗУ и дисков.", "parameters": {"type": "object", "properties": {}, "required": []}}},
+    {"type": "function", "function": {"name": "list_processes", "description": "Получить текущие процессы компьютера.", "parameters": {"type": "object", "properties": {"limit": {"type": "integer", "minimum": 1, "maximum": 50}}, "required": []}}},
+    {"type": "function", "function": {"name": "open_target", "description": "Открыть явно запрошенное приложение, разрешённый файл/каталог или URL.", "parameters": {"type": "object", "properties": {"target": _string("target", "Приложение, путь или адрес, который попросил открыть пользователь")}, "required": ["target"]}}},
+    {"type": "function", "function": {"name": "list_directory", "description": "Посмотреть содержимое каталога в разрешённых корнях.", "parameters": {"type": "object", "properties": {"path": _string("path", "Путь к каталогу"), "limit": {"type": "integer", "minimum": 1, "maximum": 100}}, "required": ["path"]}}},
+    {"type": "function", "function": {"name": "read_text_file", "description": "Прочитать текстовый файл в разрешённом корне.", "parameters": {"type": "object", "properties": {"path": _string("path", "Путь к текстовому файлу")}, "required": ["path"]}}},
+    {"type": "function", "function": {"name": "web_research", "description": "Найти актуальную информацию в интернете и прочитать найденные страницы.", "parameters": {"type": "object", "properties": {"query": _string("query", "Поисковый запрос")}, "required": ["query"]}}},
+    {"type": "function", "function": {"name": "memory_search", "description": "Найти ранее сохранённые сведения о пользователе и проектах.", "parameters": {"type": "object", "properties": {"query": _string("query", "Что искать в памяти"), "limit": {"type": "integer", "minimum": 1, "maximum": 20}}, "required": ["query"]}}},
+    {"type": "function", "function": {"name": "jarvis_health", "description": "Проверить локальный BoboAI, Ollama, микрофон, голосовые модели и базу памяти.", "parameters": {"type": "object", "properties": {}, "required": []}}},
+    {"type": "function", "function": {"name": "recent_event_errors", "description": "Прочитать последние ошибки и критические события журнала Windows.", "parameters": {"type": "object", "properties": {"log": {"type": "string", "enum": ["System", "Application"]}, "limit": {"type": "integer", "minimum": 1, "maximum": 20}}, "required": []}}},
+    {"type": "function", "function": {"name": "service_status", "description": "Проверить состояние разрешённой службы Windows.", "parameters": {"type": "object", "properties": {"name": {"type": "string", "enum": ["audio", "time", "defender"]}}, "required": ["name"]}}},
+    {"type": "function", "function": {"name": "find_windows", "description": "Найти видимые окна по части заголовка.", "parameters": {"type": "object", "properties": {"name": _string("name", "Часть заголовка окна")}, "required": ["name"]}}},
+    {"type": "function", "function": {"name": "set_window_state", "description": "Свернуть, развернуть или восстановить найденное окно.", "parameters": {"type": "object", "properties": {"name": _string("name", "Заголовок нужного окна"), "state": {"type": "string", "enum": ["minimize", "maximize", "restore"]}}, "required": ["name", "state"]}}},
+    {"type": "function", "function": {"name": "create_text_draft", "description": "Создать новый текстовый черновик в разрешённом корне; существующий файл не перезаписывается.", "parameters": {"type": "object", "properties": {"path": _string("path", "Путь нового .txt или .md файла"), "content": _string("content", "Содержимое черновика")}, "required": ["path", "content"]}}},
+    {"type": "function", "function": {"name": "task_list", "description": "Посмотреть сохранённые задачи и их статусы.", "parameters": {"type": "object", "properties": {"status": {"type": "string", "enum": ["pending", "running", "blocked", "completed", "cancelled"]}, "project": _string("project", "Название проекта"), "limit": {"type": "integer", "minimum": 1, "maximum": 100}}, "required": []}}},
+    {"type": "function", "function": {"name": "task_create", "description": "Сохранить новую пользовательскую задачу в списке BoboAI.", "parameters": {"type": "object", "properties": {"title": _string("title", "Краткое название задачи"), "description": _string("description", "Подробности задачи"), "project": _string("project", "Название проекта")}, "required": ["title"]}}},
+    {"type": "function", "function": {"name": "task_update", "description": "Обновить статус или описание существующей задачи.", "parameters": {"type": "object", "properties": {"id": _string("id", "Идентификатор задачи"), "status": {"type": "string", "enum": ["pending", "running", "blocked", "completed", "cancelled"]}, "title": _string("title", "Новое название"), "description": _string("description", "Новое описание")}, "required": ["id"]}}},
+    {"type": "function", "function": {"name": "git_status", "description": "Проверить текущую ветку и изменения локального Git-репозитория без его изменения.", "parameters": {"type": "object", "properties": {"path": _string("path", "Путь к каталогу репозитория")}, "required": ["path"]}}},
+    {"type": "function", "function": {"name": "git_diff", "description": "Прочитать diff локального Git-репозитория без его изменения.", "parameters": {"type": "object", "properties": {"path": _string("path", "Путь к каталогу репозитория"), "staged": {"type": "boolean"}}, "required": ["path"]}}},
+    {"type": "function", "function": {"name": "git_recent_commits", "description": "Показать недавние коммиты локального Git-репозитория.", "parameters": {"type": "object", "properties": {"path": _string("path", "Путь к каталогу репозитория"), "limit": {"type": "integer", "minimum": 1, "maximum": 50}}, "required": ["path"]}}},
+]
+
+
+class ToolRegistry:
+    """Validates model tool calls and dispatches only registered functions."""
+
+    def __init__(
+        self,
+        windows: WindowsTools,
+        researcher: WebResearcher,
+        memory: MemoryStore,
+        git: GitTools | None = None,
+        allowed_names: set[str] | None = None,
+        owner_id: str | None = None,
+    ):
+        self.windows = windows
+        self.researcher = researcher
+        self.memory = memory
+        self.git = git or GitTools(windows)
+        self.allowed_names = allowed_names
+        self.owner_id = owner_id
+        self._extensions: dict[str, tuple[dict[str, Any], Callable[[dict[str, Any]], dict[str, Any]]]] = {}
+
+    def register(
+        self,
+        name: str,
+        description: str,
+        parameters: dict[str, Any],
+        handler: Callable[[dict[str, Any]], dict[str, Any]],
+    ) -> None:
+        """Register one named extension; its schema and handler stay explicit."""
+        if not name.isidentifier() or name in {item["function"]["name"] for item in TOOL_DEFINITIONS} or name in self._extensions:
+            raise ValueError("Tool name must be a unique Python identifier")
+        if not description.strip() or not isinstance(parameters, dict):
+            raise ValueError("Tool description and JSON schema are required")
+        definition = {
+            "type": "function",
+            "function": {"name": name, "description": description, "parameters": parameters},
+        }
+        self._extensions[name] = (definition, handler)
+
+    def for_scope(
+        self, memory: MemoryStore, allowed_names: set[str] | None,
+        owner_id: str | None = None,
+    ) -> ToolRegistry:
+        """Create a request-scoped registry with user-owned memory and tool access."""
+        scoped = ToolRegistry(
+            self.windows,
+            self.researcher,
+            memory,
+            self.git,
+            allowed_names=allowed_names,
+            owner_id=owner_id,
+        )
+        scoped._extensions = self._extensions.copy()
+        return scoped
+
+    @property
+    def definitions(self) -> list[dict[str, Any]]:
+        definitions = TOOL_DEFINITIONS
+        if self.allowed_names is not None:
+            definitions = [
+                item for item in definitions if item["function"]["name"] in self.allowed_names
+            ]
+        return [*definitions, *(item[0] for item in self._extensions.values())]
+
+    def execute(self, name: str, arguments: Any) -> dict[str, Any]:
+        if self.allowed_names is not None and name not in self.allowed_names and name not in self._extensions:
+            raise ValueError("Этот инструмент доступен только разработчику BoboAI")
+        if not isinstance(arguments, dict):
+            raise TypeError("Параметры инструмента должны быть объектом")
+        extension = self._extensions.get(name)
+        if extension is not None:
+            extension_arguments = dict(arguments)
+            if name == "prepare_file_edit":
+                if not self.owner_id:
+                    raise ValueError("File edit requires an authenticated owner")
+                extension_arguments["_owner_id"] = self.owner_id
+            return extension[1](extension_arguments)
+        if name == "system_status" and not arguments:
+            return self.windows.system_status()
+        if name == "list_processes" and set(arguments) <= {"limit"}:
+            return {"items": [asdict(item) for item in self.windows.list_processes(int(arguments.get("limit", 30)))]}
+        if name == "open_target" and set(arguments) == {"target"} and isinstance(arguments["target"], str):
+            return self.windows.open_target(arguments["target"])
+        if name == "list_directory" and set(arguments) <= {"path", "limit"} and isinstance(arguments.get("path"), str):
+            return {"items": [asdict(item) for item in self.windows.list_directory(arguments["path"], int(arguments.get("limit", 50)))]}
+        if name == "read_text_file" and set(arguments) == {"path"} and isinstance(arguments["path"], str):
+            return self.windows.read_text_file(arguments["path"])
+        if name == "web_research" and set(arguments) == {"query"} and isinstance(arguments["query"], str):
+            results, pages = self.researcher.research(arguments["query"], limit=5)
+            return {"results": [asdict(item) for item in results], "pages": [asdict(page) for page in pages]}
+        if name == "memory_search" and set(arguments) <= {"query", "limit"} and isinstance(arguments.get("query"), str):
+            return {"items": [asdict(item) for item in self.memory.search_memories(arguments["query"], limit=int(arguments.get("limit", 10)))]}
+        if name == "jarvis_health" and not arguments:
+            return self.windows.jarvis_health()
+        if name == "recent_event_errors" and set(arguments) <= {"log", "limit"}:
+            return {"items": [asdict(item) for item in self.windows.recent_event_errors(arguments.get("log", "System"), int(arguments.get("limit", 10)))]}
+        if name == "service_status" and set(arguments) == {"name"} and isinstance(arguments["name"], str):
+            return self.windows.service_status(arguments["name"])
+        if name == "find_windows" and set(arguments) == {"name"} and isinstance(arguments["name"], str):
+            return {"items": [asdict(item) for item in self.windows.find_windows(arguments["name"])]}
+        if name == "set_window_state" and set(arguments) == {"name", "state"} and all(isinstance(arguments[key], str) for key in ("name", "state")):
+            windows = self.windows.find_windows(arguments["name"])
+            if len(windows) != 1:
+                raise ValueError("Найдено не ровно одно окно; уточните заголовок")
+            window = windows[0]
+            self.windows.set_window_state(window.hwnd, window.pid, arguments["state"])
+            return {"title": window.title, "state": arguments["state"]}
+        if name == "create_text_draft" and set(arguments) == {"path", "content"} and all(isinstance(arguments[key], str) for key in ("path", "content")):
+            return self.windows.create_text_draft(arguments["path"], arguments["content"])
+        if name == "task_list" and set(arguments) <= {"status", "project", "limit"}:
+            return {
+                "items": [
+                    asdict(item)
+                    for item in self.memory.list_tasks(
+                        status=arguments.get("status"),
+                        project=arguments.get("project"),
+                        limit=int(arguments.get("limit", 50)),
+                    )
+                ]
+            }
+        if name == "task_create" and set(arguments) <= {"title", "description", "project"} and isinstance(arguments.get("title"), str):
+            return {"item": asdict(self.memory.create_task(**arguments))}
+        if name == "task_update" and set(arguments) <= {"id", "status", "title", "description"} and isinstance(arguments.get("id"), str):
+            item_id = arguments["id"]
+            changes = {key: value for key, value in arguments.items() if key != "id"}
+            item = self.memory.update_task(item_id, **changes)
+            if item is None:
+                raise ValueError("Задача с таким ID не найдена")
+            return {"item": asdict(item)}
+        if name == "git_status" and set(arguments) == {"path"} and isinstance(arguments["path"], str):
+            return self.git.status(arguments["path"])
+        if name == "git_diff" and set(arguments) <= {"path", "staged"} and isinstance(arguments.get("path"), str) and isinstance(arguments.get("staged", False), bool):
+            return self.git.diff(arguments["path"], arguments.get("staged", False))
+        if name == "git_recent_commits" and set(arguments) <= {"path", "limit"} and isinstance(arguments.get("path"), str):
+            return self.git.recent_commits(arguments["path"], int(arguments.get("limit", 10)))
+        raise ValueError(f"Вызов инструмента {name!r} или его параметры не разрешены")
+
+    def audit(
+        self,
+        name: str,
+        status: str,
+        arguments: Any,
+        summary: str,
+        conversation_id: str | None,
+    ) -> None:
+        keys = list(arguments) if isinstance(arguments, dict) else []
+        self.memory.log_tool_action(name or "unknown", status, keys, summary, conversation_id)
+
+
+def run_tool_chat(
+    client: Any,
+    messages: list[dict[str, Any]],
+    registry: ToolRegistry,
+    max_rounds: int = 4,
+    conversation_id: str | None = None,
+) -> tuple[str, list[dict[str, Any]]]:
+    """Run a bounded model/tool loop shared by chat and voice interfaces."""
+    events: list[dict[str, Any]] = []
+    if not hasattr(client, "chat_response"):
+        return client.chat(messages), events
+    for _ in range(max_rounds):
+        result = client.chat_response(messages, registry.definitions)
+        assistant_message = result["message"]
+        calls = assistant_message.get("tool_calls", [])
+        if not calls:
+            return assistant_message["content"].strip(), events
+        messages.append(assistant_message)
+        for call in calls:
+            function = call.get("function", {}) if isinstance(call, dict) else {}
+            if not isinstance(function, dict):
+                function = {}
+            raw_name = function.get("name")
+            name = raw_name if isinstance(raw_name, str) else "unknown"
+            arguments = function.get("arguments", {})
+            try:
+                result_value = registry.execute(name, arguments)
+                events.append({"tool": name, "status": "completed", "result": result_value})
+                content = json.dumps(result_value, ensure_ascii=False)
+                registry.audit(name, "completed", arguments, "Вызов завершён.", conversation_id)
+            except (ValueError, TypeError, OSError, RuntimeError, KeyError) as exc:
+                events.append({"tool": name, "status": "failed", "error": str(exc)[:500]})
+                content = json.dumps({"error": str(exc)[:500]}, ensure_ascii=False)
+                registry.audit(name or "unknown", "failed", arguments, str(exc), conversation_id)
+            messages.append({"role": "tool", "tool_name": name or "unknown", "content": content})
+    return "Не удалось завершить обработку инструментов за отведённое число шагов.", events
+
+
+def run_tool_chat_stream(client, messages, registry, conversation_id=None, max_rounds=4):
+    """Yield text and tool events while Ollama generates the final answer."""
+    events = []
+    for _ in range(max_rounds):
+        text = ""
+        calls = []
+        for part in client.chat_stream(messages, registry.definitions):
+            text += part.get("content", "")
+            calls.extend(part.get("tool_calls") or [])
+            if part.get("content"):
+                yield "token", part["content"]
+        if not calls:
+            yield "done", (text.strip(), events)
+            return
+        messages.append({"role": "assistant", "content": text, "tool_calls": calls})
+        for call in calls:
+            function = call.get("function", {}) if isinstance(call, dict) else {}
+            name = function.get("name", "unknown")
+            arguments = function.get("arguments", {})
+            try:
+                result = registry.execute(name, arguments)
+                event = {"tool": name, "status": "completed", "result": result}
+                content = json.dumps(result, ensure_ascii=False)
+                registry.audit(name, "completed", arguments, "Вызов завершён.", conversation_id)
+            except (ValueError, TypeError, OSError, RuntimeError, KeyError) as exc:
+                event = {"tool": name, "status": "failed", "error": str(exc)[:500]}
+                content = json.dumps({"error": str(exc)[:500]}, ensure_ascii=False)
+                registry.audit(name, "failed", arguments, str(exc), conversation_id)
+            events.append(event)
+            yield "tool", event
+            messages.append({"role": "tool", "tool_name": name, "content": content})
+    yield "done", ("Не удалось завершить обработку инструментов.", events)

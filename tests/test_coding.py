@@ -1,0 +1,54 @@
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import Mock, patch
+
+from jarvis import coding, coding_docs
+from jarvis.config import Settings
+
+
+class CodingTests(unittest.TestCase):
+    def test_options_validate(self):
+        self.assertEqual(coding.validate({"enabled": True, "plugins": ["language_docs"]}),
+                         (True, ["language_docs"]))
+        with self.assertRaises(ValueError):
+            coding.validate({"enabled": True, "plugins": ["missing"]})
+
+    def test_model_settings_are_separate(self):
+        settings = Settings()
+        with patch.dict("os.environ", {"JARVIS_CODING_MODEL": "example:latest"}):
+            client = coding.client_for(settings)
+        self.assertEqual(client.settings.model, "example:latest")
+        self.assertEqual(settings.model, "qwen3:8b")
+        self.assertEqual(client.settings.context_tokens, 8192)
+
+    def test_local_docs_are_retrieved(self):
+        import json
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "python").mkdir()
+            (root / "python" / "functions.md").write_text(
+                "Python functions use def and return values.", encoding="utf-8")
+            (root / "manifest.json").write_text(json.dumps([{
+                "language": "python", "file": "python/functions.md", "source": "https://example.org/docs"
+            }]), encoding="utf-8")
+            coding_docs.build_index(root)
+            rows = coding_docs.retrieve("Python functions", root)
+        self.assertEqual(rows[0]["language"], "python")
+        self.assertIn("return", rows[0]["content"])
+
+    def test_web_plugin_only_runs_when_selected(self):
+        researcher = Mock()
+        coding.context("Python", [], researcher=researcher)
+        researcher.search.assert_not_called()
+
+    def test_requested_project_documentation(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "README.md").write_text("Project overview", encoding="utf-8")
+            result = coding.context("Ознакомься с документацией проекта", [], project_root=root)
+            self.assertIn("Project overview", result)
+            self.assertEqual(coding.context("Python functions", [], project_root=root), "")
+
+    def test_project_documentation_not_added_without_project_access(self):
+        self.assertEqual(coding.context("Документация проекта", [], project_root=None), "")

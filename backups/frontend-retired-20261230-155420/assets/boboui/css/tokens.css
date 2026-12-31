@@ -1,0 +1,36 @@
+/* BOBOUI V1 TOKENS */
+:root {
+  color-scheme: dark;
+  --ui-bg: #090e17;
+  --ui-panel: #101a29;
+  --ui-surface: #172337;
+  --ui-surface-hover: #203149;
+  --ui-ink: #edf4ff;
+  --ui-muted: #91a1b8;
+  --ui-accent: #8edcff;
+  --ui-accent-2: #a8a5ff;
+  --ui-border: rgba(180,205,239,.14);
+  --ui-danger: #ff929d;
+  --ui-success: #80ddb5;
+  --ui-radius-sm: 8px;
+  --ui-radius-md: 12px;
+  --ui-radius-lg: 18px;
+  --ui-radius-xl: 24px;
+  --ui-sidebar-width: 278px;
+  --ui-content-max: 1120px;
+  --ui-page-max: 1200px;
+  --ui-space-1: 4px;
+  --ui-space-2: 8px;
+  --ui-space-3: 12px;
+  --ui-space-4: 16px;
+  --ui-space-5: 20px;
+  --ui-space-6: 24px;
+  --ui-space-8: 32px;
+  --ui-text-xs: clamp(11px, .72vw, 12px);
+  --ui-text-sm: clamp(12px, .8vw, 14px);
+  --ui-text-md: clamp(14px, .9vw, 16px);
+  --ui-text-lg: clamp(17px, 1.15vw, 20px);
+  --ui-text-xl: clamp(22px, 1.8vw, 30px);
+  --ui-shadow-panel: 0 18px 55px rgba(0,0,0,.22);
+  --ui-motion: 180ms ease;
+}
