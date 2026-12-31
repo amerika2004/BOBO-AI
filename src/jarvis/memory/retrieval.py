@@ -66,7 +66,8 @@ def memory_context(store, query: str, budget: int = 2400, client=None, *, projec
         from jarvis.memory.semantic import semantic_scores
         scores = semantic_scores(store, client, query)
     candidates = (item for item in store.iter_memories()
-                  if project is _ALL_PROJECTS or item.project is None or item.project == project)
+                  if project is _ALL_PROJECTS or project is None
+                  or item.project is None or item.project == project)
     items = rank_memories(candidates, query, scores=scores)
     lines = []
     header = ("\nСохранённые сведения для контекста. Используй только относящиеся к вопросу; "
