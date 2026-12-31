@@ -1,13 +1,14 @@
 import json
+import sqlite3
 import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from jarvis.memory import MemoryStore
 from jarvis.memory.retrieval import rank_memories
-from jarvis.memory.semantic import _cache, _index, semantic_scores
+from jarvis.memory.semantic import _RUNNING, _RETRY_AFTER, _cache, _index, semantic_scores
 from jarvis.memory.suggestions import list_suggestions, review_suggestion, suggest_from_dialogue
 from jarvis.tool_registry import run_tool_chat_stream
 
@@ -54,6 +55,22 @@ class AdvancedMemoryTests(unittest.TestCase):
         with patch("jarvis.memory.semantic.threading.Thread", ImmediateThread):
             self.assertEqual(semantic_scores(self.store, self.model, "сцена"), {})
         self.assertAlmostEqual(semantic_scores(self.store, self.model, "сцена")[item.id], 1.0)
+
+
+    def test_background_index_handles_database_removed_during_shutdown(self):
+        key = ("temporary-database", "one", "test")
+        store = SimpleNamespace(iter_memories=Mock(side_effect=sqlite3.OperationalError(
+            "unable to open database file"
+        )))
+        with patch("jarvis.memory.semantic.time.monotonic", return_value=100.0):
+            _RUNNING.add(key)
+            try:
+                _index(store, self.model, "test", key)
+                self.assertNotIn(key, _RUNNING)
+                self.assertEqual(_RETRY_AFTER[key], 400.0)
+            finally:
+                _RUNNING.discard(key)
+                _RETRY_AFTER.pop(key, None)
 
     def test_semantic_match_without_shared_words(self):
         item = self.store.create_memory("project", "Рендер", "Визуализация")
