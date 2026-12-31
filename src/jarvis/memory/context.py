@@ -24,9 +24,12 @@ def project_location(root, name):
 
 def chat_context(store, query, conversation_id, client=None, *, project_root=None):
     """Use durable records and optional local project sources, never past dialogue excerpts."""
-    with store._session() as db:
+    session = getattr(store, "_session", None)
+    if not callable(session):
+        return ""
+    with session() as db:
         row = db.execute("SELECT project FROM conversations WHERE id=? AND owner_id IS ?",
-                         (conversation_id, store.owner_id)).fetchone()
+                         (conversation_id, getattr(store, "owner_id", None))).fetchone()
     if row is None:
         return ""
     project = row["project"]
