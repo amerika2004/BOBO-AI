@@ -24,8 +24,8 @@ from jarvis.memory import MemoryStore
 from jarvis.memory.commands import resolve_memory_command
 from jarvis.memory.context import chat_context
 from jarvis.memory.suggestions import list_suggestions, review_suggestion, suggest_from_dialogue
-from jarvis.ollama import OllamaClient, OllamaError
 from jarvis.model_router import ModelRouter
+from jarvis.ollama import OllamaClient, OllamaError
 from jarvis.researcher import WebResearcher
 from jarvis.tool_registry import ToolRegistry, run_tool_chat, run_tool_chat_stream
 from jarvis.tools import WindowsToolError, WindowsTools
