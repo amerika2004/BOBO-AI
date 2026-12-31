@@ -19,3 +19,34 @@ logs/**
 *.sqlite3
 *.db
 
+
+# Local backups and runtime artifacts
+backups/
+runtime/
+*.bak
+*.backup
+*.tmp
+
+# Local models and binary assets
+models/
+*.onnx
+*.pt
+*.pth
+*.wav
+*.zip
+
+# Local databases and logs
+*.sqlite
+*.sqlite3
+*.db
+*.log
+
+# Nested repository and backup files
+boboui-source/
+*backup*
+*.bak
+*.backup*
+*.tmp
+
+# Local credentials
+config/lan.json
