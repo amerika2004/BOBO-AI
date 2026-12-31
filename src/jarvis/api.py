@@ -1322,8 +1322,14 @@ def make_handler(
                     events = [{"tool": name, "status": "completed"}]
                     emit({"type": "token", "text": reply})
                 else:
-                    messages[0]["content"] += chat_context(self.user_memory, payload["message"], conversation_id, client=ollama,
-                                                    project_root=project_root if self.jarvis_user["role"] == "developer" else None)
+                    messages[0]["content"] += chat_context(
+                        self.user_memory,
+                        payload["message"],
+                        conversation_id,
+                        client=ollama,
+                        embedding_client=model_router.embeddings,
+                        project_root=project_root if self.jarvis_user["role"] == "developer" else None,
+                    )
                     registry = tool_registry.for_scope(
                         self.user_memory,
                         None if self.jarvis_user["role"] == "developer" else USER_TOOL_NAMES,
