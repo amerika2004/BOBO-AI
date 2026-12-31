@@ -35,9 +35,11 @@ class ModelProvider(Protocol):
 class OllamaProvider:
     """Provider adapter that preserves the existing Ollama client behavior."""
 
-    def __init__(self, client: OllamaClient):
+    def __init__(self, client: OllamaClient, settings: Settings | None = None):
         self.client = client
-        self.settings = client.settings
+        self.settings = getattr(client, "settings", None) or settings
+        if self.settings is None:
+            raise ValueError("Provider requires model settings")
 
     @property
     def model(self) -> str:
@@ -73,9 +75,7 @@ class ModelRouter:
         self.settings = settings
         self._providers: dict[str, OllamaProvider] = {}
         if primary_client is not None:
-            if primary_client.settings != settings:
-                raise ValueError("Primary client settings must match router settings")
-            self._providers["primary"] = OllamaProvider(primary_client)
+            self._providers["primary"] = OllamaProvider(primary_client, settings)
 
     def provider(self, role: str = "primary") -> OllamaProvider:
         if role not in {"primary", "coding"}:
