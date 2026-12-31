@@ -1,3 +1,4 @@
+import importlib.util
 import io
 import tempfile
 import unittest
@@ -7,8 +8,10 @@ from unittest.mock import Mock, patch
 try:
     import numpy as np
     from PIL import Image
-    import insightface
 except ImportError:
+    np = None
+
+if importlib.util.find_spec("insightface") is None:
     np = None
 
 from jarvis.vision import faces
@@ -36,7 +39,7 @@ class FaceTests(unittest.TestCase):
         self.assertNotIn("embedding", str(result))
 
     def test_missing_model_is_reported(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            with patch.object(faces, "MODEL_ROOT", Path(temporary)):
-                with self.assertRaises(faces.FaceModelUnavailable):
-                    faces.analyze_faces(b"image")
+        with tempfile.TemporaryDirectory() as temporary, \
+             patch.object(faces, "MODEL_ROOT", Path(temporary)), \
+             self.assertRaises(faces.FaceModelUnavailable):
+            faces.analyze_faces(b"image")

@@ -23,8 +23,8 @@ def analyze_faces(image: bytes, reference: bytes | None = None) -> dict:
         raise ValueError("Изображение должно быть не больше 8 МБ.")
     try:
         import numpy as np
-        from PIL import Image, ImageOps
         from insightface.app import FaceAnalysis
+        from PIL import Image, ImageOps
     except ImportError as exc:
         raise FaceModelUnavailable("Установите зависимости face в окружение Python.") from exc
 

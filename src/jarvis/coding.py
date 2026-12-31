@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import hashlib
-import json
 from dataclasses import replace
 from importlib.metadata import entry_points
 from pathlib import Path
@@ -30,7 +29,7 @@ def validate(options):
     if not isinstance(options, dict) or set(options) - {"enabled", "plugins"}:
         raise ValueError("Некорректные настройки режима программирования.")
     if not isinstance(options.get("enabled"), bool):
-        raise ValueError("Некорректный режим программирования.")
+        raise TypeError("Некорректный режим программирования.")
     plugins = options.get("plugins", DEFAULT_PLUGINS)
     available = catalog()
     if not isinstance(plugins, list) or any(not isinstance(p, str) or p not in available for p in plugins):
@@ -121,7 +120,7 @@ def context(query, plugins, *, project_root=None, project=None, data_dir=None, r
 CODING_PROMPT = (
     "\nРежим программирования BoboAI. Ты работаешь на специализированной модели Qwen3-Coder. "
     "Доступны инструменты компьютера, проекта, Git и интернета в пределах прав текущего пользователя. "
-    "Для поиска актуальной внешней информации используй web_research, для чтения конкретной найденной страницы — web_fetch; " 
+    "Для поиска актуальной внешней информации используй web_research, для чтения конкретной найденной страницы — web_fetch; "
     "для файлов и состояния проекта — соответствующие инструменты. "
     "Не ограничивайся только переданным контекстом: при нехватке данных запроси их инструментами. "
     "Проверяй фактические результаты инструментов и используй их в ответе. "

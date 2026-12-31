@@ -1,5 +1,6 @@
 """Progress events for interactive vision and text research."""
 import base64
+import os
 from dataclasses import asdict
 
 from jarvis.ollama import OllamaError
@@ -9,7 +10,6 @@ def process(kind, payload, ollama, researcher):
     if kind == "image":
         from jarvis.vision import describe_image
         from jarvis.vision.faces import analyze_faces
-        import os
 
         if not isinstance(payload.get("question"), str) or not 1 <= len(payload["question"].strip()) <= 2000:
             raise ValueError("Некорректный вопрос.")

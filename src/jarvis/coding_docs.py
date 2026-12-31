@@ -88,7 +88,7 @@ def retrieve(query, root=ROOT, limit=4):
     index = Path(root) / "index.sqlite3"
     if not index.exists():
         return []
-    languages = [name for name, pattern in ALIASES.items() if re.search(pattern, query, re.I)]
+    languages = [name for name, pattern in ALIASES.items() if re.search(pattern, query, re.IGNORECASE)]
     terms = list(dict.fromkeys(re.findall(r"[\w]{3,}", query.lower())))[:16]
     translated = [word for stem, words in TOPICS.items() if stem in query.lower() for word in words]
     terms = list(dict.fromkeys([*translated, *terms]))

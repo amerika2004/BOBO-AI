@@ -962,8 +962,8 @@ def make_handler(
                 self._send_json(201, {"item": asdict(item)})
                 return
             if request.path == "/vision/process" and not request.query:
-                from jarvis.vision.progress import process
                 from jarvis.vision.faces import FaceModelUnavailable
+                from jarvis.vision.progress import process
 
                 try:
                     payload = self._read_json(max_bytes=22_000_000)
