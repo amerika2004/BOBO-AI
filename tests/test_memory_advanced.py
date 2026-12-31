@@ -8,7 +8,7 @@ from unittest.mock import Mock, patch
 
 from jarvis.memory import MemoryStore
 from jarvis.memory.retrieval import rank_memories
-from jarvis.memory.semantic import _RUNNING, _RETRY_AFTER, _cache, _index, semantic_scores
+from jarvis.memory.semantic import _RETRY_AFTER, _RUNNING, _cache, _index, semantic_scores
 from jarvis.memory.suggestions import list_suggestions, review_suggestion, suggest_from_dialogue
 from jarvis.tool_registry import run_tool_chat_stream
 
