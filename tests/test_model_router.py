@@ -1,0 +1,61 @@
+import unittest
+from unittest.mock import Mock, patch
+
+from jarvis.config import Settings
+from jarvis.model_router import ModelRouter, ModelProvider, OllamaProvider
+
+
+class ModelRouterTests(unittest.TestCase):
+    @patch("jarvis.model_router.OllamaClient")
+    def test_primary_route_uses_default_model_and_caches_provider(self, client_type):
+        client = Mock()
+        client.settings = Settings()
+        client_type.return_value = client
+
+        router = ModelRouter(Settings())
+        first = router.primary
+        second = router.provider("primary")
+
+        self.assertIs(first, second)
+        self.assertEqual(first.model, "qwen3:8b")
+        client_type.assert_called_once_with(router.settings, keep_alive=-1)
+        self.assertIsInstance(first, ModelProvider)
+
+    @patch.dict("os.environ", {"JARVIS_CODING_MODEL": "coder:test", "JARVIS_CODING_TIMEOUT": "321"})
+    @patch("jarvis.model_router.OllamaClient")
+    def test_coding_route_has_separate_model_settings(self, client_type):
+        client = Mock()
+        client.settings = Settings()
+        client_type.return_value = client
+        settings = Settings()
+        router = ModelRouter(settings)
+
+        provider = router.coding
+
+        self.assertEqual(provider.model, "coder:test")
+        self.assertEqual(provider.settings.timeout_seconds, 321)
+        self.assertEqual(provider.settings.context_tokens, 8192)
+        self.assertEqual(provider.settings.response_tokens, 2048)
+        self.assertEqual(settings.model, "qwen3:8b")
+        client_type.assert_called_once()
+        self.assertEqual(client_type.call_args.kwargs["keep_alive"], "60s")
+
+    def test_unknown_role_is_rejected(self):
+        with self.assertRaises(ValueError):
+            ModelRouter(Settings()).provider("vision")
+
+    @patch("jarvis.model_router.OllamaClient")
+    def test_provider_adapter_delegates_client_methods(self, client_type):
+        client = Mock()
+        client.settings = Settings()
+        client.chat.return_value = "hello"
+        client_type.return_value = client
+
+        provider = OllamaProvider(client)
+
+        self.assertEqual(provider.chat([]), "hello")
+        client.chat.assert_called_once_with([])
+
+
+if __name__ == "__main__":
+    unittest.main()

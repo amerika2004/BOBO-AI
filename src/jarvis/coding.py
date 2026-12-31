@@ -37,16 +37,13 @@ def validate(options):
     return options["enabled"], list(dict.fromkeys(plugins))
 
 
-def client_for(settings):
-    import os
+def client_for(settings, router=None):
+    """Return the legacy Ollama client from the shared coding model route."""
+    if router is None:
+        from jarvis.model_router import ModelRouter
 
-    model = os.getenv("JARVIS_CODING_MODEL", "qwen3-coder:30b").strip()
-    if not model:
-        raise ValueError("Не задана модель программирования.")
-    timeout = float(os.getenv("JARVIS_CODING_TIMEOUT", "600"))
-    configured = replace(settings, model=model, timeout_seconds=timeout,
-                         context_tokens=8192, response_tokens=2048)
-    return OllamaClient(configured, keep_alive="60s")
+        router = ModelRouter(settings)
+    return router.coding.client
 
 
 def requested_project_docs(query, project_root=None, project=None):
