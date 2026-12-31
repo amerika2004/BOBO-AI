@@ -7,7 +7,7 @@ from dataclasses import replace
 from typing import Protocol, runtime_checkable
 
 from jarvis.config import Settings
-from jarvis.ollama import OllamaClient
+from jarvis.ollama import OllamaClient, OllamaError
 
 
 @runtime_checkable
@@ -49,19 +49,40 @@ class OllamaProvider:
         return self.client.chat(messages, **kwargs)
 
     def chat_response(self, messages: list[dict], tools: list[dict] | None = None, **kwargs):
-        return self.client.chat_response(messages, tools=tools, **kwargs)
+        method = getattr(self.client, "chat_response", None)
+        if callable(method):
+            return method(messages, tools=tools, **kwargs)
+        # Preserve support for legacy injected clients that only implement chat().
+        if tools:
+            raise OllamaError("Injected model client does not support tool calling")
+        return {"message": {"role": "assistant", "content": self.client.chat(messages, **kwargs)}}
 
     def chat_stream(self, messages: list[dict], tools: list[dict] | None = None):
-        return self.client.chat_stream(messages, tools=tools)
+        method = getattr(self.client, "chat_stream", None)
+        if callable(method):
+            yield from method(messages, tools=tools)
+            return
+        if tools:
+            raise OllamaError("Injected model client does not support streamed tool calling")
+        yield {"role": "assistant", "content": self.client.chat(messages)}
 
     def structured_chat(self, messages: list[dict], schema: dict, **kwargs):
-        return self.client.structured_chat(messages, schema, **kwargs)
+        method = getattr(self.client, "structured_chat", None)
+        if not callable(method):
+            raise OllamaError("Injected model client does not support structured responses")
+        return method(messages, schema, **kwargs)
 
     def embed(self, texts: list[str], timeout: float | None = None):
-        return self.client.embed(texts, timeout=timeout)
+        method = getattr(self.client, "embed", None)
+        if not callable(method):
+            raise OllamaError("Injected model client does not support embeddings")
+        return method(texts, timeout=timeout)
 
     def list_models(self):
-        return self.client.list_models()
+        method = getattr(self.client, "list_models", None)
+        if not callable(method):
+            return []
+        return method()
 
     def __getattr__(self, name):
         # Preserve access to Ollama-specific extensions during migration.
