@@ -599,12 +599,11 @@ def make_handler(
             if request.path != "/health" or request.query:
                 self._send_json(404, {"error": "not_found"})
                 return
-            try:
-                models = ollama.list_models()
-            except OllamaError:
-                self._send_json(503, {"status": "unavailable", "ollama": False})
+            status = model_router.status()
+            if not status["ollama"]:
+                self._send_json(503, {"status": "unavailable", **status})
                 return
-            installed = settings.model in models
+            installed = status["models"]["primary"]["installed"]
             self._send_json(
                 200 if installed else 503,
                 {
@@ -612,6 +611,7 @@ def make_handler(
                     "ollama": True,
                     "model": settings.model,
                     "model_installed": installed,
+                    "models": status["models"],
                 },
             )
 
