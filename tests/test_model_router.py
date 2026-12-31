@@ -45,6 +45,17 @@ class ModelRouterTests(unittest.TestCase):
         client_type.assert_called_once()
         self.assertEqual(client_type.call_args.kwargs["keep_alive"], "60s")
 
+
+    def test_primary_route_reuses_injected_runtime_client(self):
+        settings = Settings()
+        client = Mock()
+        client.settings = settings
+
+        router = ModelRouter(settings, primary_client=client)
+
+        self.assertIs(router.primary.client, client)
+        self.assertIs(router.primary, router.provider("primary"))
+
     def test_unknown_role_is_rejected(self):
         with self.assertRaises(ValueError):
             ModelRouter(Settings()).provider("vision")
