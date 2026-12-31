@@ -267,7 +267,14 @@
   <div class="coding-dialog-head"><div><small>Рабочее пространство</small><h2 id="coding-title">Программирование</h2></div>
     <button type="button" id="coding-close" aria-label="Закрыть">×</button></div>
   <p id="coding-model-status" aria-live="polite">Проверяю модель…</p>
-  <label class="coding-option"><input id="coding-enabled" type="checkbox"><span><strong>Режим программирования</strong><small>Использовать отдельную модель для этого чата.</small></span></label>
+  <label class="coding-option"><input id="coding-enabled" type="checkbox"><span><strong>Режим программирования</strong><small>Использовать инструменты и контекст проекта в этом чате.</small></span></label>
+  <label class="coding-option"><span><strong>Маршрутизация модели</strong><small>Автоматически для скорости и 30B для сложных задач. Можно выбрать вручную.</small></span>
+    <select id="coding-mode" aria-label="Режим модели">
+      <option value="auto">Автоматически</option>
+      <option value="fast">Максимальная скорость · Qwen3 8B</option>
+      <option value="quality">Максимальное качество · Qwen3 Coder 30B</option>
+    </select>
+  </label>
   <h3>Плагины контекста</h3>
   <div id="coding-plugins" class="coding-plugins"></div>
   <div class="coding-dialog-actions"><button type="button" id="coding-save" class="vision-primary">Применить</button></div>

@@ -2,13 +2,15 @@
   const byId = id => document.getElementById(id);
   const dialog = byId('coding-dialog'), toggle = byId('coding-settings');
   const enabled = byId('coding-enabled'), list = byId('coding-plugins');
+  const modelMode = byId('coding-mode');
   const status = byId('coding-model-status'), save = byId('coding-save');
-  const defaults = () => ({enabled:false, plugins:['language_docs']});
+  const defaults = () => ({enabled:false, plugins:['language_docs'], mode:'auto'});
   let draft = defaults(), options = draft, catalog = {}, current = () => null, persist = () => {};
   function readOptions() {
     const stored = current()?.codingOptions;
     return stored && typeof stored.enabled === 'boolean' && Array.isArray(stored.plugins)
-      ? stored : (current() ? defaults() : draft);
+      ? {...stored, mode:['auto','fast','quality'].includes(stored.mode) ? stored.mode : 'auto'}
+      : (current() ? defaults() : draft);
   }
   function updateToggle() {
     toggle.setAttribute('aria-pressed', String(options.enabled));
@@ -25,6 +27,7 @@
         data.installed === false ? 'не установлена. Выполните ollama pull ' + data.model : 'Ollama недоступна');
       if (!data.docs_ready) status.textContent += ' · Справочники ещё не установлены';
       enabled.checked = options.enabled;
+      modelMode.value = options.mode || 'auto';
       for (const [id, plugin] of Object.entries(catalog)) {
         const row = document.createElement('label'); row.className = 'coding-option';
         const check = document.createElement('input'); check.type = 'checkbox';
@@ -40,7 +43,11 @@
   toggle.addEventListener('click', () => { options = readOptions(); dialog.showModal(); load(); });
   byId('coding-close').addEventListener('click', () => dialog.close());
   save.addEventListener('click', () => {
-    options = {enabled:enabled.checked, plugins:[...list.querySelectorAll('input:checked')].map(x => x.value)};
+    options = {
+      enabled:enabled.checked,
+      plugins:[...list.querySelectorAll('input:checked')].map(x => x.value),
+      mode:modelMode.value
+    };
     const thread = current();
     if (thread) { thread.codingOptions = options; persist(); } else { draft = options; }
     updateToggle(); dialog.close();

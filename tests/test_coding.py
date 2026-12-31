@@ -14,6 +14,22 @@ class CodingTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             coding.validate({"enabled": True, "plugins": ["missing"]})
 
+    def test_auto_model_routing_prefers_fast_for_simple_tool_requests(self):
+        route = coding.route_for("Получить список файлов корневой папки проекта BoboAI")
+        self.assertEqual(route["role"], "primary")
+        self.assertEqual(route["tier"], "fast")
+
+    def test_auto_model_routing_escalates_complex_development(self):
+        route = coding.route_for("Разработай архитектуру, реализуй маршрутизатор и добавь тесты")
+        self.assertEqual(route["role"], "coding")
+        self.assertEqual(route["tier"], "quality")
+
+    def test_manual_model_modes_override_auto_routing(self):
+        self.assertEqual(coding.route_for("Разработай большой модуль", "fast")["role"], "primary")
+        self.assertEqual(coding.route_for("Привет", "quality")["role"], "coding")
+        with self.assertRaises(ValueError):
+            coding.validate({"enabled": True, "plugins": [], "mode": "turbo"})
+
     def test_model_settings_are_separate(self):
         settings = Settings()
         with patch.dict("os.environ", {"JARVIS_CODING_MODEL": "example:latest"}):
