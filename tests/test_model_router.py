@@ -114,6 +114,26 @@ class ModelRouterTests(unittest.TestCase):
         client_type.assert_called_once()
         self.assertEqual(client_type.call_args.kwargs["keep_alive"], -1)
 
+    @patch("jarvis.model_router.OllamaClient")
+    def test_status_matches_ollama_latest_tag_to_untagged_model(self, client_type):
+        settings = Settings(model="qwen3:8b", embedding_model="bge-m3")
+        client = Mock()
+        client.settings = settings
+        client.list_models.return_value = [
+            "qwen3:8b",
+            "qwen3-coder:30b",
+            "bge-m3:latest",
+        ]
+        client_type.return_value = client
+        router = ModelRouter(settings, primary_client=client)
+
+        status = router.status()
+
+        self.assertTrue(status["ollama"])
+        self.assertTrue(status["models"]["primary"]["installed"])
+        self.assertTrue(status["models"]["coding"]["installed"])
+        self.assertTrue(status["models"]["embeddings"]["installed"])
+
     def test_embeddings_route_rejects_empty_embedding_model(self):
         settings = Settings(embedding_model="")
 
