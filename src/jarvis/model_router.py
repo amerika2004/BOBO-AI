@@ -95,7 +95,7 @@ class ModelRouter:
             self._providers["primary"] = OllamaProvider(primary_client, settings)
 
     def provider(self, role: str = "primary") -> OllamaProvider:
-        if role not in {"primary", "coding"}:
+        if role not in {"primary", "coding", "embeddings"}:
             raise ValueError(f"Unknown model role: {role}")
         if role not in self._providers:
             configured = self.settings
@@ -113,6 +113,11 @@ class ModelRouter:
                     response_tokens=2048,
                 )
                 keep_alive = "60s"
+            elif role == "embeddings":
+                model = self.settings.embedding_model.strip()
+                if not model:
+                    raise ValueError("Не задана embedding-модель.")
+                configured = replace(self.settings, model=model)
             self._providers[role] = OllamaProvider(
                 OllamaClient(configured, keep_alive=keep_alive)
             )
@@ -125,3 +130,8 @@ class ModelRouter:
     @property
     def coding(self) -> OllamaProvider:
         return self.provider("coding")
+
+    @property
+    def embeddings(self) -> OllamaProvider:
+        """Dedicated Ollama route for bge-m3 vector generation."""
+        return self.provider("embeddings")
