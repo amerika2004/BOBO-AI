@@ -4,7 +4,6 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from jarvis.memory import MemoryStore
 try:
     from jarvis.voice.manager import (
         DeviceSwitchRequested,
@@ -25,6 +24,8 @@ except ImportError as exc:
     _VOICE_IMPORT_ERROR = exc
 else:
     _VOICE_IMPORT_ERROR = None
+
+from jarvis.memory import MemoryStore
 
 
 @unittest.skipIf(_VOICE_IMPORT_ERROR is not None, f"optional voice stack unavailable: {_VOICE_IMPORT_ERROR}")
