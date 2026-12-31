@@ -128,8 +128,8 @@ def make_handler(
     windows: WindowsTools | None = None,
     researcher: WebResearcher | None = None,
 ) -> type[BaseHTTPRequestHandler]:
-    ollama = client or OllamaClient(settings)
-    model_router = ModelRouter(settings)
+    model_router = ModelRouter(settings, primary_client=client)
+    ollama = model_router.primary
     project_root = Path(__file__).resolve().parents[2]
     memories = memory or MemoryStore(
         os.getenv("JARVIS_MEMORY_DB", str(project_root / "data" / "jarvis.sqlite3"))
