@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import os
 import shutil
+import socket
 import subprocess
 import sys
 import time
@@ -123,6 +124,76 @@ def _service_running(name):
     return False
 
 
+def _matching_caddy_pid(config: str) -> int | None:
+    expected = os.path.normcase(os.path.normpath(config))
+    found = []
+    for proc in psutil.process_iter(["pid", "name", "cmdline"]):
+        try:
+            if (proc.info["name"] or "").casefold() != "caddy.exe":
+                continue
+            command = " ".join(proc.info["cmdline"] or [])
+            normalized = os.path.normcase(os.path.normpath(command))
+            if expected in normalized:
+                found.append(proc.pid)
+            else:
+                raise RuntimeError("Обнаружен другой процесс Caddy с другой конфигурацией.")
+        except (psutil.NoSuchProcess, psutil.AccessDenied, OSError):
+            continue
+    return found[0] if found else None
+
+
+def _wait_for_caddy_ports(ports=(80, 443), timeout=30, process=None) -> bool:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if process is not None and process.poll() is not None:
+            return False
+        ready = True
+        for port in ports:
+            try:
+                with socket.create_connection(("127.0.0.1", port), timeout=0.5):
+                    pass
+            except OSError:
+                ready = False
+                break
+        if ready:
+            return True
+        time.sleep(1)
+    return False
+
+
+def _start_caddy(job, logs: Path) -> None:
+    executable = os.getenv("CADDY_EXE", r"C:\Caddy\caddy.exe")
+    config = os.getenv("CADDY_CONFIG", r"C:\Caddy\Caddyfile")
+    if not (Path(executable).is_file() and Path(config).is_file()):
+        print("caddy.exe or Caddyfile unavailable; continuing without public reverse proxy.", flush=True)
+        return
+    existing_pid = _matching_caddy_pid(config)
+    caddy_process = None
+    if existing_pid is not None:
+        print(f"caddy.exe: using existing matching process PID {existing_pid}.", flush=True)
+    else:
+        validation = subprocess.run(
+            [executable, "validate", "--config", config, "--adapter", "caddyfile"],
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
+            timeout=20, check=False,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+        if validation.returncode != 0:
+            details = (validation.stdout + "\n" + validation.stderr).strip()[-2000:]
+            raise RuntimeError("Caddy configuration validation failed: " + details)
+        with (logs / "caddy-launcher.log").open("ab") as log:
+            caddy_process = job.spawn(
+                [executable, "run", "--config", config],
+                cwd=str(Path(executable).parent), stdin=subprocess.DEVNULL,
+                stdout=log, stderr=subprocess.STDOUT,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            )
+        print(f"caddy.exe: started for this session (PID {caddy_process.pid}).", flush=True)
+    if not _wait_for_caddy_ports(process=caddy_process):
+        raise RuntimeError("Caddy did not open both HTTP/HTTPS ports 80 and 443 within 30 seconds.")
+    print("CADDY READY: HTTP 80 / HTTPS 443", flush=True)
+
+
 def supervise(args):
     from jarvis.windows_job import WindowsJob
     if not stop_all():
@@ -134,27 +205,19 @@ def supervise(args):
     logs.mkdir(exist_ok=True)
     try:
         ollama = shutil.which("ollama.exe")
-        caddy = os.getenv("CADDY_EXE", r"C:\Caddy\caddy.exe")
-        config = os.getenv("CADDY_CONFIG", r"C:\Caddy\Caddyfile")
-        services = [
-            ("ollama.exe", [ollama, "serve"] if ollama else None),
-            ("caddy.exe", [caddy, "run", "--config", config]
-             if Path(caddy).is_file() and Path(config).is_file() else None),
-        ]
-        for name, command in services:
-            if _service_running(name):
-                print(f"{name}: using existing shared process.", flush=True)
-            elif command:
-                service_env = os.environ.copy()
-                if name == "ollama.exe":
-                    service_env.setdefault("OLLAMA_LOAD_TIMEOUT", "10m")
-                with (logs / (name + "-launcher.log")).open("ab") as log:
-                    job.spawn(command, cwd=ROOT, env=service_env, stdin=subprocess.DEVNULL,
-                              stdout=log, stderr=subprocess.STDOUT,
-                              creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-                print(f"{name}: started for this session.", flush=True)
-            else:
-                print(f"{name}: unavailable; continuing.", flush=True)
+        if _service_running("ollama.exe"):
+            print("ollama.exe: using existing shared process.", flush=True)
+        elif ollama:
+            service_env = os.environ.copy()
+            service_env.setdefault("OLLAMA_LOAD_TIMEOUT", "10m")
+            with (logs / "ollama.exe-launcher.log").open("ab") as log:
+                job.spawn([ollama, "serve"], cwd=ROOT, env=service_env,
+                          stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
+                          creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            print("ollama.exe: started for this session.", flush=True)
+        else:
+            print("ollama.exe: unavailable; continuing.", flush=True)
+        _start_caddy(job, logs)
         child = job.spawn([sys.executable, "-m", "jarvis.launcher", *args], cwd=ROOT)
         interrupted = False
         try:

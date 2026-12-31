@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import re
 from importlib.metadata import entry_points
 from pathlib import Path
 
@@ -24,15 +25,58 @@ def catalog():
 
 
 def validate(options):
-    if not isinstance(options, dict) or set(options) - {"enabled", "plugins"}:
+    if not isinstance(options, dict) or set(options) - {"enabled", "plugins", "mode"}:
         raise ValueError("Некорректные настройки режима программирования.")
     if not isinstance(options.get("enabled"), bool):
         raise TypeError("Некорректный режим программирования.")
+    mode = options.get("mode", "auto")
+    if mode not in {"auto", "fast", "quality"}:
+        raise ValueError("Режим модели должен быть auto, fast или quality.")
     plugins = options.get("plugins", DEFAULT_PLUGINS)
     available = catalog()
     if not isinstance(plugins, list) or any(not isinstance(p, str) or p not in available for p in plugins):
         raise ValueError("Неизвестный плагин.")
     return options["enabled"], list(dict.fromkeys(plugins))
+
+
+_QUALITY_MARKERS = (
+    "разработай", "разработать", "реализуй", "реализовать", "рефактор",
+    "отлад", "архитект", "оптимизируй код", "оптимизация кода",
+    "перепиши", "переработай", "исправь код", "исправление бага",
+    "исправление ошибки в коде", "добавь тест", "напиши тест",
+    "покрой тестами", "интегрируй", "миграц", "уязвим", "безопасност",
+    "несколько файлов", "все исходники", "проект целиком",
+    "implement", "refactor", "debug", "architecture", "optimize code",
+    "fix bug", "write tests", "test suite", "security vulnerability",
+)
+
+
+def requested_mode(options):
+    return options.get("mode", "auto") if isinstance(options, dict) else "auto"
+
+
+def route_for(message, mode="auto"):
+    """Choose a model without an extra LLM call; explicit modes always win."""
+    if not isinstance(message, str):
+        raise TypeError("Текст задачи должен быть строкой.")
+    if mode not in {"auto", "fast", "quality"}:
+        raise ValueError("Режим модели должен быть auto, fast или quality.")
+    if mode == "fast":
+        return {"role": "primary", "tier": "fast", "mode": mode,
+                "reason": "Быстрый режим выбран пользователем."}
+    if mode == "quality":
+        return {"role": "coding", "tier": "quality", "mode": mode,
+                "reason": "Режим максимального качества выбран пользователем."}
+    normalized = " ".join(message.casefold().split())
+    marker = next((item for item in _QUALITY_MARKERS if item in normalized), None)
+    if marker:
+        return {"role": "coding", "tier": "quality", "mode": mode,
+                "reason": f"Обнаружена сложная задача: {marker}."}
+    if len(message) > 1000 or message.count("\n") >= 5:
+        return {"role": "coding", "tier": "quality", "mode": mode,
+                "reason": "Большой объём запроса требует более сильной модели."}
+    return {"role": "primary", "tier": "fast", "mode": mode,
+            "reason": "Обычный запрос или операция с инструментами; используем быструю модель."}
 
 
 def client_for(settings, router=None):
@@ -84,7 +128,9 @@ def context(query, plugins, *, project_root=None, project=None, data_dir=None, r
             if plugin == "language_docs":
                 sections.append(coding_docs.context(query))
             elif plugin == "project_context":
-                if docs:
+                normalized_query = query.casefold()
+                if (docs or ("список файлов" in normalized_query and
+                             ("корнев" in normalized_query or "root" in normalized_query))):
                     continue
                 if project_root is None or data_dir is None:
                     continue
@@ -113,7 +159,7 @@ def context(query, plugins, *, project_root=None, project=None, data_dir=None, r
 
 
 CODING_PROMPT = (
-    "\nРежим программирования BoboAI. Ты работаешь на специализированной модели Qwen3-Coder. "
+    "\nРежим программирования BoboAI. Модель выбрана маршрутизатором по сложности задачи. "
     "Сразу выполняй поставленную задачу и отвечай по существу. Не начинай ответ с приветствия, "
     "не представляйся и не проси пользователя повторить уже сформулированную задачу. "
     "Если вопрос касается архитектуры или исходного кода проекта, используй доступные инструменты "

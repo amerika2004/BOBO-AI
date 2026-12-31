@@ -1,70 +1,29 @@
-﻿$ErrorActionPreference = "Stop"
+$ErrorActionPreference = "Stop"
 
-$root = "D:\myLLM"
-$python = "$root\.venv\Scripts\python.exe"
-$patch = "$root\backups\account_isolation_20261230_130011\apply_patch.py"
-
-if (!(Test-Path $python)) { throw "Python not found" }
-if (!(Test-Path $patch)) { throw "Patch not found" }
-
-$stamp = Get-Date -Format "yyyyMMdd_HHmmss"
-$backup = "$root\backups\account_isolation_retry_$stamp"
-New-Item -ItemType Directory -Path $backup -Force | Out-Null
-
-$sourceFiles = @(
-    "$root\src\jarvis\memory\store.py",
-    "$root\tests\test_memory.py"
+$root = Split-Path -Parent $PSScriptRoot
+$python = Join-Path $root ".venv\Scripts\python.exe"
+$requiredFiles = @(
+    "src\jarvis\accounts.py",
+    "src\jarvis\memory\store.py",
+    "src\jarvis\api.py",
+    "tests\test_memory.py"
 )
-
-foreach ($file in $sourceFiles) {
-    if (!(Test-Path $file)) {
-        throw "Source file not found: $file"
-    }
+if (!(Test-Path -LiteralPath $python)) { throw "Python environment not found: $python" }
+foreach ($relative in $requiredFiles) {
+    $path = Join-Path $root $relative
+    if (!(Test-Path -LiteralPath $path)) { throw "Account-isolation source file not found: $path" }
 }
-
-Write-Host "`n=== APPLYING PATCH ===" -ForegroundColor Cyan
-
-& $python $patch $backup
-if ($LASTEXITCODE -ne 0) {
-    throw "Patch application failed"
-}
-
+$env:PYTHONPATH = Join-Path $root "src"
+Push-Location $root
 try {
-    Write-Host "`n=== PYTHON SYNTAX CHECK ===" -ForegroundColor Cyan
-
-    & $python -m py_compile `
-        "$root\src\jarvis\memory\store.py" `
-        "$root\tests\test_memory.py"
-
-    if ($LASTEXITCODE -ne 0) {
-        throw "Python syntax check failed"
-    }
-
-    Write-Host "`n=== MEMORY ISOLATION TESTS ===" -ForegroundColor Cyan
-
-    $env:PYTHONPATH = "$root\src"
-
-    Push-Location $root
-    try {
-        & $python -m unittest discover -s tests -p test_memory.py -v
-
-        if ($LASTEXITCODE -ne 0) {
-            throw "Unit tests failed"
-        }
-    }
-    finally {
-        Pop-Location
-    }
-
-    Write-Host "`nPATCH AND TESTS PASSED" -ForegroundColor Green
-    Write-Host "Backup: $backup"
-    Write-Host "Database migration has not been started."
+    Write-Host "`n=== ACCOUNT ISOLATION: SYNTAX ===" -ForegroundColor Cyan
+    & $python -m py_compile src\jarvis\accounts.py src\jarvis\memory\store.py src\jarvis\api.py tests\test_memory.py
+    if ($LASTEXITCODE -ne 0) { throw "Python syntax check failed." }
+    Write-Host "`n=== ACCOUNT ISOLATION: TESTS ===" -ForegroundColor Cyan
+    & $python -m unittest discover -s tests -p test_memory.py -v
+    if ($LASTEXITCODE -ne 0) { throw "Account-isolation tests failed." }
+    Write-Host "`nACCOUNT ISOLATION IS PRESENT AND TESTED." -ForegroundColor Green
+    Write-Host "No source patch or database reset was performed."
+    Write-Host "SQLite schema migration runs when BoboAI opens the database."
 }
-catch {
-    Write-Host "`nRESTORING SOURCE FILES..." -ForegroundColor Red
-
-    Copy-Item "$backup\store.py" "$root\src\jarvis\memory\store.py" -Force
-    Copy-Item "$backup\test_memory.py" "$root\tests\test_memory.py" -Force
-
-    throw "Sources restored. Backup: $backup. Error: $_"
-}
+finally { Pop-Location }

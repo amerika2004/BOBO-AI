@@ -58,6 +58,22 @@ USER_TOOL_NAMES = {
 }
 
 
+def origin_is_allowed(origin: str | None, host: str, forwarded_proto: str = "") -> bool:
+    """Allow non-browser API clients and enforce exact same-origin for browser mutations."""
+    if not origin:
+        return True
+    scheme = forwarded_proto.split(",", 1)[0].strip().lower()
+    if scheme not in {"http", "https"}:
+        scheme = "http"
+    parsed = urlsplit(origin)
+    return (
+        parsed.scheme == scheme and bool(parsed.netloc)
+        and parsed.netloc.casefold() == host.casefold()
+        and not parsed.username and not parsed.password
+        and not parsed.path and not parsed.query and not parsed.fragment
+    )
+
+
 def conversation_messages(
     payload: Any, settings: Settings | None = None
 ) -> list[dict[str, str]]:
@@ -200,6 +216,25 @@ def make_handler(
 
     class JarvisHandler(BaseHTTPRequestHandler):
         server_version = "BoboAI/0.1"
+
+        def handle(self) -> None:
+            # A browser may close a long-running request; the API process must survive.
+            try:
+                super().handle()
+            except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+                return
+
+        def _require_same_origin(self) -> bool:
+            if origin_is_allowed(
+                self.headers.get("Origin"), self.headers.get("Host", ""),
+                self.headers.get("X-Forwarded-Proto", ""),
+            ):
+                return True
+            self._send_json(403, {
+                "error": "origin_not_allowed",
+                "detail": "Запрос отклонён: источник не совпадает с адресом BoboAI.",
+            })
+            return False
 
         def _send_json(
             self, status: int, value: dict[str, Any], headers: dict[str, str] | None = None
@@ -401,14 +436,22 @@ def make_handler(
             if request.path == "/coding/catalog" and not request.query:
                 from jarvis import coding
 
-                model = coding.client_for(settings, model_router).settings.model
+                quality_model = model_router.coding.settings.model
+                fast_model = model_router.primary.settings.model
                 try:
-                    installed = model in ollama.list_models()
+                    installed_models = {name.removesuffix(":latest") for name in ollama.list_models()}
+                    quality_installed = quality_model.removesuffix(":latest") in installed_models
+                    fast_installed = fast_model.removesuffix(":latest") in installed_models
                 except OllamaError:
-                    installed = None
-                self._send_json(200, {"model": model, "installed": installed,
-                                      "docs_ready": (coding.coding_docs.ROOT / "index.sqlite3").exists(),
-                                      "plugins": coding.catalog()})
+                    quality_installed = fast_installed = None
+                self._send_json(200, {
+                    "model": quality_model, "installed": quality_installed,
+                    "fast_model": fast_model, "fast_installed": fast_installed,
+                    "quality_model": quality_model, "quality_installed": quality_installed,
+                    "default_mode": "auto",
+                    "docs_ready": (coding.coding_docs.ROOT / "index.sqlite3").exists(),
+                    "plugins": coding.catalog(),
+                })
                 return
             if request.path == "/research/search":
                 query = parse_qs(request.query)
@@ -616,6 +659,8 @@ def make_handler(
             )
 
         def do_POST(self) -> None:
+            if not self._require_same_origin():
+                return
             request = urlsplit(self.path)
             if request.path == "/auth/register" and not request.query:
                 if not self._auth_attempt_allowed():
@@ -1162,10 +1207,17 @@ def make_handler(
                 try:
                     enabled, plugins = coding.validate(payload["coding"])
                     if enabled:
-                        coding_client = coding.client_for(settings, model_router)
+                        route = coding.route_for(
+                            payload["message"], coding.requested_mode(payload["coding"])
+                        )
+                        coding_client = model_router.provider(route["role"]).client
                         messages[0]["content"] = messages[0]["content"].replace(
                             f"модель {settings.model}.", f"модель {coding_client.settings.model}.")
                         messages[0]["content"] += coding.CODING_PROMPT
+                        messages[0]["content"] += (
+                            f"\nМаршрут модели: {route['tier']}. Причина: {route['reason']} "
+                            "Не заявляй, что использовал инструмент, если его вызова нет в tool_events."
+                        )
                         context_options = {
                             "project_root": project_root if self.jarvis_user["role"] == "developer" else None,
                             "project": payload.get("project"),
@@ -1184,7 +1236,7 @@ def make_handler(
                     if "application/x-ndjson" in self.headers.get("Accept", ""):
                         self._stream_coding_chat(
                             messages, conversation_id, payload["message"], coding_client,
-                            plugins, context_options, coding_registry,
+                            plugins, context_options, coding_registry, route,
                         )
                         return
                     try:
@@ -1198,8 +1250,15 @@ def make_handler(
                         return
                     self.user_memory.add_message(conversation_id, "user", payload["message"])
                     self.user_memory.add_message(conversation_id, "assistant", reply or "Ответ пуст.")
-                    self._send_json(200, {"reply": reply, "model": coding_client.settings.model,
-                                          "conversation_id": conversation_id, "tool_events": tool_events})
+                    actual_model = (
+                        "tools-only"
+                        if tool_events and all(event.get("execution") == "direct" for event in tool_events)
+                        else coding_client.settings.model
+                    )
+                    self._send_json(200, {
+                        "reply": reply, "model": actual_model, "routing": route,
+                        "conversation_id": conversation_id, "tool_events": tool_events,
+                    })
                     return
             suggest_from_dialogue(self.user_memory, ollama, payload["message"])
             if "application/x-ndjson" in self.headers.get("Accept", ""):
@@ -1254,7 +1313,7 @@ def make_handler(
                 },
             )
 
-        def _stream_coding_chat(self, messages, conversation_id, message, client, plugins, context_options, registry):
+        def _stream_coding_chat(self, messages, conversation_id, message, client, plugins, context_options, registry, route):
             self.send_response(200)
             self.send_header("Content-Type", "application/x-ndjson; charset=utf-8")
             self.send_header("Cache-Control", "no-store")
@@ -1286,8 +1345,13 @@ def make_handler(
                         reply, tool_events = value
                 self.user_memory.add_message(conversation_id, "user", message)
                 self.user_memory.add_message(conversation_id, "assistant", reply or "Ответ пуст.")
+                actual_model = (
+                    "tools-only"
+                    if tool_events and all(event.get("execution") == "direct" for event in tool_events)
+                    else client.settings.model
+                )
                 emit({"type": "done", "reply": reply, "tool_events": tool_events,
-                      "conversation_id": conversation_id, "model": client.settings.model})
+                      "conversation_id": conversation_id, "model": actual_model, "routing": route})
             except OllamaError as exc:
                 try:
                     emit({"type": "error", "error": str(exc)})
@@ -1354,6 +1418,8 @@ def make_handler(
                 pass
 
         def do_PATCH(self) -> None:
+            if not self._require_same_origin():
+                return
             if not self._require_auth():
                 return
             request = urlsplit(self.path)
@@ -1399,6 +1465,8 @@ def make_handler(
             self._send_json(200, {"item": asdict(item)})
 
         def do_DELETE(self) -> None:
+            if not self._require_same_origin():
+                return
             if not self._require_auth():
                 return
             request = urlsplit(self.path)

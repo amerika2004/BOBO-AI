@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 from collections.abc import Callable
 from dataclasses import asdict
 from typing import Any
@@ -194,6 +195,59 @@ class ToolRegistry:
         self.memory.log_tool_action(name or "unknown", status, keys, summary, conversation_id)
 
 
+def _project_root_listing_request(message: str, registry: ToolRegistry) -> str | None:
+    """Resolve explicit project-root listing requests to the allowlisted directory tool."""
+    if not isinstance(message, str):
+        return None
+    text = " ".join(message.casefold().split())
+    listing = any(term in text for term in (
+        "список файлов", "перечисли файлы", "покажи файлы", "содержимое папки",
+        "list files", "directory listing",
+    ))
+    project = any(term in text for term in ("проект", "boboai", "репозитор", "project"))
+    root_requested = any(term in text for term in ("корнев", "корень", "root"))
+    exposed = {item["function"]["name"] for item in registry.definitions}
+    if not (listing and project and root_requested) or "list_directory" not in exposed:
+        return None
+    for candidate in getattr(registry.windows, "allowed_roots", ()):
+        root = Path(candidate).expanduser()
+        if root.is_dir() and (
+            (root / "src" / "jarvis").is_dir()
+            or (root / "scripts" / "run_jarvis.cmd").is_file()
+        ):
+            return str(root.resolve())
+    return None
+
+
+def _run_direct_project_listing(message: str, registry: ToolRegistry,
+                                conversation_id: str | None):
+    root = _project_root_listing_request(message, registry)
+    if root is None:
+        return None
+    arguments = {"path": root, "limit": 100}
+    try:
+        result = registry.execute("list_directory", arguments)
+        event = {"tool": "list_directory", "status": "completed",
+                 "execution": "direct", "result": result}
+        registry.audit("list_directory", "completed", arguments,
+                       "Получен фактический список корневого каталога проекта.", conversation_id)
+        items = result.get("items", [])
+        if not items:
+            reply = f"Корневая папка проекта BoboAI пуста: {root}"
+        else:
+            lines = []
+            for item in items:
+                kind = "папка" if item.get("kind") == "directory" else "файл"
+                lines.append(f"- {kind}: {item.get('name', '(без имени)')}")
+            reply = f"Содержимое корневой папки BoboAI ({root}):\n" + "\n".join(lines)
+        return reply, [event]
+    except (ValueError, TypeError, OSError, RuntimeError, KeyError) as exc:
+        event = {"tool": "list_directory", "status": "failed",
+                 "execution": "direct", "error": str(exc)[:500]}
+        registry.audit("list_directory", "failed", arguments, str(exc), conversation_id)
+        return f"Не удалось получить список файлов корневой папки BoboAI: {exc}", [event]
+
+
 def run_tool_chat(
     client: Any,
     messages: list[dict[str, Any]],
@@ -202,6 +256,11 @@ def run_tool_chat(
     conversation_id: str | None = None,
 ) -> tuple[str, list[dict[str, Any]]]:
     """Run a bounded model/tool loop shared by chat and voice interfaces."""
+    direct_result = _run_direct_project_listing(
+        messages[-1].get("content", "") if messages else "", registry, conversation_id
+    )
+    if direct_result is not None:
+        return direct_result
     events: list[dict[str, Any]] = []
     if not hasattr(client, "chat_response"):
         return client.chat(messages), events
@@ -234,6 +293,15 @@ def run_tool_chat(
 
 def run_tool_chat_stream(client, messages, registry, conversation_id=None, max_rounds=4):
     """Yield text and tool events while Ollama generates the final answer."""
+    direct_result = _run_direct_project_listing(
+        messages[-1].get("content", "") if messages else "", registry, conversation_id
+    )
+    if direct_result is not None:
+        reply, events = direct_result
+        yield "tool", events[0]
+        yield "token", reply
+        yield "done", (reply, events)
+        return
     events = []
     for _ in range(max_rounds):
         text = ""

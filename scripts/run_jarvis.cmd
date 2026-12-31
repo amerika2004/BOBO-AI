@@ -5,7 +5,7 @@ for %%I in ("%~dp0..") do set "BOBOAI_ROOT=%%~fI"
 set "PYTHONPATH=%BOBOAI_ROOT%\src"
 set "PYTHONUTF8=1"
 if not defined JARVIS_VISION_MODEL set "JARVIS_VISION_MODEL=qwen2.5vl:7b"
-if exist "D:\JARVIS\models\ollama" set "OLLAMA_MODELS=C:\JARVIS\models\ollama"
+if exist "D:\JARVIS\models\ollama" set "OLLAMA_MODELS=D:\JARVIS\models\ollama"
 set "CADDY_EXE=C:\Caddy\caddy.exe"
 set "CADDY_CONFIG=C:\Caddy\Caddyfile"
 cd /d "%BOBOAI_ROOT%" || exit /b 1
