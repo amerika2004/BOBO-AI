@@ -90,7 +90,11 @@ class ToolRegistry:
             allowed_names=allowed_names,
             owner_id=owner_id,
         )
-        scoped._extensions = self._extensions.copy()
+        scoped._extensions = {
+            name: extension
+            for name, extension in self._extensions.items()
+            if allowed_names is None or name in allowed_names
+        }
         return scoped
 
     @property
