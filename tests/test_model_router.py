@@ -91,6 +91,35 @@ class ModelRouterTests(unittest.TestCase):
         self.assertEqual(result["message"]["content"], "tool-aware")
         client.chat_response.assert_called_once_with([], tools=[{"type": "function"}])
 
+
+    @patch("jarvis.model_router.OllamaClient")
+    def test_embeddings_route_uses_configured_embedding_model_and_is_cached(self, client_type):
+        settings = Settings(model="qwen3:8b", embedding_model="bge-m3")
+        client = Mock()
+
+        def make_client(configured, **kwargs):
+            client.settings = configured
+            return client
+
+        client_type.side_effect = make_client
+        router = ModelRouter(settings)
+
+        first = router.embeddings
+        second = router.provider("embeddings")
+
+        self.assertIs(first, second)
+        self.assertEqual(first.model, "bge-m3")
+        self.assertEqual(first.settings.embedding_model, "bge-m3")
+        self.assertEqual(settings.model, "qwen3:8b")
+        client_type.assert_called_once()
+        self.assertEqual(client_type.call_args.kwargs["keep_alive"], -1)
+
+    def test_embeddings_route_rejects_empty_embedding_model(self):
+        settings = Settings(embedding_model="")
+
+        with self.assertRaises(ValueError):
+            ModelRouter(settings).embeddings
+
     def test_unknown_role_is_rejected(self):
         with self.assertRaises(ValueError):
             ModelRouter(Settings()).provider("vision")
