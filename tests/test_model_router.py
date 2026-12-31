@@ -118,7 +118,7 @@ class ModelRouterTests(unittest.TestCase):
         settings = Settings(embedding_model="")
 
         with self.assertRaises(ValueError):
-            ModelRouter(settings).embeddings
+            _ = ModelRouter(settings).embeddings
 
     def test_unknown_role_is_rejected(self):
         with self.assertRaises(ValueError):
