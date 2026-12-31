@@ -67,6 +67,30 @@ class ModelRouterTests(unittest.TestCase):
         self.assertEqual(router.primary.settings, settings)
         self.assertEqual(router.primary.model, settings.model)
 
+    def test_legacy_client_without_optional_methods_keeps_chat_working(self):
+        settings = Settings()
+        client = Mock(spec=["chat"])
+        client.chat.return_value = "legacy reply"
+
+        provider = ModelRouter(settings, primary_client=client).primary
+
+        self.assertEqual(provider.chat_response([{"role": "user", "content": "hi"}])["message"]["content"], "legacy reply")
+        self.assertEqual(list(provider.chat_stream([{"role": "user", "content": "hi"}]))[0]["content"], "legacy reply")
+        with self.assertRaises(RuntimeError):
+            provider.embed(["text"])
+        self.assertEqual(provider.list_models(), [])
+
+    def test_legacy_client_tool_calls_use_optional_method_when_added(self):
+        settings = Settings()
+        client = Mock(spec=["chat"])
+        client.chat_response = Mock(return_value={"message": {"content": "tool-aware"}})
+
+        provider = ModelRouter(settings, primary_client=client).primary
+
+        result = provider.chat_response([], tools=[{"type": "function"}])
+        self.assertEqual(result["message"]["content"], "tool-aware")
+        client.chat_response.assert_called_once_with([], tools=[{"type": "function"}])
+
     def test_unknown_role_is_rejected(self):
         with self.assertRaises(ValueError):
             ModelRouter(Settings()).provider("vision")
