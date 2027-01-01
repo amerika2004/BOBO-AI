@@ -449,6 +449,7 @@ class TaskExecutionTests(unittest.TestCase):
 
     def test_expired_lease_recovery_blocks_task_and_running_steps(self):
         task = self.store.create_task("Crash recovery")
+        execution.set_steps(self.store, task.id, ["work item"])
         lease = execution.claim_task(self.store, task.id, "worker", now=100)
         with self.store._session() as db:
             db.execute(
@@ -479,6 +480,7 @@ class TaskExecutionTests(unittest.TestCase):
 
     def test_stale_lease_cannot_run_or_complete_a_step(self):
         task = self.store.create_task("Fenced execution")
+        execution.set_steps(self.store, task.id, ["work item"])
         lease = execution.claim_task(self.store, task.id, "worker", lease_seconds=1, now=100)
         with (
             patch.object(execution.time, "time", return_value=102),
@@ -492,6 +494,7 @@ class TaskExecutionTests(unittest.TestCase):
 
     def test_lease_expiring_during_execution_prevents_stale_completion(self):
         task = self.store.create_task("Lease expiry during work")
+        execution.set_steps(self.store, task.id, ["work item"])
         lease = execution.claim_task(self.store, task.id, "worker", lease_seconds=10, now=100)
         clock = [105]
         def execute(step):
@@ -544,6 +547,7 @@ class TaskExecutionTests(unittest.TestCase):
 
     def test_release_cannot_mark_task_completed_with_unfinished_steps(self):
         task = self.store.create_task("No false completion")
+        execution.set_steps(self.store, task.id, ["work item"])
         lease = execution.claim_task(self.store, task.id, "worker", now=100)
         with self.assertRaisesRegex(ValueError, "unfinished steps"):
             execution.release_task(
