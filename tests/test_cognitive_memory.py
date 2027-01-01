@@ -288,13 +288,14 @@ class CognitiveMemoryTests(unittest.TestCase):
                 "valid_until": "2027-01-02T00:00:00Z",
             },
         ):
-            with self.subTest(field_value=field_value):
-                with self.assertRaises(CognitiveMemoryError):
-                    self.memory.create_candidate(
-                        "invalid-" + str(len(field_value)), kind="semantic_fact",
-                        title="Invalid validity", content="Should not be stored",
-                        provenance={"source": "test"}, **field_value,
-                    )
+            with self.subTest(field_value=field_value), self.assertRaises(
+                CognitiveMemoryError
+            ):
+                self.memory.create_candidate(
+                    "invalid-" + str(len(field_value)), kind="semantic_fact",
+                    title="Invalid validity", content="Should not be stored",
+                    provenance={"source": "test"}, **field_value,
+                )
 
     def test_audited_validity_update_changes_active_retrieval(self):
         evidence = PromotionEvidence(True, True, True, ("replay:validity-update",), "critic-v1")
