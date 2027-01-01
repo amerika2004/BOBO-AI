@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 from types import SimpleNamespace
 
-from jarvis.memory import MemoryStore
+from jarvis.memory import MemoryStore, suggestions
 from jarvis.memory.cognitive import CognitiveMemory, CognitiveMemoryError
 from jarvis.memory.evaluation import ReplayCase, ReplayEvaluationPipeline
 from jarvis.memory.semantic import index_cognitive_candidates
@@ -115,6 +115,40 @@ class CognitiveMemoryTests(unittest.TestCase):
             "new-episode-id", event_type="tool.completed", payload={},
             provenance=provenance, occurred_at="2027-01-02T00:00:00Z",
         ))
+
+    def test_candidate_forget_removes_pending_dialogue_suggestion_source(self):
+        store = MemoryStore(self.path, owner_id="alice")
+        suggestions._initialize(store)
+        with store._session() as db:
+            cursor = db.execute(
+                "INSERT INTO memory_suggestions("
+                "owner,fingerprint,title,content,kind,quote,created_at"
+                ") VALUES (?,?,?,?,?,?,?)",
+                (
+                    "alice", "suggestion-fingerprint", "User preference",
+                    "Prefer concise answers.", "long_term",
+                    "I prefer concise answers.", store._now(),
+                ),
+            )
+            suggestion_id = cursor.lastrowid
+        self.memory.create_candidate(
+            "suggestion-candidate", kind="preference", title="User preference",
+            content="Prefer concise answers.",
+            provenance={
+                "source_type": "dialogue_quote",
+                "suggestion_id": suggestion_id,
+            },
+        )
+        result = self.memory.forget_candidate(
+            "suggestion-candidate", reason="Forget dialogue-derived candidate",
+        )
+        self.assertEqual(result["source_records_deleted"], 1)
+        with store._session() as db:
+            source = db.execute(
+                "SELECT 1 FROM memory_suggestions WHERE id=? AND owner=?",
+                (suggestion_id, "alice"),
+            ).fetchone()
+        self.assertIsNone(source)
 
     def test_forgotten_candidate_source_cannot_be_recreated_with_new_id(self):
         provenance = {
