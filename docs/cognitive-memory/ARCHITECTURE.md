@@ -120,3 +120,16 @@ Schedule/threshold → select eligible episodes → consolidate/dedupe/conflict 
 - Автоматическое удаление или массовая миграция пользовательских memories.
 - Автоматическая запись процедур в активный scaffold.
 - Дообучение весов основной модели.
+
+## Persisted evaluation and promotion boundary
+
+The internal evaluation path is:
+
+1. Build a canonical snapshot of candidate identity, kind, title, content, provenance, confidence and temporal validity.
+2. Run bounded replay fixtures against that exact snapshot.
+3. Run the protected regression suite through a trusted local adapter.
+4. Request a structured decision from a separately configured Ollama reviewer model. If the reviewer route resolves to the primary model (including the obvious :latest alias), the critic fails closed.
+5. Persist an artifact containing the candidate hash, case outcome hashes, evaluator/reviewer identities, strict pass flags, creation/expiry timestamps and a SHA-256 digest.
+6. Promotion verifies the artifact digest, owner, candidate ID, full snapshot hash, expiry and all pass flags inside the same SQLite transaction as the validated/promoted state transition.
+
+Evaluation artifact rows reject UPDATE at the database layer. Explicit candidate forgetting deletes associated evaluation artifacts. The HTTP API does not expose promotion or evaluation triggering. Injected replay/regression callbacks remain trusted internal adapters; a separate model name alone is not proof of true model independence, so production reviewer isolation and regression orchestration remain open acceptance gates.
