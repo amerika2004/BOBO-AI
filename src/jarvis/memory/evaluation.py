@@ -164,9 +164,6 @@ class ReplayEvaluationPipeline:
             "independent_review_passed": review_passed,
             "cases": outcomes,
         }
-        artifact_json = _canonical(payload)
-        artifact_hash = _digest(artifact_json)
-        artifact_id = artifact_hash
         created = datetime.now(UTC)
         created_at = created.isoformat(timespec="microseconds")
         expires_at = (created + timedelta(seconds=ttl_seconds)).isoformat(
