@@ -36,7 +36,7 @@ class OllamaCandidateReviewer:
         self,
         candidate_text: str,
         outcomes: tuple[dict[str, object], ...],
-    ) -> bool:
+    ) -> bool | dict[str, object]:
         if not isinstance(candidate_text, str) or not candidate_text.strip():
             return False
         if len(candidate_text) > self.max_candidate_chars:
@@ -79,10 +79,16 @@ class OllamaCandidateReviewer:
             return False
         rationale = decision.get("rationale")
         risks = decision.get("risks")
-        return (
-            decision.get("approved") is True
-            and isinstance(rationale, str)
-            and bool(rationale.strip())
-            and isinstance(risks, list)
-            and not risks
-        )
+        if (
+            not isinstance(decision.get("approved"), bool)
+            or not isinstance(rationale, str)
+            or not rationale.strip()
+            or not isinstance(risks, list)
+            or not all(isinstance(risk, str) for risk in risks)
+        ):
+            return False
+        return {
+            "approved": decision["approved"],
+            "rationale": rationale.strip(),
+            "risks": [risk.strip() for risk in risks if risk.strip()],
+        }
