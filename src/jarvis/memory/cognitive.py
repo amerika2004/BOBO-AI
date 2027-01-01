@@ -112,6 +112,19 @@ class CognitiveMemory:
                     created_at TEXT NOT NULL,
                     PRIMARY KEY(owner_id, source_id, target_id, relation)
                 );
+                CREATE TRIGGER IF NOT EXISTS trg_cognitive_links_validate_insert
+                BEFORE INSERT ON cognitive_links
+                BEGIN
+                    SELECT CASE WHEN NEW.source_id = NEW.target_id
+                        THEN RAISE(ABORT, 'cognitive link cannot target itself') END;
+                    SELECT CASE WHEN NOT EXISTS (
+                        SELECT 1 FROM cognitive_candidates
+                        WHERE id=NEW.source_id AND owner_id=NEW.owner_id
+                    ) OR NOT EXISTS (
+                        SELECT 1 FROM cognitive_candidates
+                        WHERE id=NEW.target_id AND owner_id=NEW.owner_id
+                    ) THEN RAISE(ABORT, 'cognitive link candidates must share owner') END;
+                END;
                 CREATE TABLE IF NOT EXISTS cognitive_audit (
                     sequence INTEGER PRIMARY KEY AUTOINCREMENT,
                     owner_id TEXT NOT NULL,
@@ -188,11 +201,22 @@ class CognitiveMemory:
                             {"event_type": event_type, "trust": trust}, now)
             else:
                 row = db.execute(
-                    "SELECT owner_id,event_type,payload_json,provenance_json FROM cognitive_episodes WHERE id=?",
+                    "SELECT owner_id,session_id,task_id,event_type,occurred_at,payload_json,"
+                    "outcome,provenance_json,trust FROM cognitive_episodes WHERE id=?",
                     (episode_id,),
                 ).fetchone()
-                if row is None or row["owner_id"] != self.owner_id:
-                    raise CognitiveMemoryError("episode id belongs to another owner")
+                expected = (
+                    self.owner_id, session_id, task_id, event_type, occurred_at,
+                    self._json(payload), outcome, self._json(provenance), trust,
+                )
+                actual = tuple(row[key] for key in (
+                    "owner_id", "session_id", "task_id", "event_type", "occurred_at",
+                    "payload_json", "outcome", "provenance_json", "trust",
+                )) if row is not None else None
+                if actual != expected:
+                    raise CognitiveMemoryError(
+                        "episode id already exists with different ownership or content"
+                    )
         return episode_id
 
     def list_episodes(self, *, limit: int = 100) -> list[dict[str, Any]]:
