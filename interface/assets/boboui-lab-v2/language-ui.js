@@ -15,7 +15,19 @@
       input_device:'Устройство ввода', save_microphone:'Сохранить микрофон',
       voice_input:'Голос и ввод', read_aloud:'Озвучивать ответы в голосовом режиме',
       enter_send:'Отправлять по Enter', save_preferences:'Сохранить личные настройки',
-      message_placeholder:'Напишите сообщение BoboAI'
+      message_placeholder:'Напишите сообщение BoboAI', task_monitor_title:'Инженерные процессы',
+      refresh:'Обновить', task_monitor_loading:'Обновляю состояние инженерных задач…',
+      task_monitor_empty:'Нет активных или заблокированных инженерных задач.',
+      task_running:'Выполняется', task_blocked:'Заблокирована', task_steps:'Шаги',
+      task_completed:'завершено', lease_expired:'Аренда истекла — задаче требуется проверка перед повторным запуском.',
+      lease_missing:'Активная аренда не найдена. Проверьте состояние задачи перед продолжением.',
+      no_steps:'Сохранённые шаги плана отсутствуют.', step_pending:'Ожидает',
+      step_running:'Выполняется', step_completed:'Готово', step_blocked:'Требует проверки',
+      agent:'Агент', heartbeat:'Heartbeat', expires:'Истекает',
+      updated:'Обновлено', auto_refresh:'автообновление каждые 5 секунд',
+      title_tasks:'Задачи', title_chat:'Чат', title_memory:'Память',
+      title_shared:'Общие знания', title_research:'Исследование',
+      title_device:'Устройство', title_learning:'Обучение', title_vision:'Зрение'
     },
     en: {
       chat:'Chat', memory:'Memory', shared:'Shared knowledge', tasks:'Tasks',
@@ -32,7 +44,19 @@
       input_device:'Input device', save_microphone:'Save microphone',
       voice_input:'Voice and input', read_aloud:'Read replies aloud in voice mode',
       enter_send:'Send with Enter', save_preferences:'Save personal settings',
-      message_placeholder:'Write a message to BoboAI'
+      message_placeholder:'Write a message to BoboAI', task_monitor_title:'Engineering tasks',
+      refresh:'Refresh', task_monitor_loading:'Refreshing engineering task status…',
+      task_monitor_empty:'No running or blocked engineering tasks.',
+      task_running:'Running', task_blocked:'Blocked', task_steps:'Steps',
+      task_completed:'completed', lease_expired:'Lease expired — review this task before running it again.',
+      lease_missing:'No active lease found. Review the task before continuing.',
+      no_steps:'No saved plan steps.', step_pending:'Pending',
+      step_running:'Running', step_completed:'Done', step_blocked:'Needs review',
+      agent:'Agent', heartbeat:'Heartbeat', expires:'Expires',
+      updated:'Updated', auto_refresh:'auto-refresh every 5 seconds',
+      title_tasks:'Tasks', title_chat:'Chat', title_memory:'Memory',
+      title_shared:'Shared knowledge', title_research:'Research',
+      title_device:'Device', title_learning:'Learning', title_vision:'Vision'
     },
     ka: {
       chat:'ჩატი', memory:'მეხსიერება', shared:'საერთო ცოდნა', tasks:'ამოცანები',
@@ -49,7 +73,19 @@
       input_device:'შეყვანის მოწყობილობა', save_microphone:'მიკროფონის შენახვა',
       voice_input:'ხმა და შეყვანა', read_aloud:'პასუხების გახმოვანება ხმოვან რეჟიმში',
       enter_send:'Enter-ით გაგზავნა', save_preferences:'პირადი პარამეტრების შენახვა',
-      message_placeholder:'მისწერეთ BoboAI-ს'
+      message_placeholder:'მისწერეთ BoboAI-ს', task_monitor_title:'საინჟინრო ამოცანები',
+      refresh:'განახლება', task_monitor_loading:'საინჟინრო ამოცანების მდგომარეობის განახლება…',
+      task_monitor_empty:'აქტიური ან დაბლოკილი საინჟინრო ამოცანები არ არის.',
+      task_running:'მიმდინარეობს', task_blocked:'დაბლოკილია', task_steps:'ნაბიჯები',
+      task_completed:'დასრულებულია', lease_expired:'იჯარის ვადა ამოიწურა — ხელახლა გაშვებამდე საჭიროა შემოწმება.',
+      lease_missing:'აქტიური იჯარა ვერ მოიძებნა. გაგრძელებამდე შეამოწმეთ ამოცანა.',
+      no_steps:'გეგმის შენახული ნაბიჯები არ არის.', step_pending:'ელოდება',
+      step_running:'მიმდინარეობს', step_completed:'მზადაა', step_blocked:'შემოწმებას საჭიროებს',
+      agent:'აგენტის ID', heartbeat:'Heartbeat', expires:'იწურება',
+      updated:'განახლდა', auto_refresh:'ავტომატური განახლება ყოველ 5 წამში',
+      title_tasks:'ამოცანები', title_chat:'ჩატი', title_memory:'მეხსიერება',
+      title_shared:'საერთო ცოდნა', title_research:'კვლევა',
+      title_device:'მოწყობილობა', title_learning:'სწავლა', title_vision:'ხედვა'
     }
   };
   const supported = new Set(Object.keys(catalogs));
@@ -88,5 +124,14 @@
     });
     return language;
   }
-  window.boboLanguage = {apply, deviceLanguage, resolve};
+  function t(key) {
+    const language = document.documentElement.dataset.language || 'en';
+    return catalogs[language]?.[key] ?? catalogs.en[key] ?? key;
+  }
+  function viewTitle(name) {
+    const keys = {chat:'title_chat',memory:'title_memory',shared:'title_shared',tasks:'title_tasks',
+      research:'title_research',device:'title_device',learning:'title_learning',vision:'title_vision'};
+    return t(keys[name] || name);
+  }
+  window.boboLanguage = {apply, deviceLanguage, resolve, t, viewTitle};
 })();
