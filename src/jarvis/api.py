@@ -1539,7 +1539,7 @@ def make_handler(
                             )
                             review_event = coding.review_engineering_task(
                                 lambda: model_router.provider("reviewer"),
-                                payload["message"], reply, tool_events,
+                                payload["message"], reply, tool_events, response_language,
                             )
                             tool_events.append(review_event)
                             gate_notice = coding.completion_gate_notice(
@@ -1698,7 +1698,7 @@ def make_handler(
                     emit({"type": "status", "text": review_status})
                     review_event = coding.review_engineering_task(
                         lambda: model_router.provider("reviewer"),
-                        message, reply, tool_events,
+                        message, reply, tool_events, response_language,
                     )
                     tool_events.append(review_event)
                     gate_notice = coding.completion_gate_notice(tool_events, response_language)
