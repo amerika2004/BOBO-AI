@@ -906,12 +906,13 @@ class CognitiveMemory:
 
     def retrieve_promoted(self, query: str, *, limit: int = 5,
                           graph_expansion: bool = True,
-                          project: str | None = None) -> list[dict[str, Any]]:
-        """Retrieve only active promoted knowledge with an explainable sparse trace.
+                          project: str | None = None,
+                          embedding_client: Any | None = None) -> list[dict[str, Any]]:
+        """Retrieve active promoted knowledge with sparse, optional dense evidence.
 
         Draft, rejected and superseded candidates are never eligible. A single
         bounded graph hop may add promoted neighbours, but graph expansion can
-        only supplement a lexical match; it cannot create an unanchored result.
+        only supplement an anchored lexical or dense match.
         """
         if not isinstance(query, str) or not query.strip():
             raise CognitiveMemoryError("retrieval query is required")
@@ -934,12 +935,22 @@ class CognitiveMemory:
             token for token in re.findall(r"[^\W_]+", query.casefold().replace("ё", "е"))
             if len(token) >= 3 and token not in stop_words
         }
-        if not terms:
+        dense_scores: dict[str, float] = {}
+        if embedding_client is not None:
+            try:
+                from jarvis.memory.semantic import cognitive_semantic_scores
+
+                dense_scores = cognitive_semantic_scores(
+                    self, embedding_client, query, project=project,
+                )
+            except (OSError, ValueError, RuntimeError, sqlite3.Error):
+                dense_scores = {}
+        if not terms and not dense_scores:
             return []
         with self._session() as db:
             fts_matches: dict[str, dict[str, float | int]] = {}
             rows: list[sqlite3.Row] | None = None
-            if self._fts_available:
+            if self._fts_available and terms:
                 fts_query = " OR ".join(f'"{term}"' for term in sorted(terms))
                 try:
                     fts_rows = db.execute(
@@ -976,6 +987,29 @@ class CognitiveMemory:
                     "AND (valid_until IS NULL OR valid_until > ?)",
                     (self.owner_id, project, project, self._now(), self._now()),
                 ).fetchall()
+            dense_ids = [
+                candidate_id for candidate_id, similarity in sorted(
+                    dense_scores.items(), key=lambda pair: (-pair[1], pair[0])
+                )
+                if similarity >= 0.65
+            ][:min(100, limit * 10)]
+            existing_ids = {row["id"] for row in rows}
+            additional_ids = [candidate_id for candidate_id in dense_ids
+                              if candidate_id not in existing_ids]
+            if additional_ids:
+                placeholders = ",".join("?" for _ in additional_ids)
+                dense_rows = db.execute(
+                    "SELECT id,kind,title,content,project,confidence,provenance_json,"
+                    "promoted_at,valid_from,valid_until FROM cognitive_candidates "
+                    "WHERE owner_id=? AND state='promoted' "
+                    "AND (? IS NULL OR project IS NULL OR project=?) "
+                    "AND (valid_from IS NULL OR valid_from <= ?) "
+                    "AND (valid_until IS NULL OR valid_until > ?) "
+                    f"AND id IN ({placeholders})",
+                    (self.owner_id, project, project, self._now(), self._now(),
+                     *additional_ids),
+                ).fetchall()
+                rows.extend(dense_rows)
             candidates = {row["id"]: dict(row) for row in rows}
             ranked: dict[str, dict[str, Any]] = {}
             for candidate_id, item in candidates.items():
@@ -987,25 +1021,40 @@ class CognitiveMemory:
                 ))
                 title_hits = sorted(terms & title_terms)
                 body_hits = sorted(terms & body_terms)
-                if not title_hits and not body_hits:
+                dense_similarity = float(dense_scores.get(candidate_id, 0.0))
+                dense_active = dense_similarity >= 0.65
+                if not title_hits and not body_hits and not dense_active:
                     continue
                 raw_score = 3 * len(title_hits) + len(body_hits)
                 match = fts_matches.get(candidate_id)
                 fts_bonus = 1.0 / int(match["rank"]) if match else 0.0
+                dense_bonus = 4 * dense_similarity if dense_active else 0.0
                 confidence_multiplier = 0.75 + 0.25 * float(item["confidence"])
-                score = raw_score * confidence_multiplier + fts_bonus
+                score = (
+                    raw_score * confidence_multiplier + fts_bonus + dense_bonus
+                )
+                reason_parts = []
+                if dense_active:
+                    reason_parts.append("dense")
+                if match:
+                    reason_parts.append("bm25")
+                if title_hits or body_hits:
+                    reason_parts.append("lexical")
                 ranked[candidate_id] = {
                     **item, "retrieval_score": round(score, 6),
                     "matched_terms": sorted(set(title_hits + body_hits)),
-                    "retrieval_reason": "bm25+lexical" if match else "lexical",
+                    "retrieval_reason": "+".join(reason_parts),
                     "bm25_rank": match["rank"] if match else None,
                     "bm25_score": round(float(match["bm25_score"]), 8) if match else None,
+                    "dense_similarity": round(dense_similarity, 6) if dense_active else None,
                     "score_components": {
                         "title_term_hits": len(title_hits),
                         "body_term_hits": len(body_hits),
                         "lexical_score": raw_score,
                         "confidence_multiplier": round(confidence_multiplier, 4),
                         "bm25_rank_bonus": round(fts_bonus, 6),
+                        "dense_similarity": round(dense_similarity, 6) if dense_active else 0.0,
+                        "dense_bonus": round(dense_bonus, 6),
                     },
                     "via_candidate_id": None, "via_relation": None,
                 }
