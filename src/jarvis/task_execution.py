@@ -365,6 +365,33 @@ def redact_sensitive_text(value):
     return value
 
 
+_SENSITIVE_KEY_RE = re.compile(
+    r"API[_-]?KEY|TOKEN|SECRET|PASSWORD|PASSWD|PRIVATE[_-]?KEY|DATABASE_URL|DB_URL|AUTHORIZATION",
+    re.IGNORECASE,
+)
+
+
+def redact_sensitive_data(value):
+    """Recursively redact credential-like mapping keys and sensitive string values."""
+    if isinstance(value, dict):
+        return {
+            key: "[REDACTED]" if _SENSITIVE_KEY_RE.search(str(key))
+            else redact_sensitive_data(item)
+            for key, item in value.items()
+        }
+    if isinstance(value, list):
+        return [redact_sensitive_data(item) for item in value]
+    if isinstance(value, str):
+        try:
+            parsed = json.loads(value)
+        except (TypeError, ValueError):
+            return redact_sensitive_text(value)
+        if isinstance(parsed, (dict, list)):
+            return json.dumps(redact_sensitive_data(parsed), ensure_ascii=False)
+        return redact_sensitive_text(value)
+    return value
+
+
 def prepare_task_artifact(
     store, task_id, agent_id, step_position, content, *,
     kind="agent_output", media_type="text/markdown",
@@ -998,7 +1025,8 @@ def _engineering_result(reply, tool_events):
             if key in event
         }
         if "result" in event:
-            serialized = json.dumps(event["result"], ensure_ascii=False, default=str)
+            safe_result = redact_sensitive_data(event["result"])
+            serialized = json.dumps(safe_result, ensure_ascii=False, default=str)
             safe["result_summary"] = redact_sensitive_text(serialized)[:600]
         safe_events.append(safe)
     return json.dumps(
