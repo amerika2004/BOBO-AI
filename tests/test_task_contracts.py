@@ -1,7 +1,14 @@
 import json
 import unittest
 
-from jarvis.task_contracts import AgentContext, AgentResult, TaskArtifact, TaskEvidence, TaskPlan, TaskStep
+from jarvis.task_contracts import (
+    AgentContext,
+    AgentResult,
+    TaskArtifact,
+    TaskEvidence,
+    TaskPlan,
+    TaskStep,
+)
 
 
 class TaskContractTests(unittest.TestCase):
