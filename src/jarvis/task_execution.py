@@ -1177,6 +1177,7 @@ def _persist_engineering_tool_artifacts(
         result = event.get("result")
         if not isinstance(result, dict):
             continue
+        result = redact_sensitive_data(result)
         if tool == "run_project_check" and isinstance(result.get("check"), str):
             check = result["check"]
             report = (
