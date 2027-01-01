@@ -252,6 +252,7 @@
       model_error:"ошибка",
       speech_status:"Речь: {stt} · Голос: {tts}",
       voice_enable_error:"Не удалось включить микрофон: {error}",
+      link_word:"ссылка",
       title_device:'Устройство', title_learning:'Обучение', title_vision:'Зрение'
     },
     en: {
@@ -506,6 +507,7 @@
       model_error:"error",
       speech_status:"Speech: {stt} · Voice: {tts}",
       voice_enable_error:"Could not enable microphone: {error}",
+      link_word:"link",
       title_device:'Device', title_learning:'Learning', title_vision:'Vision'
     },
     ka: {
@@ -760,6 +762,7 @@
       model_error:"შეცდომა",
       speech_status:"მეტყველება: {stt} · ხმა: {tts}",
       voice_enable_error:"მიკროფონის ჩართვა ვერ მოხერხდა: {error}",
+      link_word:"ბმული",
       title_device:'მოწყობილობა', title_learning:'სწავლა', title_vision:'ხედვა'
     }
   };
