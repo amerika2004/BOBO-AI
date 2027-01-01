@@ -3,9 +3,9 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import Mock, patch
 from urllib.parse import urlsplit
 from urllib.request import url2pathname
-from unittest.mock import Mock, patch
 
 from jarvis import planning, task_execution
 from jarvis.memory import MemoryStore
