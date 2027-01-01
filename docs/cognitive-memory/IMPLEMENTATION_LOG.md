@@ -315,3 +315,12 @@
 
 - Добавлен OllamaCandidateReviewer: использует отдельный ModelRouter reviewer role, structured JSON output, bounded inputs, prompt-injection-aware system instruction и fail-closed behavior при одинаковой с primary модели, malformed decision, risks или недоступности reviewer. Требует JARVIS_REVIEWER_MODEL, отличный от JARVIS_MODEL.
 - Добавлены unit tests на distinct-model enforcement, malformed review, material risks, reviewer failure и input bounds.
+
+
+## 2027-01-02 — GOV-002 — Evaluation session closure and reviewer audit detail
+
+- Все SQLite-соединения в ReplayEvaluationPipeline теперь закрываются явно через contextlib.closing; транзакционный context manager оставлен для commit/rollback. Исправление направлено на Windows CI, где незакрытые connection handles блокировали удаление временных SQLite файлов.
+- OllamaCandidateReviewer возвращает валидированное structured decision с rationale и risks, а не только boolean. Evaluation artifact включает это решение в canonical JSON и digest; verify() проверяет структуру решения и соответствие review pass flag.
+- Structured risks блокируют passing review даже при approved=true. Некорректные/неподдерживаемые ответы преобразуются в fail-closed rejection с безопасной диагностикой.
+- Добавлены тесты на сохранение rationale/risks, tamper-resistant verification и блокировку review с рисками.
+- Production orchestration всё ещё не подключена: callbacks остаются внутренними доверенными адаптерами, поэтому это не объявляется завершённым production promotion service.
