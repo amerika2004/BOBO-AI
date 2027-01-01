@@ -667,7 +667,10 @@ def recover_expired_leases(store, *, now=None, limit=100):
     return recovered
 
 
-def run_next(store, task_id, execute, verify, agent_result_factory=None, *, agent_id=None, lease_token=None):
+def run_next(
+    store, task_id, execute, verify, agent_result_factory=None, *,
+    evidence_factory=None, artifact_factory=None, agent_id=None, lease_token=None,
+):
     """Run one step and atomically persist its verified agent result when supplied."""
     if (lease_token is not None and (not isinstance(agent_id, str) or not agent_id.strip())):
         raise ValueError("agent_id is required when lease_token is supplied")
@@ -699,6 +702,36 @@ def run_next(store, task_id, execute, verify, agent_result_factory=None, *, agen
             agent_result = AgentResult.from_dict(agent_result.to_dict())
             if agent_result.task_id != task_id or agent_result.status != "success":
                 raise ValueError("Agent result does not match the completed task step")
+        evidence_records = evidence_factory(step["instruction"], result) if evidence_factory else []
+        artifact_records = artifact_factory(step["instruction"], result) if artifact_factory else []
+        if not isinstance(evidence_records, (list, tuple)) or len(evidence_records) > 20:
+            raise ValueError("evidence_factory must return at most 20 records")
+        if not isinstance(artifact_records, (list, tuple)) or len(artifact_records) > 20:
+            raise ValueError("artifact_factory must return at most 20 records")
+        if (evidence_records or artifact_records) and agent_result is None:
+            raise ValueError("Evidence and artifacts require a verified AgentResult")
+        for record in evidence_records:
+            if not isinstance(record, TaskEvidence):
+                raise TypeError("evidence_factory must return TaskEvidence records")
+            record = TaskEvidence.from_dict(record.to_dict())
+            if (
+                record.task_id != task_id
+                or record.agent_id != agent_result.agent_id
+                or record.step_position != step["position"]
+            ):
+                raise ValueError("Task evidence does not match the completed step")
+        evidence_records = [TaskEvidence.from_dict(item.to_dict()) for item in evidence_records]
+        for record in artifact_records:
+            if not isinstance(record, TaskArtifact):
+                raise TypeError("artifact_factory must return TaskArtifact records")
+            record = TaskArtifact.from_dict(record.to_dict())
+            if (
+                record.task_id != task_id
+                or record.agent_id != agent_result.agent_id
+                or record.step_position != step["position"]
+            ):
+                raise ValueError("Task artifact does not match the completed step")
+        artifact_records = [TaskArtifact.from_dict(item.to_dict()) for item in artifact_records]
     except Exception:
         with store._session() as db:
             if lease_token is not None:
@@ -716,6 +749,10 @@ def run_next(store, task_id, execute, verify, agent_result_factory=None, *, agen
             if agent_result is not None:
                 _initialize(db)
                 _insert_agent_result(db, agent_result)
+                for evidence in evidence_records:
+                    _insert_task_evidence(db, evidence)
+                for artifact in artifact_records:
+                    _insert_task_artifact(db, artifact)
             changed = db.execute(
                 "UPDATE task_steps SET status='completed', result=? "
                 "WHERE task_id=? AND position=? AND status='running'",
