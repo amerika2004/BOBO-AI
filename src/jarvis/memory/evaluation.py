@@ -159,13 +159,63 @@ class ReplayEvaluationPipeline:
             })
         replay_passed = all(item["passed"] is True for item in outcomes)
         regression_passed = regression() is True
-        review_passed = independent_review(candidate_text, tuple(outcomes)) is True
+        raw_review = independent_review(candidate_text, tuple(outcomes))
+        if isinstance(raw_review, bool):
+            reviewer_decision = {
+                "approved": raw_review,
+                "rationale": (
+                    "Reviewer approved the candidate."
+                    if raw_review else "Reviewer rejected the candidate."
+                ),
+                "risks": [],
+            }
+        elif isinstance(raw_review, dict):
+            approved = raw_review.get("approved")
+            rationale = raw_review.get("rationale")
+            risks = raw_review.get("risks")
+            valid_risks = (
+                isinstance(risks, list)
+                and len(risks) <= 32
+                and all(
+                    isinstance(risk, str) and 0 < len(risk.strip()) <= 1000
+                    for risk in risks
+                )
+            )
+            if (
+                isinstance(approved, bool)
+                and isinstance(rationale, str)
+                and 0 < len(rationale.strip()) <= 4000
+                and valid_risks
+                and set(raw_review) == {"approved", "rationale", "risks"}
+            ):
+                reviewer_decision = {
+                    "approved": approved,
+                    "rationale": rationale.strip(),
+                    "risks": [risk.strip() for risk in risks],
+                }
+            else:
+                reviewer_decision = {
+                    "approved": False,
+                    "rationale": "Reviewer returned a malformed structured decision.",
+                    "risks": ["malformed_reviewer_decision"],
+                }
+        else:
+            reviewer_decision = {
+                "approved": False,
+                "rationale": "Reviewer returned an unsupported decision type.",
+                "risks": ["unsupported_reviewer_decision"],
+            }
+        review_passed = (
+            reviewer_decision["approved"] is True
+            and not reviewer_decision["risks"]
+        )
         payload = {
             "owner_id": self.owner_id,
             "candidate_id": candidate_id,
             "candidate_hash": candidate_hash,
             "evaluator_version": self.evaluator_version,
             "reviewer_id": reviewer_id.strip(),
+            "reviewer_decision": reviewer_decision,
             "replay_passed": replay_passed,
             "regression_passed": regression_passed,
             "independent_review_passed": review_passed,
@@ -238,4 +288,17 @@ class ReplayEvaluationPipeline:
             and isinstance(payload.get("reviewer_id"), str)
             and bool(payload["reviewer_id"].strip())
             and payload["reviewer_id"] != row["evaluator_version"]
+            and isinstance(payload.get("reviewer_decision"), dict)
+            and isinstance(payload["reviewer_decision"].get("approved"), bool)
+            and isinstance(payload["reviewer_decision"].get("rationale"), str)
+            and bool(payload["reviewer_decision"]["rationale"].strip())
+            and isinstance(payload["reviewer_decision"].get("risks"), list)
+            and all(
+                isinstance(risk, str) and bool(risk.strip())
+                for risk in payload["reviewer_decision"]["risks"]
+            )
+            and payload["independent_review_passed"] is (
+                payload["reviewer_decision"]["approved"]
+                and not payload["reviewer_decision"]["risks"]
+            )
         )
