@@ -158,9 +158,10 @@ def review_engineering_task(client_factory, request, reply, tool_events, languag
         path = match.group(1).strip().strip('"')
         if path != "/dev/null":
             changed_paths.add(path)
-    if not changed_paths:
-        for match in re.finditer(r"(?m)^--- a/(.+)$", diff_text):
-            changed_paths.add(match.group(1).strip().strip('"'))
+    for match in re.finditer(r"(?m)^--- a/(.+)$", diff_text):
+        path = match.group(1).strip().strip('"')
+        if path != "/dev/null":
+            changed_paths.add(path)
     if truncated or len(diff_text) > 16000:
         return {
             "tool": "independent_review", "status": "failed",
