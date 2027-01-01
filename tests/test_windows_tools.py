@@ -1,3 +1,4 @@
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -163,6 +164,48 @@ class WindowsFileToolTests(unittest.TestCase):
         self.assertFalse(popen.call_args.kwargs["shell"])
         with self.assertRaises(WindowsToolError):
             WindowsTools().open_application("unknown")
+
+
+class ProjectCheckRunnerTests(unittest.TestCase):
+    def test_ruff_check_uses_fixed_command_and_project_root(self):
+        with tempfile.TemporaryDirectory() as root_dir:
+            root = Path(root_dir)
+            (root / "pyproject.toml").write_text("[tool.ruff]\n", encoding="utf-8")
+            (root / "src" / "jarvis").mkdir(parents=True)
+            result = SimpleNamespace(returncode=0, stdout="All checks passed!\n", stderr="")
+            with patch("jarvis.tools.windows.subprocess.run", return_value=result) as run:
+                output = WindowsTools([root]).run_project_check(str(root), "ruff")
+            self.assertEqual(output["status"], "passed")
+            args, kwargs = run.call_args
+            self.assertEqual(args[0][-5:], ["ruff", "check", "src", "tests"][-5:])
+            self.assertEqual(kwargs["cwd"], root.resolve())
+            self.assertFalse(kwargs["shell"])
+            self.assertEqual(kwargs["timeout"], 180)
+
+    def test_runner_rejects_arbitrary_commands_and_unrecognized_roots(self):
+        with tempfile.TemporaryDirectory() as root_dir:
+            root = Path(root_dir)
+            tools = WindowsTools([root])
+            with self.assertRaises(WindowsToolError):
+                tools.run_project_check(str(root), "powershell")
+            with self.assertRaises(WindowsToolError):
+                tools.run_project_check(str(root), "ruff")
+
+    def test_runner_enforces_timeout_bounds_and_reports_timeout(self):
+        with tempfile.TemporaryDirectory() as root_dir:
+            root = Path(root_dir)
+            (root / "pyproject.toml").write_text("[tool.ruff]\n", encoding="utf-8")
+            (root / "src" / "jarvis").mkdir(parents=True)
+            tools = WindowsTools([root])
+            with self.assertRaises(WindowsToolError):
+                tools.run_project_check(str(root), "ruff", 301)
+            with patch(
+                "jarvis.tools.windows.subprocess.run",
+                side_effect=subprocess.TimeoutExpired(["python"], 1, output=b"partial"),
+            ):
+                output = tools.run_project_check(str(root), "ruff", 1)
+            self.assertEqual(output["status"], "timeout")
+            self.assertEqual(output["stdout"], "partial")
 
 
 if __name__ == "__main__":
