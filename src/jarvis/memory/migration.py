@@ -49,9 +49,8 @@ def inspect_legacy_database(path: str | Path) -> MigrationDryRun:
     if not database.is_file():
         raise MemoryMigrationError("legacy memory database does not exist")
 
-    uri = database.as_uri() + "?mode=ro"
     try:
-        connection = sqlite3.connect(uri, uri=True, timeout=10)
+        connection = sqlite3.connect(database.as_uri() + "?mode=ro", uri=True, timeout=10)
     except sqlite3.Error as exc:
         raise MemoryMigrationError("legacy memory database could not be opened read-only") from exc
 
@@ -64,46 +63,104 @@ def inspect_legacy_database(path: str | Path) -> MigrationDryRun:
         }
         known = (
             "memories", "learning_entries", "memory_suggestions", "tasks",
-            "tool_actions", "conversations", "conversation_records",
+            "tool_actions", "conversations", "conversation_records", "messages",
         )
         present = tuple(table for table in known if table in tables)
+        columns = {
+            table: {
+                row[1] for row in connection.execute(f"PRAGMA table_info({table})")
+            }
+            for table in present
+        }
         counts: list[MigrationCount] = []
         warnings: list[str] = []
+        queries: dict[str, str] = {}
 
-        queries = {
-            "memories": (
-                "SELECT owner_id, kind, COUNT(*) FROM memories "
-                "GROUP BY owner_id, kind ORDER BY owner_id, kind"
-            ),
-            "learning_entries": (
-                "SELECT owner, kind || ':' || status, COUNT(*) FROM learning_entries "
-                "GROUP BY owner, kind, status ORDER BY owner, kind, status"
-            ),
-            "memory_suggestions": (
-                "SELECT owner, kind || ':' || status, COUNT(*) FROM memory_suggestions "
-                "GROUP BY owner, kind, status ORDER BY owner, kind, status"
-            ),
-            "tasks": (
-                "SELECT owner_id, status, COUNT(*) FROM tasks "
-                "GROUP BY owner_id, status ORDER BY owner_id, status"
-            ),
-            "tool_actions": (
-                "SELECT owner_id, status, COUNT(*) FROM tool_actions "
-                "GROUP BY owner_id, status ORDER BY owner_id, status"
-            ),
-            "conversations": (
-                "SELECT owner_id, 'conversation', COUNT(*) FROM conversations "
-                "GROUP BY owner_id ORDER BY owner_id"
-            ),
-            "conversation_records": (
-                "SELECT owner_id, role, COUNT(*) FROM conversation_records "
-                "GROUP BY owner_id, role ORDER BY owner_id, role"
-            ),
-        }
+        for table in ("memories", "tasks", "conversations"):
+            if table not in columns:
+                continue
+            owner = "owner_id" if "owner_id" in columns[table] else "NULL"
+            if owner == "NULL":
+                warnings.append(f"{table}: owner column is missing; attribution is unavailable")
+            category = "kind" if table == "memories" else (
+                "status" if table == "tasks" else "'conversation'"
+            )
+            queries[table] = (
+                f"SELECT {owner}, {category}, COUNT(*) FROM {table} "
+                f"GROUP BY {owner}, {category} ORDER BY {owner}, {category}"
+            )
+
+        for table in ("learning_entries", "memory_suggestions"):
+            if table in columns:
+                queries[table] = (
+                    f"SELECT owner, kind || ':' || status, COUNT(*) FROM {table} "
+                    "GROUP BY owner, kind, status ORDER BY owner, kind, status"
+                )
+
+        if "tool_actions" in columns:
+            if "owner_id" in columns["tool_actions"]:
+                owner_expr = "owner_id"
+                source = "tool_actions"
+            elif ("conversation_id" in columns["tool_actions"]
+                  and "conversations" in columns
+                  and "owner_id" in columns["conversations"]):
+                owner_expr = "c.owner_id"
+                source = "tool_actions t LEFT JOIN conversations c ON c.id=t.conversation_id"
+            else:
+                owner_expr = "NULL"
+                source = "tool_actions"
+                warnings.append(
+                    "tool_actions: owner attribution is unavailable without owner_id or conversation link"
+                )
+            status_expr = "t.status" if source.startswith("tool_actions t") else "status"
+            queries["tool_actions"] = (
+                f"SELECT {owner_expr}, {status_expr}, COUNT(*) FROM {source} "
+                f"GROUP BY {owner_expr}, {status_expr} ORDER BY {owner_expr}, {status_expr}"
+            )
+
+        if "conversation_records" in columns:
+            if "owner_id" in columns["conversation_records"]:
+                owner_expr = "owner_id"
+                source = "conversation_records"
+            elif ("conversation_id" in columns["conversation_records"]
+                  and "conversations" in columns
+                  and "owner_id" in columns["conversations"]):
+                owner_expr = "c.owner_id"
+                source = (
+                    "conversation_records r LEFT JOIN conversations c "
+                    "ON c.id=r.conversation_id"
+                )
+            else:
+                owner_expr = "NULL"
+                source = "conversation_records"
+                warnings.append(
+                    "conversation_records: owner attribution is unavailable"
+                )
+            role_expr = "r.role" if source.startswith("conversation_records r") else "role"
+            queries["conversation_records"] = (
+                f"SELECT {owner_expr}, {role_expr}, COUNT(*) FROM {source} "
+                f"GROUP BY {owner_expr}, {role_expr} ORDER BY {owner_expr}, {role_expr}"
+            )
+
+        if "messages" in columns:
+            if ("conversation_id" in columns["messages"]
+                    and "conversations" in columns
+                    and "owner_id" in columns["conversations"]):
+                queries["messages"] = (
+                    "SELECT c.owner_id, m.role, COUNT(*) FROM messages m "
+                    "LEFT JOIN conversations c ON c.id=m.conversation_id "
+                    "GROUP BY c.owner_id, m.role ORDER BY c.owner_id, m.role"
+                )
+            else:
+                queries["messages"] = (
+                    "SELECT NULL, role, COUNT(*) FROM messages GROUP BY role ORDER BY role"
+                )
+                warnings.append("messages: owner attribution is unavailable through conversations")
+
         for table in present:
             try:
                 rows = connection.execute(queries[table]).fetchall()
-            except sqlite3.Error as exc:
+            except (KeyError, sqlite3.Error) as exc:
                 raise MemoryMigrationError(
                     f"legacy table {table} does not match the inspected schema"
                 ) from exc
@@ -115,11 +172,13 @@ def inspect_legacy_database(path: str | Path) -> MigrationDryRun:
                     count=int(count),
                 ))
             if any(owner is None for owner, _, _ in rows):
-                warnings.append(f"{table}: rows without an owner require explicit quarantine/review")
+                warnings.append(
+                    f"{table}: rows without an owner require explicit quarantine/review"
+                )
 
         missing = [table for table in known if table not in tables]
         if missing:
             warnings.append("missing optional legacy tables: " + ", ".join(missing))
-        return MigrationDryRun(present, tuple(counts), tuple(warnings))
+        return MigrationDryRun(present, tuple(counts), tuple(dict.fromkeys(warnings)))
     finally:
         connection.close()
