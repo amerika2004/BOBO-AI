@@ -442,6 +442,7 @@
       no_tool_output:"Подробный вывод не передан.",
       waiting_event:"Ожидаю событие обработки.",
       response_without_tools:"Ответ сформирован без вызовов инструментов.",
+      tts_not_available:"Озвучка недоступна в этом браузере для выбранного языка.",
       title_device:'Устройство', title_learning:'Обучение', title_vision:'Зрение'
     },
     en: {
@@ -885,6 +886,7 @@
       no_tool_output:"No detailed output was provided.",
       waiting_event:"Waiting for processing event.",
       response_without_tools:"Response generated without tool calls.",
+      tts_not_available:"Speech synthesis is unavailable in this browser for the selected language.",
       title_device:'Device', title_learning:'Learning', title_vision:'Vision'
     },
     ka: {
@@ -1329,6 +1331,7 @@
       no_tool_output:"დეტალური გამოტანა არ გადმოცემულა.",
       waiting_event:"დამუშავების მოვლენის მოლოდინში.",
       response_without_tools:"პასუხი გენერირებულია ინსტრუმენტების გამოძახების გარეშე.",
+      tts_not_available:"ამ ბრაუზერში არჩეული ენის გახმოვანება მიუწვდომელია.",
       title_device:'მოწყობილობა', title_learning:'სწავლა', title_vision:'ხედვა'
     }
   };
