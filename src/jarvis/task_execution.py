@@ -340,6 +340,13 @@ def redact_sensitive_text(value):
     if not isinstance(value, str):
         return str(value)
     value = re.sub(
+        r"""(?i)(["']?(?:[A-Z0-9_]*(?:API[_-]?KEY|TOKEN|SECRET|PASSWORD|PASSWD|"
+        r"PRIVATE[_-]?KEY|DATABASE_URL|DB_URL)[A-Z0-9_]*|AUTHORIZATION)["']?\s*:\s*)"
+        r"""(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^,}\r\n]+)""",
+        r'\1"[REDACTED]"',
+        value,
+    )
+    value = re.sub(
         r"(?im)^([+\-]?\s*[^:\r\n]*?(?:API[_-]?KEY|TOKEN|SECRET|PASSWORD|PASSWD|"
         r"PRIVATE[_-]?KEY|DATABASE_URL|DB_URL|AUTHORIZATION)[^:\r\n]*[:=]\s*)[^\r\n]+",
         r"\1[REDACTED]",
