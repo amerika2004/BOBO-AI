@@ -1262,6 +1262,32 @@ def make_handler(
                 )
                 self._send_json(200, result)
                 return
+            cognitive_candidate_forget_prefix = "/cognitive-memory/candidates/"
+            cognitive_candidate_forget_suffix = "/forget"
+            if (request.path.startswith(cognitive_candidate_forget_prefix)
+                    and request.path.endswith(cognitive_candidate_forget_suffix)
+                    and not request.query):
+                candidate_id = unquote(
+                    request.path[len(cognitive_candidate_forget_prefix):-len(cognitive_candidate_forget_suffix)]
+                )
+                try:
+                    payload = self._read_json()
+                    if set(payload) != {"reason"} or not isinstance(payload["reason"], str):
+                        raise ValueError("request needs a non-empty reason")
+                    cognitive = CognitiveMemory(
+                        self.user_memory.path,
+                        owner_id=self.user_memory.owner_id or "default",
+                    )
+                    result = cognitive.forget_candidate(candidate_id, reason=payload["reason"])
+                except (ValueError, TypeError, __import__("sqlite3").Error) as exc:
+                    self._send_invalid(exc)
+                    return
+                self.user_memory.log_tool_action(
+                    "cognitive_candidate_forget", "completed", ["candidate_id", "reason"],
+                    "Когнитивный кандидат удалён.",
+                )
+                self._send_json(200, result)
+                return
             cognitive_reject_prefix = "/cognitive-memory/candidates/"
             cognitive_reject_suffix = "/reject"
             if (request.path.startswith(cognitive_reject_prefix)
