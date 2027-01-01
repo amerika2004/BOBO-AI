@@ -193,7 +193,9 @@ class CognitiveMemory:
                 or not math.isfinite(trust) or not 0 <= trust <= 1):
             raise CognitiveMemoryError("trust must be a finite number between 0 and 1")
         if not isinstance(payload, dict) or not isinstance(provenance, dict) or not provenance:
-            raise CognitiveMemoryError("payload must be an object and provenance must be a non-empty object")
+            raise CognitiveMemoryError(
+                "payload must be an object and provenance must be a non-empty object"
+            )
         now = self._now()
         with self._session() as db:
             cursor = db.execute(
