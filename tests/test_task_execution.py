@@ -1,6 +1,7 @@
 import json
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 from jarvis import task_execution as execution
@@ -54,9 +55,10 @@ class TaskExecutionTests(unittest.TestCase):
         self.assertIn('"reply": "Готово"', steps[0]["result"])
 
     def test_interrupted_engineering_task_is_blocked_and_recovery_is_scoped(self):
-        first, _ = execution.begin_engineering_task(
-            self.store, "conversation-one", "Изменить API"
-        )
+        with patch.object(execution, "_PROCESS_INSTANCE", "previous-process"):
+            first, _ = execution.begin_engineering_task(
+                self.store, "conversation-one", "Изменить API"
+            )
         other, _ = execution.begin_engineering_task(
             self.store, "conversation-two", "Другая задача"
         )
@@ -97,3 +99,14 @@ class TaskExecutionTests(unittest.TestCase):
         self.assertEqual(saved["reply"], "Результат")
         self.assertLessEqual(len(saved["tool_events"][0]["result_summary"]), 600)
 
+    def test_active_same_process_task_is_not_misclassified_as_interrupted(self):
+        first, _ = execution.begin_engineering_task(
+            self.store, "conversation-one", "Первая параллельная задача"
+        )
+        second, recovered = execution.begin_engineering_task(
+            self.store, "conversation-one", "Вторая параллельная задача"
+        )
+        self.assertEqual(recovered, [])
+        self.assertEqual(self.store.get_task(first.id).status, "running")
+        self.assertEqual(self.store.get_task(second.id).status, "running")
+\n
