@@ -46,7 +46,7 @@
   </aside>
   <main class="workspace">
     <header class="topbar"><div class="mobile-brand"><strong>BoboAI</strong></div>
-      <div class="breadcrumb">Рабочее пространство <span>/</span> <strong id="view-title">Чат</strong></div>
+      <div class="breadcrumb"><span data-i18n="workspace">Рабочее пространство</span> <span>/</span> <strong id="view-title">Чат</strong></div>
       <div class="topbar-right"><button id="compact-new-chat" class="icon-button" aria-label="Новый чат" title="Новый чат">＋</button><button id="sidebar-toggle" class="icon-button" aria-label="Открыть навигацию">☰</button><span id="user-label"></span><span class="status-pill"><i></i><span id="connection">Проверяю подключение…</span></span><button id="top-profile" class="top-avatar" aria-label="Настройки профиля">B</button></div>
     </header>
     <section id="chat-view" class="view chat-stage">
@@ -94,7 +94,7 @@
       </div>
     </section>
     <section id="memory-view" class="view panel" hidden>
-      <h1>Память</h1>
+      <h1 data-i18n="title_memory">Память</h1>
       <div id="project-index-panel" hidden>
         <button id="project-index-refresh" type="button">Обновить индекс файлов BoboAI</button>
         <p id="project-index-status" aria-live="polite">Исходники и документация проекта</p>
@@ -107,13 +107,13 @@
       <div id="memory-items"></div>
     </section>
     <section id="shared-view" class="view panel" hidden>
-      <h1>Общие знания</h1>
+      <h1 data-i18n="title_shared">Общие знания</h1>
       <div class="device-toolbar"><input id="shared-search" class="search-box" placeholder="Поиск публикаций">
       <button id="shared-refresh" type="button">Найти</button></div>
       <p id="shared-status" aria-live="polite"></p><div id="shared-items"></div>
     </section>
     <section id="tasks-view" class="view panel" hidden>
-      <h1>Задачи</h1>
+      <h1 data-i18n="title_tasks">Задачи</h1>
       <section class="task-monitor" aria-labelledby="task-monitor-title">
         <div class="task-monitor-heading">
           <div><h2 id="task-monitor-title" data-i18n="task_monitor_title">Инженерные процессы</h2>
@@ -132,7 +132,7 @@
       <div id="task-items"></div>
     </section>
     <section id="research-view" class="view panel" hidden>
-      <h1>Исследование в интернете</h1>
+      <h1 data-i18n="title_research">Исследование в интернете</h1>
       <form id="research-form" class="panel-form">
         <input id="research-query" placeholder="Что найти и проверить?" required>
         <button type="submit">Найти</button>
@@ -141,7 +141,7 @@
       <div id="research-items"></div>
     </section>
     <section id="learning-view" class="view panel" hidden>
-      <h1>Обучение</h1>
+      <h1 data-i18n="title_learning">Обучение</h1>
       <p>Знания из исследований и опыт задач обрабатываются автоматически. Здесь отображается история обработки.</p>
       <div class="device-toolbar">
         <select id="learning-filter" aria-label="Статус"><option value="pending">На проверке</option><option value="accepted">Принятые</option><option value="rejected">Отклонённые</option><option value="">Все</option></select>
@@ -152,7 +152,7 @@
     <section id="vision-view" class="view panel vision-workspace" hidden>
       <header class="vision-heading">
         <div><span class="vision-eyebrow">BoboAI · мультимодальный анализ</span>
-          <h1>Зрение</h1><p>Анализ изображения и поиск информации в интернете.</p></div>
+          <h1 data-i18n="title_vision">Зрение</h1><p>Анализ изображения и поиск информации в интернете.</p></div>
       </header>
       <div id="vision-progress" class="vision-progress" hidden aria-live="polite">
         <div class="vision-progress-top"><strong id="vision-stage">Подготовка</strong><span id="vision-percent">0%</span></div>
@@ -205,7 +205,7 @@
       </div>
     </section>
     <section id="device-view" class="view panel" hidden>
-      <h1>Характеристики устройства</h1>
+      <h1 data-i18n="page_device">Характеристики устройства</h1>
       <p>Показатели компьютера BoboAI и доступные сведения браузера.</p>
       <div class="device-toolbar"><input id="device-filter" class="search-box" placeholder="Найти характеристику"><button id="device-refresh">Обновить</button><button id="device-export">Экспорт JSON</button></div>
       <p id="device-status" aria-live="polite"></p><small id="device-notes"></small><div id="device-items"></div><p id="device-empty" hidden>Характеристики не найдены.</p>
