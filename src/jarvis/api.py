@@ -1337,6 +1337,7 @@ def make_handler(
                     self._send_json(200, {
                         "reply": reply, "model": actual_model, "routing": route,
                         "conversation_id": conversation_id, "tool_events": tool_events,
+                        "engineering_task_id": engineering_task.id,
                     })
                     return
             suggest_from_dialogue(self.user_memory, ollama, payload["message"])
@@ -1439,7 +1440,8 @@ def make_handler(
                     else client.settings.model
                 )
                 emit({"type": "done", "reply": reply, "tool_events": tool_events,
-                      "conversation_id": conversation_id, "model": actual_model, "routing": route})
+                      "conversation_id": conversation_id, "model": actual_model, "routing": route,
+                      "engineering_task_id": engineering_task.id})
             except OllamaError as exc:
                 if "engineering_task" in locals():
                     task_execution.finish_engineering_task(
