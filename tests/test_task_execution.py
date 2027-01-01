@@ -557,7 +557,7 @@ class TaskExecutionTests(unittest.TestCase):
             "tool": "read_text_file",
             "status": "completed",
             "execution": "direct",
-            "result": {"content": "x" * 5000},
+            "result": {"API_KEY": "checkpoint-secret", "content": "x" * 5000},
         }
         steps = execution.record_engineering_progress(
             self.store, task.id, "Промежуточный ответ", [event],
@@ -568,6 +568,8 @@ class TaskExecutionTests(unittest.TestCase):
         self.assertEqual(saved["reply"], "Промежуточный ответ")
         self.assertEqual(saved["tool_events"][0]["tool"], "read_text_file")
         self.assertLessEqual(len(saved["tool_events"][0]["result_summary"]), 600)
+        self.assertNotIn("checkpoint-secret", saved["tool_events"][0]["result_summary"])
+        self.assertIn("[REDACTED]", saved["tool_events"][0]["result_summary"])
 
         reopened = MemoryStore(self.path, owner_id="one")
         recovered_steps = execution.get_steps(reopened, task.id)
