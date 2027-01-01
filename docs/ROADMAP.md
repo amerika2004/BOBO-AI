@@ -120,6 +120,6 @@ TaskStep, TaskPlan и AgentResult реализованы как immutable datacl
 
 ### Task Lease / Heartbeat — 2027-01-01
 
-Реализованы SQLite lease records, атомарный claim, heartbeat с fencing token, release, чтение состояния аренды и recovery истёкших lease. Плановое выполнение через complete_goal и защищённый API требует активную lease; run_next проверяет fencing до старта и перед commit результата. Истёкшая задача блокируется для проверки, а не автоматически повторяется. Добавлены десять unit-тестов конкурентности, владения, heartbeat и recovery; планировщик поддерживает автоматический keepalive активной lease.
+Реализованы SQLite lease records, атомарный claim, heartbeat с fencing token, release, чтение состояния аренды и recovery истёкших lease. Плановое выполнение через complete_goal и защищённый API требует активную lease; run_next проверяет fencing до старта и перед commit результата. Истёкшая задача блокируется для проверки, а не автоматически повторяется. Добавлены одиннадцать unit-тестов конкурентности, владения, heartbeat и recovery; планировщик поддерживает автоматический keepalive активной lease.
 
 Осталось перед закрытием этапа: проверить Windows/Python CI, провести API integration tests, проверить все legacy/internal task execution callers на обход lease и закрыть найденные race conditions. Параллельный scheduler пока не входит в этот этап.
