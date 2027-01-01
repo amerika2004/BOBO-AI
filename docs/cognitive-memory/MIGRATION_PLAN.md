@@ -9,7 +9,7 @@ The target specification is normative. Existing runtime behavior is not preserve
 | Legacy source | Target domain | Migration rule | Must not happen |
 |---|---|---|---|
 | `messages`, `conversation_records` | Episodic events | Convert only selected events with conversation/owner provenance; preserve original timestamps and source IDs | Treat every message as a durable fact or instruction |
-| `tool_actions`, task execution steps | Episodic events | Record tool name, status, safe summary, task/session links and outcome | Copy secrets/raw arguments into audit or memory |
+| `tool_actions`, task execution steps | Episodic events | Record tool name, status, argument-key metadata, a digest of the safe summary, task/session links and outcome | Copy secrets/raw arguments into audit or memory |
 | `memories.kind=experience` | Episodic evidence | Preserve as historical experience with explicit legacy provenance | Promote experience directly to procedure |
 | `memories.kind=knowledge` | Semantic candidate | Import as candidate with source/confidence metadata; require validation before active promotion | Assume old confidence means verified truth |
 | `memories.kind=long_term` | Semantic candidate | Preserve user-origin/provenance and review status; resolve ambiguity before promotion | Infer missing provenance |
