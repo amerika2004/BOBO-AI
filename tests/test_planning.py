@@ -3,6 +3,8 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from urllib.parse import urlsplit
+from urllib.request import url2pathname
 from unittest.mock import Mock, patch
 
 from jarvis import planning, task_execution
@@ -145,7 +147,9 @@ class PlanningTests(unittest.TestCase):
             )
             artifacts = task_execution.get_task_artifacts(store, task.id)
             self.assertEqual(len(artifacts), 1)
-            self.assertIn("Source A", Path(artifacts[0]["artifact"].uri.removeprefix("file://")).name or "Source A")
+            artifact_path = Path(url2pathname(urlsplit(artifacts[0]["artifact"].uri).path))
+            self.assertIn("Source A", artifact_path.read_text(encoding="utf-8"))
+            self.assertIn("Evidence", artifact_path.read_text(encoding="utf-8"))
 
     def test_plan_steps_are_persisted_with_schema_version(self):
         with tempfile.TemporaryDirectory() as directory:
