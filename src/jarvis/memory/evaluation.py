@@ -180,7 +180,7 @@ class ReplayEvaluationPipeline:
         artifact_json = _canonical(payload)
         artifact_hash = _digest(artifact_json)
         artifact_id = artifact_hash
-        with self._connect() as db:
+        with closing(self._connect()) as db, db:
             db.execute(
                 """INSERT OR IGNORE INTO cognitive_evaluations(
                     artifact_id,owner_id,candidate_id,candidate_hash,evaluator_version,
@@ -200,7 +200,7 @@ class ReplayEvaluationPipeline:
     def verify(self, artifact_id: str, *, candidate_id: str,
                candidate_text: str, now: datetime | None = None) -> bool:
         """Verify owner, candidate binding, content hash and immutable payload digest."""
-        with self._connect() as db:
+        with closing(self._connect()) as db, db:
             row = db.execute(
                 """SELECT * FROM cognitive_evaluations
                    WHERE artifact_id=? AND owner_id=? AND candidate_id=?""",
