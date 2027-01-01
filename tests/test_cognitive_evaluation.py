@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import sqlite3
 import tempfile
+from datetime import UTC, datetime, timedelta
 import unittest
 from pathlib import Path
 
@@ -83,6 +84,19 @@ class ReplayEvaluationTests(unittest.TestCase):
                     and result.regression_passed
                     and result.independent_review_passed
                 )
+
+    def test_expired_artifacts_are_rejected_deterministically(self):
+        result, _ = self._evaluate()
+        expiry = datetime.fromisoformat(result.expires_at)
+        before_expiry = expiry - timedelta(microseconds=1)
+        self.assertTrue(self.pipeline.verify(
+            result.artifact_id, candidate_id="candidate-1",
+            candidate_text="procedure-v1", now=before_expiry,
+        ))
+        self.assertFalse(self.pipeline.verify(
+            result.artifact_id, candidate_id="candidate-1",
+            candidate_text="procedure-v1", now=expiry,
+        ))
 
     def test_owner_isolation(self):
         result, _ = self._evaluate()
