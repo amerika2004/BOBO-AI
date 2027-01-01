@@ -1422,17 +1422,23 @@ def make_handler(
                                 conversation_id=conversation_id,
                             )
                     except OllamaError as exc:
-                        task_execution.finish_engineering_task(
-                            self.user_memory, engineering_task.id, str(exc), [], failed=True,
-                            agent_id=engineering_agent_id, lease_token=engineering_lease_token,
-                        )
+                        try:
+                            task_execution.finish_engineering_task(
+                                self.user_memory, engineering_task.id, str(exc), [], failed=True,
+                                agent_id=engineering_agent_id, lease_token=engineering_lease_token,
+                            )
+                        except (ValueError, RuntimeError):
+                            pass
                         self._send_json(502, {"error": "coding_model_unavailable", "detail": str(exc)})
                         return
                     except Exception as exc:
-                        task_execution.finish_engineering_task(
-                            self.user_memory, engineering_task.id, str(exc), [], failed=True,
-                            agent_id=engineering_agent_id, lease_token=engineering_lease_token,
-                        )
+                        try:
+                            task_execution.finish_engineering_task(
+                                self.user_memory, engineering_task.id, str(exc), [], failed=True,
+                                agent_id=engineering_agent_id, lease_token=engineering_lease_token,
+                            )
+                        except (ValueError, RuntimeError):
+                            pass
                         raise
                     task_execution.finish_engineering_task(
                         self.user_memory, engineering_task.id, reply, tool_events,
@@ -1570,18 +1576,21 @@ def make_handler(
                       "conversation_id": conversation_id, "model": actual_model, "routing": route,
                       "engineering_task_id": engineering_task.id})
             except OllamaError as exc:
-                if "engineering_task" in locals():
-                    task_execution.finish_engineering_task(
-                        self.user_memory, engineering_task.id, str(exc),
-                        locals().get("tool_events", []), failed=True,
-                        agent_id=engineering_agent_id, lease_token=engineering_lease_token,
-                    )
+                if "engineering_agent_id" in locals() and "engineering_lease_token" in locals():
+                    try:
+                        task_execution.finish_engineering_task(
+                            self.user_memory, engineering_task.id, str(exc),
+                            locals().get("tool_events", []), failed=True,
+                            agent_id=engineering_agent_id, lease_token=engineering_lease_token,
+                        )
+                    except (ValueError, RuntimeError):
+                        pass
                 try:
                     emit({"type": "error", "error": str(exc)})
                 except OSError:
                     pass
             except Exception as exc:  # noqa: BLE001 - persist task failure for unexpected stream errors
-                if "engineering_task" in locals():
+                if "engineering_agent_id" in locals() and "engineering_lease_token" in locals():
                     try:
                         task_execution.finish_engineering_task(
                             self.user_memory, engineering_task.id, str(exc),
