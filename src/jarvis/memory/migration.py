@@ -166,7 +166,8 @@ def inspect_legacy_database(path: str | Path) -> MigrationDryRun:
         if "learning_decisions" in columns:
             if ("entry_id" in columns["learning_decisions"]
                     and "reason" in columns["learning_decisions"]
-                    and "learning_entries" in columns):
+                    and "learning_entries" in columns
+                    and "id" in columns["learning_entries"]):
                 queries["learning_decisions"] = (
                     "SELECT le.owner, ld.reason, COUNT(*) FROM learning_decisions ld "
                     "LEFT JOIN learning_entries le ON le.id=ld.entry_id "
