@@ -24,6 +24,23 @@ class CodingTests(unittest.TestCase):
         self.assertEqual(route["role"], "coding")
         self.assertEqual(route["tier"], "quality")
 
+    def test_short_code_creation_requests_use_quality_model(self):
+        requests = (
+            "Создай красивую базовую HTML-страницу",
+            "Напиши Python-функцию для проверки email",
+            "Сделай CSS для адаптивной страницы",
+            "Create a small JavaScript component",
+        )
+        for message in requests:
+            with self.subTest(message=message):
+                route = coding.route_for(message)
+                self.assertEqual(route["role"], "coding")
+                self.assertEqual(route["tier"], "quality")
+
+    def test_non_code_creation_request_keeps_fast_route(self):
+        route = coding.route_for("Создай красивое поздравление с Новым годом")
+        self.assertEqual(route["role"], "primary")
+
     def test_manual_model_modes_override_auto_routing(self):
         self.assertEqual(coding.route_for("Разработай большой модуль", "fast")["role"], "primary")
         self.assertEqual(coding.route_for("Привет", "quality")["role"], "coding")
