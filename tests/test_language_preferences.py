@@ -30,6 +30,9 @@ class LanguagePreferenceTests(unittest.TestCase):
         self.assertEqual(community.resolve_language(preferences, "ru-RU"), "ru")
         self.assertEqual(community.resolve_language(preferences, "de-DE"), "en")
         self.assertEqual(community.resolve_language(preferences, None), "en")
+        self.assertEqual(community.resolve_language(preferences, ["de-DE", "ka-GE", "en-US"]), "ka")
+        self.assertEqual(community.resolve_language(preferences, ["fr-FR", "en-GB"]), "en")
+        self.assertEqual(community.resolve_language(preferences, ["", None, "ru-RU"]), "ru")
 
     def test_manual_language_overrides_device_locale(self):
         self.assertEqual(community.resolve_language({"language": "ru"}, "ka-GE"), "ru")
