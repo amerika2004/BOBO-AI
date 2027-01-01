@@ -707,3 +707,19 @@ The first implementation increments have been committed to the repository:
 These are foundations, not the completed autonomous-agent system. The current scheduler does not preempt an active inference, estimate future VRAM before loading a model, or automatically unload models. The current agent roles are not yet durable independent workers. Persistent task envelopes, multi-agent handoff, full independent review workflow, sandboxed self-development, incremental project graph and benchmark-driven model selection remain subsequent phases.
 
 No local Windows execution or test suite run is implied by these repository commits. The local machine must pull the commits and run the prescribed checks before the implementation is considered verified on the target hardware.
+
+
+---
+
+## 18. Verified implementation update — 2027-01-01
+
+Repository revision: c759180. The user ran the Windows quality command after fast-forwarding to this revision:
+- Ruff: passed.
+- unittest discovery: 189 tests, OK.
+- run_jarvis.cmd --check: ALL QUALITY CHECKS PASSED.
+
+The streaming engineering path now persists a bounded SQLite checkpoint after each completed tool event and before emitting that event to the client. Error finalization retains the events collected so far. Tests cover persistence across reopening the SQLite store and rejection of checkpoints for non-running tasks.
+
+This is an incremental reliability improvement, not completion of durable autonomous execution. The current task still has one top-level step; the checkpoint is a bounded snapshot rather than a full append-only event log; recovery provides context and requires reinspection rather than automatically resuming execution. The next milestone is a versioned, typed multi-step task plan with evidence-backed state transitions and safe, idempotency-aware recovery.
+
+The local quality result verifies lint and unit tests only. It does not claim an end-to-end run against a live Ollama service, voice hardware, or a full security audit.
