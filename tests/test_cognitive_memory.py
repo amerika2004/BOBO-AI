@@ -74,6 +74,20 @@ class CognitiveMemoryTests(unittest.TestCase):
             self.memory.promote_candidate("c-1", artifact_id)
         self.assertEqual(self.memory.list_candidates()[0]["state"], "draft")
 
+    def test_candidate_mutation_invalidates_prior_evaluation(self):
+        self.memory.create_candidate(
+            "mutated", kind="semantic_fact", title="Before",
+            content="Stable content", provenance={"source": "test"},
+        )
+        artifact_id = self._artifact(self.memory, "mutated")
+        self.memory.set_candidate_validity(
+            "mutated", valid_from="2027-01-01T00:00:00Z",
+            valid_until=None, reason="Candidate temporal scope changed",
+        )
+        with self.assertRaises(CognitiveMemoryError):
+            self.memory.promote_candidate("mutated", artifact_id)
+        self.assertEqual(self.memory.list_candidates("draft")[0]["id"], "mutated")
+
     def test_candidate_promotes_with_complete_evidence(self):
         self.memory.create_candidate(
             "c-2", kind="semantic_fact", title="Fact",
