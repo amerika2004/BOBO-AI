@@ -1,62 +1,104 @@
-"""Periodically consolidate source-backed learning into personal memory."""
+"""Capture completed task episodes and stage source-backed learning candidates.
+
+The worker is deliberately non-promoting: background consolidation may capture
+observations and create drafts, but only a separately validated review pipeline
+may promote them into active semantic or procedural memory.
+"""
 from __future__ import annotations
 
+import hashlib
 import logging
-import re
 import sqlite3
 import threading
 
 from jarvis import learning, task_execution
 from jarvis.memory import MemoryStore, suggestions
-from jarvis.memory.retrieval import _tokens
+from jarvis.memory.cognitive import CognitiveMemory
+
+
+def _stable_id(owner_id: str, namespace: str, source_id: object) -> str:
+    digest = hashlib.sha256(f"{owner_id}:{namespace}:{source_id}".encode("utf-8")).hexdigest()
+    return f"{namespace}:{digest}"
 
 
 def assess_knowledge(content, memories):
-    """Flag exact duplicates and possible negation conflicts."""
+    """Flag exact duplicates for review; never accept or reject automatically."""
     normalized = " ".join(content.casefold().split())
-    terms = _tokens(content)
-    negative = bool(re.search(r"\b(?:не|нет|никогда)\b", content.casefold()))
     for memory in memories:
         other = " ".join(memory.content.casefold().split())
         if normalized == other:
             return "duplicate"
-        other_terms = _tokens(memory.content)
-        overlap = len(terms & other_terms) / max(1, len(terms | other_terms))
-        other_negative = bool(re.search(r"\b(?:не|нет|никогда)\b", other))
-        if len(terms & other_terms) >= 3 and overlap >= 0.7 and negative != other_negative:
-            return "possible_conflict"
     return None
 
 
-def record_decision(store, entry_id, reason):
-    with store._session() as db:
-        db.execute("CREATE TABLE IF NOT EXISTS learning_decisions "
-                   "(entry_id INTEGER PRIMARY KEY, reason TEXT NOT NULL, decided_at TEXT NOT NULL)")
-        db.execute("INSERT OR REPLACE INTO learning_decisions VALUES (?, ?, ?)",
-                   (entry_id, reason, store._now()))
-
-
-def consolidate(store):
-    """Accept evidence-backed drafts and collect completed task experience."""
+def consolidate(store: MemoryStore) -> None:
+    """Capture task outcomes and stage evidence-backed knowledge as drafts only."""
+    cognitive = CognitiveMemory(store.path, owner_id=store.owner_id or "default")
     for task in store.iter_tasks():
-        if task.status == "completed" and task.completed_at:
-            steps = task_execution.get_steps(store, task.id)
-            learning.propose_execution(store, task, steps)
+        if task.status != "completed" or not task.completed_at:
+            continue
+        steps = task_execution.get_steps(store, task.id)
+        episode_id = _stable_id(cognitive.owner_id, "task", task.id)
+        cognitive.record_episode(
+            episode_id,
+            event_type="task.completed",
+            payload={
+                "task_id": task.id,
+                "title": task.title,
+                "description": task.description,
+                "completed_at": task.completed_at,
+                "completed_steps": sum(1 for step in steps if step.get("status") == "completed"),
+            },
+            provenance={"source_type": "task", "source_id": task.id},
+            occurred_at=task.completed_at,
+            task_id=task.id,
+            outcome="completed",
+            trust=0.8,
+        )
+
+    existing = {item["id"] for item in cognitive.list_candidates(limit=500)}
     for entry in learning.list_entries(store, "pending", limit=500):
-        if entry["content"] == entry["evidence"] or entry["source_type"] == "task":
-            reason = (assess_knowledge(entry["content"], store.iter_memories())
-                      if entry["kind"] == "knowledge" else None)
-            if reason:
-                learning.review(store, entry["id"], "reject")
-            else:
-                learning.review(store, entry["id"], "accept", confirmed=True)
-            record_decision(store, entry["id"], reason or "source_excerpt")
+        if entry["kind"] != "knowledge":
+            continue
+        candidate_id = _stable_id(cognitive.owner_id, "learning", entry["id"])
+        if candidate_id in existing:
+            continue
+        cognitive.create_candidate(
+            candidate_id,
+            kind="semantic_fact",
+            title=entry["title"],
+            content=entry["content"],
+            provenance={
+                "source_type": entry["source_type"],
+                "source_ref": entry["source_ref"],
+                "source_title": entry["source_title"],
+                "evidence": entry["evidence"],
+                "learning_entry_id": entry["id"],
+            },
+            confidence=0.5,
+        )
+        existing.add(candidate_id)
+
     for item in suggestions.list_suggestions(store):
-        if item["content"] == item["quote"] and not item["related"]:
-            suggestions.review_suggestion(store, item["id"], "accept")
+        candidate_id = _stable_id(cognitive.owner_id, "suggestion", item["id"])
+        if candidate_id in existing:
+            continue
+        cognitive.create_candidate(
+            candidate_id,
+            kind="semantic_fact",
+            title=item["title"],
+            content=item["content"],
+            provenance={
+                "source_type": "dialogue_quote",
+                "quote": item["quote"],
+                "suggestion_id": item["id"],
+            },
+            confidence=0.5,
+        )
+        existing.add(candidate_id)
 
 
-def run_cycle(path):
+def run_cycle(path) -> None:
     base = MemoryStore(path)
     with base._session() as db:
         learning._initialize(db)
@@ -64,7 +106,8 @@ def run_cycle(path):
     with base._session() as db:
         owners = {row[0] for row in db.execute(
             "SELECT owner_id FROM tasks UNION SELECT owner FROM learning_entries "
-            "UNION SELECT owner FROM memory_suggestions")}
+            "UNION SELECT owner FROM memory_suggestions"
+        )}
     for owner in owners:
         consolidate(MemoryStore(path, owner_id=owner or None))
 
@@ -77,8 +120,8 @@ def start(path, interval=60):
             try:
                 run_cycle(path)
             except (OSError, RuntimeError, ValueError, sqlite3.Error):
-                logging.getLogger(__name__).exception("Automatic learning cycle failed")
+                logging.getLogger(__name__).exception("Cognitive consolidation cycle failed")
             stop.wait(interval)
 
-    threading.Thread(target=worker, name="automatic-learning", daemon=True).start()
+    threading.Thread(target=worker, name="cognitive-consolidation", daemon=True).start()
     return stop
