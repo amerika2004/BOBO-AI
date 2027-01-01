@@ -9,6 +9,8 @@ import threading
 import time
 import uuid
 from pathlib import Path
+from urllib.parse import unquote, urlsplit
+from urllib.request import url2pathname
 
 from jarvis.task_contracts import AgentResult, TaskArtifact, TaskEvidence, TaskPlan
 
@@ -210,20 +212,32 @@ def _typed_task_record(db, table, record):
     return row
 
 
+def _verified_payload(row, label):
+    payload = row["payload"]
+    if hashlib.sha256(payload.encode("utf-8")).hexdigest() != row["payload_hash"]:
+        raise ValueError(f"Stored {label} payload hash does not match")
+    return json.loads(payload)
+
+
 def _evidence_record(row):
     return {
         "id": row["id"],
         "created_at": row["created_at"],
-        "evidence": TaskEvidence.from_dict(json.loads(row["payload"])),
+        "evidence": TaskEvidence.from_dict(_verified_payload(row, "evidence")),
     }
 
 
 def _artifact_record(row):
-    return {
-        "id": row["id"],
-        "created_at": row["created_at"],
-        "artifact": TaskArtifact.from_dict(json.loads(row["payload"])),
-    }
+    artifact = TaskArtifact.from_dict(_verified_payload(row, "artifact"))
+    parsed = urlsplit(artifact.uri)
+    if parsed.scheme == "file":
+        artifact_path = Path(url2pathname(unquote(parsed.path)))
+        if not artifact_path.is_file():
+            raise ValueError("Task artifact file is missing")
+        payload = artifact_path.read_bytes()
+        if len(payload) != artifact.size_bytes or hashlib.sha256(payload).hexdigest() != artifact.content_hash:
+            raise ValueError("Task artifact file failed integrity verification")
+    return {"id": row["id"], "created_at": row["created_at"], "artifact": artifact}
 
 
 def _insert_task_evidence(db, evidence):
