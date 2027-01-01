@@ -101,7 +101,7 @@ class WindowsFileToolTests(unittest.TestCase):
 
             preview = tools.validate_new_text_file(str(target), "<h1>Hello</h1>")
             self.assertFalse(target.exists())
-            self.assertEqual(preview["new_size_bytes"], len("<h1>Hello</h1>".encode("utf-8")))
+            self.assertEqual(preview["new_size_bytes"], len(b"<h1>Hello</h1>"))
 
             result = tools.create_text_file(str(target), "<h1>Hello</h1>")
             self.assertEqual(result["path"], str(target.resolve()))
