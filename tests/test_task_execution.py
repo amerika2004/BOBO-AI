@@ -509,7 +509,7 @@ class TaskExecutionTests(unittest.TestCase):
                 agent_id="worker", lease_token=lease["lease_token"],
             )
         self.assertEqual(execution.get_steps(self.store, task.id)[0]["status"], "blocked")
-        self.assertEqual(self.store.get_task(task.id).status, "pending")
+        self.assertEqual(self.store.get_task(task.id).status, "running")
         self.assertEqual(
             execution.recover_expired_leases(self.store, now=111)[0]["task_id"], task.id
         )
