@@ -163,5 +163,5 @@
 - Plan execution проверяет fencing перед запуском шага и перед атомарной фиксацией AgentResult + completed.
 - complete_goal захватывает lease; API предоставляет claim/heartbeat/release/status/recovery, а /tasks/{id}/run требует claim credentials.
 - Expired running tasks/steps переводятся в blocked; автоматического replay после аварии нет, требуется явная проверка.
-- Добавлены 11 тестов на contention, heartbeat, ownership, fencing, expiry, legacy recovery и безопасный release. Для длительного планового выполнения добавлен keepalive heartbeat thread. Добавлен API integration test; GitHub Actions запускается для PR.
+- Добавлены 13 тестов на contention, heartbeat, ownership, fencing, expiry, legacy recovery и безопасный release. Для длительного планового выполнения добавлен keepalive heartbeat thread. Добавлен API integration test; GitHub Actions запускается для PR.
 - Engineering coding lifecycle теперь тоже использует task lease: checkpoints и finish fenced точным agent/token; активные задачи другого процесса не прерываются; model/tool loop поддерживает heartbeat keeper.
