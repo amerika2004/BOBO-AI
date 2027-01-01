@@ -737,3 +737,10 @@ This is an incremental guard only. A full claim lease, heartbeat, dependency-awa
 The current planning increment persists each new step as a versioned JSON envelope: `{"schema_version": 1, "step": {...}}`. Deserialization validates the version type, supported version, and step contract before execution. Legacy unwrapped step records remain readable so existing SQLite task rows do not require an immediate migration. Unsupported versions and malformed payloads fail closed with a controlled validation error.
 
 This is a foundation, not the completed durable workflow contract. Full versioned TaskPlan and AgentResult types, explicit dependencies, leases/heartbeats, artifact and evidence references, and safe recovery from ambiguous side effects remain outstanding.
+
+
+## Implementation note — typed task and agent contracts — 2027-01-01
+
+The new `jarvis.task_contracts` module defines immutable, versioned TaskStep, TaskPlan and AgentResult contracts without adding dependencies. Validation rejects unsupported schema versions, unknown fields, invalid step kinds/statuses, empty required text and oversized collections. TaskPlan and AgentResult support JSON round-trips. The planner validates the model-generated TaskPlan before creating a task and persisting its steps.
+
+This increment does not yet persist the complete TaskPlan as one SQLite envelope, add step dependencies, or route real agent handoffs through AgentResult. Existing per-step SQLite envelopes and legacy-row reads remain unchanged. CI and local Windows verification for this increment are pending.
