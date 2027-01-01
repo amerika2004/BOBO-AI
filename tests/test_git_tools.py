@@ -36,7 +36,7 @@ class GitToolsTests(unittest.TestCase):
                 check=True,
                 shell=False,
             )
-            source.write_text("print('boboai')\\n", encoding="utf-8")
+            source.write_text("print('boboai')\n", encoding="utf-8")
             subprocess.run(
                 [executable, "-C", str(repo), "add", "--", "app.py"],
                 check=True,
@@ -50,14 +50,14 @@ class GitToolsTests(unittest.TestCase):
             ).stdout.strip())
             self.assertEqual(
                 diff["file_hashes"]["app.py"],
-                hashlib.sha256(b"print('boboai')\\n").hexdigest(),
+                hashlib.sha256(b"print('boboai')\n").hexdigest(),
             )
-            source.write_text("print('unstaged')\\n", encoding="utf-8")
+            source.write_text("print('unstaged')\n", encoding="utf-8")
             unstaged = tools.diff(str(repo))
             self.assertIn("print('unstaged')", unstaged["diff"])
             self.assertEqual(
                 unstaged["file_hashes"]["app.py"],
-                hashlib.sha256(b"print('unstaged')\\n").hexdigest(),
+                hashlib.sha256(b"print('unstaged')\n").hexdigest(),
             )
             with self.assertRaises(ValueError):
                 tools.status(outside_dir)
