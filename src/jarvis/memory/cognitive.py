@@ -16,13 +16,34 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-SCHEMA_VERSION = 6
+SCHEMA_VERSION = 7
 CANDIDATE_STATES = {"draft", "validated", "promoted", "rejected", "superseded"}
 CANDIDATE_KINDS = {"semantic_fact", "preference", "constraint", "procedure"}
 
 
 class CognitiveMemoryError(ValueError):
     """Invalid cognitive-memory operation or state transition."""
+
+
+def _tombstone_fingerprints(
+    record_type: str, record_id: str, provenance: dict[str, Any]
+) -> list[str]:
+    references = [("id", record_id)]
+    if record_type == "candidate":
+        if provenance.get("learning_entry_id") is not None:
+            references.append(("learning_entry", str(provenance["learning_entry_id"])))
+        if provenance.get("suggestion_id") is not None:
+            references.append(("suggestion", str(provenance["suggestion_id"])))
+    source_type = provenance.get("source_type")
+    source_id = provenance.get("source_id")
+    if isinstance(source_type, str) and source_type and source_id is not None:
+        references.append((source_type, str(source_id)))
+    return [
+        hashlib.sha256(
+            f"{record_type}\\0{namespace}\\0{source_id}".encode("utf-8")
+        ).hexdigest()
+        for namespace, source_id in dict.fromkeys(references)
+    ]
 
 
 def _contains_reference(value: Any, target_id: str) -> bool:
@@ -180,6 +201,14 @@ class CognitiveMemory:
                     updated_at TEXT NOT NULL,
                     PRIMARY KEY(owner_id,candidate_id,model)
                 );
+                CREATE TABLE IF NOT EXISTS cognitive_tombstones (
+                    owner_id TEXT NOT NULL,
+                    record_type TEXT NOT NULL CHECK(record_type IN ('candidate','episode')),
+                    fingerprint TEXT NOT NULL,
+                    reason_digest TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    PRIMARY KEY(owner_id,record_type,fingerprint)
+                );
                 CREATE TABLE IF NOT EXISTS cognitive_audit (
                     sequence INTEGER PRIMARY KEY AUTOINCREMENT,
                     owner_id TEXT NOT NULL,
@@ -324,6 +353,15 @@ class CognitiveMemory:
                 db.execute(
                     "INSERT INTO cognitive_schema(version, applied_at) VALUES (?, ?)",
                     (6, now),
+                )
+            if current < 7:
+                db.execute(
+                    "CREATE INDEX IF NOT EXISTS idx_cognitive_tombstones_owner "
+                    "ON cognitive_tombstones(owner_id,record_type,created_at)"
+                )
+                db.execute(
+                    "INSERT INTO cognitive_schema(version, applied_at) VALUES (?, ?)",
+                    (7, now),
                 )
             self._initialize_fts(db)
 
