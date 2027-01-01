@@ -65,6 +65,10 @@ class CognitiveMemoryTests(unittest.TestCase):
         links = self.memory.list_episode_links("step-a")
         self.assertEqual(len(links), 1)
         self.assertEqual(links[0]["relation"], "followed_by")
+        listed = next(
+            item for item in self.memory.list_episodes() if item["id"] == "step-a"
+        )
+        self.assertEqual(len(listed["links"]), 1)
         self.assertTrue(self.memory.verify_audit_chain())
         other = CognitiveMemory(self.path, owner_id="bob")
         with self.assertRaises(CognitiveMemoryError):
