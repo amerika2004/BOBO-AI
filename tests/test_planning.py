@@ -1,8 +1,11 @@
+import hashlib
 import json
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import Mock, patch
+from urllib.parse import urlsplit
+from urllib.request import url2pathname
 
 from jarvis import planning, task_execution
 from jarvis.memory import MemoryStore
@@ -35,6 +38,9 @@ class PlanningTests(unittest.TestCase):
             )
             self.assertTrue(all(record["result"].status == "success"
                                 for record in agent_results))
+            artifacts = task_execution.get_task_artifacts(store, task_id)
+            self.assertEqual(len(artifacts), 2)
+            self.assertTrue(all(record["artifact"].content_hash for record in artifacts))
 
     def test_legacy_persisted_plan_keeps_sequential_handoffs(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -132,6 +138,18 @@ class PlanningTests(unittest.TestCase):
             self.assertEqual(len(records), 1)
             self.assertEqual(records[0]["result"].evidence, ("https://example.com/source",))
             self.assertIn("Source A", records[0]["result"].summary)
+            evidence = task_execution.get_task_evidence(store, task.id)
+            self.assertEqual(len(evidence), 1)
+            self.assertEqual(evidence[0]["evidence"].uri, "https://example.com/source")
+            self.assertEqual(
+                evidence[0]["evidence"].content_hash,
+                hashlib.sha256(b"Evidence").hexdigest(),
+            )
+            artifacts = task_execution.get_task_artifacts(store, task.id)
+            self.assertEqual(len(artifacts), 1)
+            artifact_path = Path(url2pathname(urlsplit(artifacts[0]["artifact"].uri).path))
+            self.assertIn("Source A", artifact_path.read_text(encoding="utf-8"))
+            self.assertIn("Evidence", artifact_path.read_text(encoding="utf-8"))
 
     def test_plan_steps_are_persisted_with_schema_version(self):
         with tempfile.TemporaryDirectory() as directory:

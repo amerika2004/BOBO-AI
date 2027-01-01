@@ -1,3 +1,4 @@
+import hashlib
 import json
 import sqlite3
 import tempfile
@@ -7,10 +8,12 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from threading import Event
 from unittest.mock import patch
+from urllib.parse import urlsplit
+from urllib.request import url2pathname
 
 from jarvis import task_execution as execution
 from jarvis.memory import MemoryStore
-from jarvis.task_contracts import AgentResult, TaskPlan, TaskStep
+from jarvis.task_contracts import AgentResult, TaskArtifact, TaskEvidence, TaskPlan, TaskStep
 
 
 class TaskExecutionTests(unittest.TestCase):
@@ -130,6 +133,224 @@ class TaskExecutionTests(unittest.TestCase):
             execution.get_agent_results(reopened, task.id)[0]["result"],
             result,
         )
+
+    def test_task_evidence_is_idempotent_persistent_and_owner_scoped(self):
+        evidence = TaskEvidence.from_dict({
+            "schema_version": 1,
+            "task_id": self.task.id,
+            "agent_id": "researcher",
+            "kind": "url",
+            "uri": "https://example.com/reference",
+            "title": "Reference",
+            "content_hash": "a" * 64,
+            "step_position": 0,
+        })
+        first = execution.record_task_evidence(self.store, evidence)
+        repeated = execution.record_task_evidence(self.store, evidence)
+        self.assertEqual(first["id"], repeated["id"])
+        self.assertEqual(len(execution.get_task_evidence(self.store, self.task.id)), 1)
+        reopened = MemoryStore(self.path, owner_id="one")
+        self.assertEqual(execution.get_task_evidence(reopened, self.task.id)[0]["evidence"], evidence)
+        other = MemoryStore(self.path, owner_id="two")
+        with self.assertRaisesRegex(ValueError, "Task not found"):
+            execution.get_task_evidence(other, self.task.id)
+
+    def test_task_evidence_detects_payload_hash_corruption(self):
+        evidence = TaskEvidence.from_dict({
+            "schema_version": 1,
+            "task_id": self.task.id,
+            "agent_id": "researcher",
+            "kind": "note",
+            "uri": "research-note:1",
+        })
+        execution.record_task_evidence(self.store, evidence)
+        with self.store._session() as db:
+            db.execute("UPDATE task_evidence SET payload_hash='invalid' WHERE task_id=?", (self.task.id,))
+        with self.assertRaisesRegex(ValueError, "evidence payload hash does not match"):
+            execution.get_task_evidence(self.store, self.task.id)
+
+    def test_task_artifact_is_content_addressed_and_integrity_checked(self):
+        artifact = execution.prepare_task_artifact(
+            self.store, self.task.id, "writer", 0, "# Verified output",
+        )
+        first = execution.record_task_artifact(self.store, artifact)
+        repeated = execution.record_task_artifact(self.store, artifact)
+        self.assertEqual(first["id"], repeated["id"])
+        self.assertEqual(artifact.size_bytes, len(b"# Verified output"))
+        self.assertEqual(len(execution.get_task_artifacts(self.store, self.task.id)), 1)
+        reopened = MemoryStore(self.path, owner_id="one")
+        self.assertEqual(execution.get_task_artifacts(reopened, self.task.id)[0]["artifact"], artifact)
+        artifact_path = Path(url2pathname(urlsplit(artifact.uri).path))
+        artifact_path.write_text("tampered", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "failed integrity verification"):
+            execution.get_task_artifacts(self.store, self.task.id)
+
+    def test_task_artifact_rejects_files_outside_managed_storage(self):
+        payload = self.path.read_bytes()
+        artifact = TaskArtifact.from_dict({
+            "schema_version": 1,
+            "task_id": self.task.id,
+            "agent_id": "writer",
+            "kind": "file",
+            "uri": self.path.as_uri(),
+            "content_hash": hashlib.sha256(payload).hexdigest(),
+            "size_bytes": len(payload),
+            "step_position": 0,
+        })
+        with self.assertRaises(ValueError):
+            execution.record_task_artifact(self.store, artifact)
+        self.assertEqual(execution.get_task_artifacts(self.store, self.task.id), [])
+
+    def test_recursive_redaction_covers_nested_json_and_output_values(self):
+        safe = execution.redact_sensitive_data({
+            "stdout": '{"status":"failed","note":"API_KEY=nested-output-secret"}',
+            "config": {"api_key": "nested-key-secret"},
+        })
+        serialized = json.dumps(safe, ensure_ascii=False)
+        self.assertNotIn("nested-output-secret", serialized)
+        self.assertNotIn("nested-key-secret", serialized)
+        self.assertIn("[REDACTED]", serialized)
+
+    def test_task_artifact_storage_redacts_credentials(self):
+        artifact = execution.prepare_task_artifact(
+            self.store, self.task.id, "writer", 0,
+            "API_KEY=super-secret-value\nAuthorization: Bearer token-value\n"
+            '{"api_key":"json-secret-value"}\nSafe output',
+        )
+        execution.record_task_artifact(self.store, artifact)
+        artifact_path = Path(url2pathname(urlsplit(artifact.uri).path))
+        content = artifact_path.read_text(encoding="utf-8")
+        self.assertNotIn("super-secret-value", content)
+        self.assertNotIn("token-value", content)
+        self.assertNotIn("json-secret-value", content)
+        self.assertIn("[REDACTED]", content)
+        self.assertIn("Safe output", content)
+
+    def test_task_artifact_storage_is_owner_scoped(self):
+        other = MemoryStore(self.path, owner_id="two")
+        other_task = other.create_task("Private artifact")
+        execution.set_steps(other, other_task.id, ["write private artifact"])
+        artifact = execution.prepare_task_artifact(other, other_task.id, "writer", 0, "Private")
+        with self.assertRaisesRegex(ValueError, "Task not found"):
+            execution.record_task_artifact(self.store, artifact)
+
+    def test_provenance_agent_must_match_active_lease_owner(self):
+        task = self.store.create_task("Lease-bound provenance")
+        execution.set_steps(self.store, task.id, ["write evidence"])
+        lease = execution.claim_task(self.store, task.id, "worker")
+        evidence = TaskEvidence.from_dict({
+            "schema_version": 1, "task_id": task.id, "agent_id": "other-agent",
+            "kind": "note", "uri": "test://evidence", "step_position": 0,
+        })
+        with self.assertRaisesRegex(ValueError, "Evidence agent_id"):
+            execution.record_task_evidence(
+                self.store, evidence, agent_id="worker", lease_token=lease["lease_token"]
+            )
+        artifact = execution.prepare_task_artifact(
+            self.store, task.id, "other-agent", 0, "mismatched provenance",
+        )
+        try:
+            with self.assertRaisesRegex(ValueError, "Artifact agent_id"):
+                execution.record_task_artifact(
+                    self.store, artifact, agent_id="worker", lease_token=lease["lease_token"]
+                )
+        finally:
+            execution.discard_unreferenced_task_artifact(self.store, artifact)
+
+    def test_run_next_commits_agent_result_evidence_and_artifact_together(self):
+        task = self.store.create_task("Atomic provenance")
+        execution.set_steps(self.store, task.id, ["write a summary"])
+        result = AgentResult.from_dict({
+            "schema_version": 1, "task_id": task.id, "agent_id": "writer",
+            "status": "success", "summary": "Summary complete",
+        })
+        evidence = TaskEvidence.from_dict({
+            "schema_version": 1, "task_id": task.id, "agent_id": "writer",
+            "kind": "note", "uri": "test://acceptance", "step_position": 0,
+        })
+        artifact = execution.prepare_task_artifact(self.store, task.id, "writer", 0, "Summary")
+        with self.store._session() as db:
+            db.execute(
+                "CREATE TRIGGER reject_task_artifact BEFORE INSERT ON task_artifacts "
+                "BEGIN SELECT RAISE(ABORT, 'simulated artifact persistence failure'); END"
+            )
+        with self.assertRaises(sqlite3.IntegrityError):
+            execution.run_next(
+                self.store, task.id,
+                lambda instruction: {"text": "Summary"},
+                lambda instruction, output: True,
+                agent_result_factory=lambda instruction, output: result,
+                evidence_factory=lambda instruction, output: [evidence],
+                artifact_factory=lambda instruction, output: [artifact],
+            )
+        self.assertEqual(execution.get_steps(self.store, task.id)[0]["status"], "blocked")
+        self.assertEqual(execution.get_agent_results(self.store, task.id), [])
+        self.assertEqual(execution.get_task_evidence(self.store, task.id), [])
+        with self.store._session() as db:
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM task_artifacts").fetchone()[0], 0)
+        artifact_path = Path(url2pathname(urlsplit(artifact.uri).path))
+        self.assertFalse(artifact_path.exists())
+
+    def test_engineering_finish_persists_test_report_and_git_diff_artifacts(self):
+        task, _ = execution.begin_engineering_task(
+            self.store, "conversation-artifacts", "Implement a small feature", project="BoboAI",
+        )
+        lease = execution.get_task_lease(self.store, task.id)
+        events = [
+            {
+                "tool": "run_project_check",
+                "status": "completed",
+                "result": {
+                    "check": "ruff", "status": "failed",
+                    "command": "python -m ruff check src tests",
+                    "path": "D:/myLLM", "return_code": 1, "duration_ms": 321,
+                    "timeout_seconds": 180, "stdout": "Found 1 error",
+                    "stderr": "F401 unused import",
+                },
+            },
+            {
+                "tool": "git_diff",
+                "status": "completed",
+                "result": {
+                    "repository": "D:/myLLM",
+                    "diff": "diff --git a/example.py b/example.py\n--- a/example.py\n+++ b/example.py\n@@ -0,0 +1 @@\n+value = 1\n",
+                    "truncated": False,
+                    "head_sha": "a" * 40,
+                    "file_hashes": {"example.py": "c" * 64},
+                },
+            },
+            {
+                "tool": "independent_review",
+                "status": "completed",
+                "result": {
+                    "status": "passed", "decision": "approve",
+                    "summary": "No blocking issues.", "findings": [],
+                },
+            },
+        ]
+        execution.finish_engineering_task(
+            self.store, task.id, "Checks found one issue.", events,
+            agent_id=lease["agent_id"], lease_token=lease["lease_token"],
+        )
+        artifacts = execution.get_task_artifacts(self.store, task.id)
+        self.assertEqual({item["artifact"].kind for item in artifacts}, {"test_report", "diff", "review_report"})
+        contents = []
+        for item in artifacts:
+            path = Path(url2pathname(urlsplit(item["artifact"].uri).path))
+            contents.append(path.read_text(encoding="utf-8"))
+        report = next(content for content in contents if "Project check" in content)
+        diff = next(content for content in contents if "Git diff" in content)
+        self.assertIn("python -m ruff check src tests", report)
+        self.assertIn("321 ms", report)
+        self.assertIn("Found 1 error", report)
+        self.assertIn("+value = 1", diff)
+        evidence = execution.get_task_evidence(self.store, task.id)
+        self.assertEqual(len(evidence), 1)
+        self.assertEqual(evidence[0]["evidence"].uri, "repo://example.py")
+        self.assertEqual(evidence[0]["evidence"].content_hash, "c" * 64)
+        self.assertEqual(evidence[0]["evidence"].source_revision, "a" * 40)
+        self.assertEqual(self.store.get_task(task.id).status, "blocked")
+        self.assertIsNone(execution.get_task_lease(self.store, task.id))
 
     def test_agent_result_history_can_be_filtered_by_agent(self):
         task = self.store.create_task("Multiple agents")
@@ -308,7 +529,16 @@ class TaskExecutionTests(unittest.TestCase):
         self.assertEqual(execution.get_steps(self.store, task.id)[0]["status"], "running")
 
         steps = execution.finish_engineering_task(
-            self.store, task.id, "Готово", [{"tool": "run_project_check", "status": "completed"}],
+            self.store, task.id, "Готово", [{
+                "tool": "run_project_check", "status": "completed",
+                "result": {
+                    "check": "ruff", "status": "passed", "return_code": 0,
+                    "command": "python -m ruff check src tests",
+                    "path": "D:/myLLM", "duration_ms": 123,
+                    "timeout_seconds": 180, "stdout": "All checks passed",
+                    "stderr": "",
+                },
+            }],
             agent_id=lease["agent_id"], lease_token=lease["lease_token"],
         )
         self.assertEqual(steps[0]["status"], "completed")
@@ -385,7 +615,7 @@ class TaskExecutionTests(unittest.TestCase):
             "tool": "read_text_file",
             "status": "completed",
             "execution": "direct",
-            "result": {"content": "x" * 5000},
+            "result": {"API_KEY": "checkpoint-secret", "content": "x" * 5000},
         }
         steps = execution.record_engineering_progress(
             self.store, task.id, "Промежуточный ответ", [event],
@@ -396,6 +626,8 @@ class TaskExecutionTests(unittest.TestCase):
         self.assertEqual(saved["reply"], "Промежуточный ответ")
         self.assertEqual(saved["tool_events"][0]["tool"], "read_text_file")
         self.assertLessEqual(len(saved["tool_events"][0]["result_summary"]), 600)
+        self.assertNotIn("checkpoint-secret", saved["tool_events"][0]["result_summary"])
+        self.assertIn("[REDACTED]", saved["tool_events"][0]["result_summary"])
 
         reopened = MemoryStore(self.path, owner_id="one")
         recovered_steps = execution.get_steps(reopened, task.id)
@@ -412,6 +644,64 @@ class TaskExecutionTests(unittest.TestCase):
         )
         with self.assertRaises(ValueError):
             execution.record_engineering_progress(self.store, task.id, "", [])
+
+    def test_engineering_task_blocks_when_diff_has_no_check_or_reviewer(self):
+        task, _ = execution.begin_engineering_task(
+            self.store, "conversation-unverified-diff", "Изменить код"
+        )
+        lease = execution.get_task_lease(self.store, task.id)
+        events = [{
+            "tool": "git_diff", "status": "completed",
+            "result": {
+                "repository": "D:/myLLM",
+                "diff": "diff --git a/example.py b/example.py\n--- a/example.py\n+++ b/example.py\n+value = 1\n",
+                "truncated": False,
+            },
+        }]
+        steps = execution.finish_engineering_task(
+            self.store, task.id, "Изменения готовы.", events,
+            agent_id=lease["agent_id"], lease_token=lease["lease_token"],
+        )
+        self.assertEqual(steps[0]["status"], "blocked")
+        self.assertEqual(self.store.get_task(task.id).status, "blocked")
+
+    def test_engineering_task_blocks_when_independent_review_fails(self):
+        task, _ = execution.begin_engineering_task(
+            self.store, "conversation-review-failed", "Изменить код"
+        )
+        lease = execution.get_task_lease(self.store, task.id)
+        events = [
+            {
+                "tool": "run_project_check", "status": "completed",
+                "result": {
+                    "check": "ruff", "status": "passed", "return_code": 0,
+                    "command": "python -m ruff check src tests", "stdout": "", "stderr": "",
+                },
+            },
+            {
+                "tool": "independent_review", "status": "failed",
+                "result": {"status": "blocked", "decision": "block", "summary": "Major issue found."},
+            },
+        ]
+        steps = execution.finish_engineering_task(
+            self.store, task.id, "Changes prepared.", events,
+            agent_id=lease["agent_id"], lease_token=lease["lease_token"],
+        )
+        self.assertEqual(steps[0]["status"], "blocked")
+        self.assertEqual(self.store.get_task(task.id).status, "blocked")
+
+    def test_engineering_task_blocks_when_check_result_is_missing(self):
+        task, _ = execution.begin_engineering_task(
+            self.store, "conversation-missing-check", "Проверить задачу"
+        )
+        lease = execution.get_task_lease(self.store, task.id)
+        steps = execution.finish_engineering_task(
+            self.store, task.id, "Проверка завершилась без результата.",
+            [{"tool": "run_project_check", "status": "completed"}],
+            agent_id=lease["agent_id"], lease_token=lease["lease_token"],
+        )
+        self.assertEqual(steps[0]["status"], "blocked")
+        self.assertEqual(self.store.get_task(task.id).status, "blocked")
 
     def test_failed_engineering_task_requires_review(self):
         task, _ = execution.begin_engineering_task(

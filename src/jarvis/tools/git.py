@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+import hashlib
 import os
 import shutil
 import subprocess
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any
 
 from jarvis.tools.windows import WindowsTools
@@ -81,13 +82,82 @@ class GitTools:
         ).strip()
         return {"repository": str(root), "branch": branch, "status": summary}
 
-    def diff(self, path: str, staged: bool = False) -> dict[str, str]:
+    @staticmethod
+    def _file_hash(
+        executable: str, root: Path, relative_path: str, *, staged: bool
+    ) -> str | None:
+        relative = PurePosixPath(relative_path)
+        if relative.is_absolute() or not relative.parts or ".." in relative.parts:
+            return None
+        if staged:
+            environment = os.environ.copy()
+            environment["GIT_OPTIONAL_LOCKS"] = "0"
+            try:
+                size = subprocess.run(
+                    [executable, "-C", str(root), "cat-file", "-s", f":{relative_path}"],
+                    cwd=root, check=False, capture_output=True, text=True,
+                    encoding="utf-8", errors="replace", timeout=15, shell=False, env=environment,
+                )
+                if size.returncode or not size.stdout.strip().isdigit():
+                    return None
+                if int(size.stdout.strip()) > 50 * 1024 * 1024:
+                    return None
+                blob = subprocess.run(
+                    [executable, "-C", str(root), "cat-file", "blob", f":{relative_path}"],
+                    cwd=root, check=False, capture_output=True, timeout=15, shell=False,
+                    env=environment,
+                )
+            except (OSError, subprocess.TimeoutExpired):
+                return None
+            if blob.returncode or len(blob.stdout) > 50 * 1024 * 1024:
+                return None
+            return hashlib.sha256(blob.stdout).hexdigest()
+
+        candidate = root.joinpath(*relative.parts)
+        try:
+            if candidate.is_symlink():
+                return None
+            resolved = candidate.resolve(strict=True)
+            if resolved != root and root not in resolved.parents:
+                return None
+            if not resolved.is_file() or resolved.stat().st_size > 50 * 1024 * 1024:
+                return None
+            digest = hashlib.sha256()
+            with resolved.open("rb") as stream:
+                for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                    digest.update(chunk)
+            return digest.hexdigest()
+        except (OSError, RuntimeError):
+            return None
+
+    def diff(self, path: str, staged: bool = False) -> dict[str, Any]:
         root = self._repository(path)
+        executable = shutil.which("git") or "git"
         arguments = ["diff", "--no-ext-diff", "--no-textconv", "--unified=3"]
+        names_arguments = ["diff", "--name-only", "-z"]
         if staged:
             arguments.append("--cached")
-        content = self._run_raw(shutil.which("git") or "git", root, arguments)
-        return {"repository": str(root), "diff": content, "truncated": len(content) >= MAX_GIT_OUTPUT_CHARS}
+            names_arguments.append("--cached")
+        content = self._run_raw(executable, root, arguments)
+        names = self._run_raw(executable, root, names_arguments)
+        file_hashes = {}
+        paths = [item for item in names.split("\0") if item]
+        for relative_path in paths[:100]:
+            digest = self._file_hash(executable, root, relative_path, staged=staged)
+            if digest:
+                file_hashes[relative_path.replace("\\", "/")] = digest
+        try:
+            head_sha = self._run_raw(executable, root, ["rev-parse", "--verify", "HEAD"]).strip()
+        except GitToolError:
+            head_sha = None
+        return {
+            "repository": str(root),
+            "diff": content,
+            "truncated": len(content) >= MAX_GIT_OUTPUT_CHARS,
+            "head_sha": head_sha,
+            "file_hashes": file_hashes,
+            "file_hashes_truncated": len(names) >= MAX_GIT_OUTPUT_CHARS or len(paths) > 100,
+        }
 
     def recent_commits(self, path: str, limit: int = 10) -> dict[str, Any]:
         if not 1 <= limit <= 50:

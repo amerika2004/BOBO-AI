@@ -63,6 +63,7 @@ class ModelRouterTests(unittest.TestCase):
         self.assertIs(primary.resource_manager, router.resources)
         self.assertIs(coding.resource_manager, router.resources)
         self.assertIs(embeddings.resource_manager, router.resources)
+        self.assertIs(router.provider('reviewer').resource_manager, router.resources)
 
     def test_primary_route_reuses_injected_runtime_client(self):
         settings = Settings()
@@ -110,6 +111,41 @@ class ModelRouterTests(unittest.TestCase):
         client.chat_response.assert_called_once_with([], tools=[{"type": "function"}])
 
 
+    @patch.dict("os.environ", {"JARVIS_REVIEWER_MODEL": ""})
+    def test_reviewer_route_defaults_to_primary_model(self):
+        settings = Settings()
+        client = Mock()
+        client.settings = settings
+        router = ModelRouter(settings, primary_client=client)
+
+        self.assertIs(router.provider("reviewer"), router.primary)
+
+    @patch.dict("os.environ", {
+        "JARVIS_REVIEWER_MODEL": "reviewer:test",
+        "JARVIS_REVIEWER_TIMEOUT": "456",
+    })
+    @patch("jarvis.model_router.OllamaClient")
+    def test_reviewer_route_uses_dedicated_model_when_configured(self, client_type):
+        settings = Settings()
+        client = Mock()
+
+        def make_client(configured, **kwargs):
+            client.settings = configured
+            return client
+
+        client_type.side_effect = make_client
+        router = ModelRouter(settings)
+
+        reviewer = router.provider("reviewer")
+
+        self.assertEqual(reviewer.model, "reviewer:test")
+        self.assertEqual(reviewer.settings.timeout_seconds, 456)
+        self.assertEqual(reviewer.settings.context_tokens, 8192)
+        self.assertEqual(reviewer.settings.response_tokens, 2048)
+        self.assertIs(reviewer.resource_manager, router.resources)
+        client_type.assert_called_once()
+        self.assertEqual(client_type.call_args.kwargs["keep_alive"], "60s")
+
     @patch("jarvis.model_router.OllamaClient")
     def test_embeddings_route_uses_configured_embedding_model_and_is_cached(self, client_type):
         settings = Settings(model="qwen3:8b", embedding_model="bge-m3")
@@ -132,6 +168,7 @@ class ModelRouterTests(unittest.TestCase):
         client_type.assert_called_once()
         self.assertEqual(client_type.call_args.kwargs["keep_alive"], -1)
 
+    @patch.dict("os.environ", {"JARVIS_REVIEWER_MODEL": ""})
     @patch("jarvis.model_router.OllamaClient")
     def test_status_matches_ollama_latest_tag_to_untagged_model(self, client_type):
         settings = Settings(model="qwen3:8b", embedding_model="bge-m3")
@@ -151,6 +188,7 @@ class ModelRouterTests(unittest.TestCase):
         self.assertTrue(status["models"]["primary"]["installed"])
         self.assertTrue(status["models"]["coding"]["installed"])
         self.assertTrue(status["models"]["embeddings"]["installed"])
+        self.assertTrue(status["models"]["reviewer"]["installed"])
 
     def test_embeddings_route_rejects_empty_embedding_model(self):
         settings = Settings(embedding_model="")

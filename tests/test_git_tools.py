@@ -1,3 +1,4 @@
+import hashlib
 import shutil
 import subprocess
 import tempfile
@@ -23,13 +24,41 @@ class GitToolsTests(unittest.TestCase):
             self.assertEqual(status["repository"], str(repo.resolve()))
             self.assertIn("app.py", status["status"])
             self.assertEqual(tools.recent_commits(str(repo))["commits"], [])
+            executable = shutil.which("git")
             subprocess.run(
-                [shutil.which("git"), "-C", str(repo), "add", "--", "app.py"],
+                [executable, "-C", str(repo), "add", "--", "app.py"],
+                check=True,
+                shell=False,
+            )
+            subprocess.run(
+                [executable, "-C", str(repo), "-c", "user.name=BoboAI",
+                 "-c", "user.email=boboai@example.invalid", "commit", "-m", "initial"],
+                check=True,
+                shell=False,
+            )
+            source.write_bytes(b"print('boboai')\n")
+            subprocess.run(
+                [executable, "-C", str(repo), "add", "--", "app.py"],
                 check=True,
                 shell=False,
             )
             diff = tools.diff(str(repo), staged=True)
-            self.assertIn("print('jarvis')", diff["diff"])
+            self.assertIn("print('boboai')", diff["diff"])
+            self.assertEqual(diff["head_sha"], subprocess.run(
+                [executable, "-C", str(repo), "rev-parse", "HEAD"],
+                check=True, capture_output=True, text=True, shell=False,
+            ).stdout.strip())
+            self.assertEqual(
+                diff["file_hashes"]["app.py"],
+                hashlib.sha256(b"print('boboai')\n").hexdigest(),
+            )
+            source.write_bytes(b"print('unstaged')\n")
+            unstaged = tools.diff(str(repo))
+            self.assertIn("print('unstaged')", unstaged["diff"])
+            self.assertEqual(
+                unstaged["file_hashes"]["app.py"],
+                hashlib.sha256(b"print('unstaged')\n").hexdigest(),
+            )
             with self.assertRaises(ValueError):
                 tools.status(outside_dir)
 

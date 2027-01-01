@@ -16,6 +16,12 @@
       input_device:'Устройство ввода', save_microphone:'Сохранить микрофон',
       voice_input:'Голос и ввод', read_aloud:'Озвучивать ответы в голосовом режиме',
       enter_send:'Отправлять по Enter', save_preferences:'Сохранить личные настройки',
+      task_evidence_title:'Этапы, доказательства и результаты', task_evidence_loading:'Загружаю проверяемые результаты…',
+      task_step:'Шаг', task_step_pending:'Ожидает', task_step_running:'Выполняется',
+      task_step_completed:'Завершён', task_step_blocked:'Требует проверки',
+      task_evidence_sources:'Источники и доказательства', task_artifacts:'Артефакты',
+      task_download:'Скачать результат', task_test_report:'Отчёт проверки', task_review_report:'Отчёт независимой проверки', task_diff:'Git diff', bytes:'байт', task_no_steps:'Для этой задачи пока нет сохранённых шагов.',
+      task_evidence_error:'Не удалось загрузить доказательства', task_agent_reply:'Ответ агента', task_tool_activity:'Вызовы инструментов', checking_model:'Проверяю модель…', model_installed:'установлена', model_missing:'не установлена. Выполните ollama pull', ollama_unavailable:'Ollama недоступна', reviewer_model:'Модель независимой проверки', docs_not_installed:'Справочники ещё не установлены',
       message_placeholder:'Напишите сообщение BoboAI', task_monitor_title:'Инженерные процессы',
       task_monitor_refresh:'Обновить', task_monitor_loading:'Обновляю состояние инженерных задач…',
       task_monitor_empty:'Нет активных или заблокированных инженерных задач.',
@@ -46,6 +52,12 @@
       input_device:'Input device', save_microphone:'Save microphone',
       voice_input:'Voice and input', read_aloud:'Read replies aloud in voice mode',
       enter_send:'Send with Enter', save_preferences:'Save personal settings',
+      task_evidence_title:'Steps, evidence and results', task_evidence_loading:'Loading verifiable results…',
+      task_step:'Step', task_step_pending:'Pending', task_step_running:'Running',
+      task_step_completed:'Completed', task_step_blocked:'Needs review',
+      task_evidence_sources:'Sources and evidence', task_artifacts:'Artifacts',
+      task_download:'Download result', task_test_report:'Verification report', task_review_report:'Independent review report', task_diff:'Git diff', bytes:'bytes', task_no_steps:'No saved steps for this task yet.',
+      task_evidence_error:'Could not load task evidence', task_agent_reply:'Agent response', task_tool_activity:'Tool activity', checking_model:'Checking model…', model_installed:'installed', model_missing:'not installed. Run ollama pull', ollama_unavailable:'Ollama unavailable', reviewer_model:'Independent reviewer model', docs_not_installed:'Reference packs are not installed',
       message_placeholder:'Write a message to BoboAI', task_monitor_title:'Engineering tasks',
       task_monitor_refresh:'Refresh', task_monitor_loading:'Refreshing engineering task status…',
       task_monitor_empty:'No running or blocked engineering tasks.',
@@ -76,6 +88,12 @@
       input_device:'შეყვანის მოწყობილობა', save_microphone:'მიკროფონის შენახვა',
       voice_input:'ხმა და შეყვანა', read_aloud:'პასუხების გახმოვანება ხმოვან რეჟიმში',
       enter_send:'Enter-ით გაგზავნა', save_preferences:'პირადი პარამეტრების შენახვა',
+      task_evidence_title:'ნაბიჯები, მტკიცებულებები და შედეგები', task_evidence_loading:'შემოწმებადი შედეგების ჩატვირთვა…',
+      task_step:'ნაბიჯი', task_step_pending:'ელოდება', task_step_running:'მიმდინარეობს',
+      task_step_completed:'დასრულებულია', task_step_blocked:'შემოწმებას საჭიროებს',
+      task_evidence_sources:'წყაროები და მტკიცებულებები', task_artifacts:'არტეფაქტები',
+      task_download:'შედეგის ჩამოტვირთვა', task_test_report:'შემოწმების ანგარიში', task_review_report:'დამოუკიდებელი შემოწმების ანგარიში', task_diff:'Git diff', bytes:'ბაიტი', task_no_steps:'ამ ამოცანისთვის შენახული ნაბიჯები ჯერ არ არის.',
+      task_evidence_error:'მტკიცებულებების ჩატვირთვა ვერ მოხერხდა', task_agent_reply:'აგენტის პასუხი', task_tool_activity:'ინსტრუმენტების მოქმედებები', checking_model:'მოდელის შემოწმება…', model_installed:'დაყენებულია', model_missing:'არ არის დაყენებული. გაუშვით ollama pull', ollama_unavailable:'Ollama მიუწვდომელია', reviewer_model:'დამოუკიდებელი შემმოწმებლის მოდელი', docs_not_installed:'საცნობარო პაკეტები დაყენებული არ არის',
       message_placeholder:'მისწერეთ BoboAI-ს', task_monitor_title:'საინჟინრო ამოცანები',
       task_monitor_refresh:'განახლება', task_monitor_loading:'საინჟინრო ამოცანების მდგომარეობის განახლება…',
       task_monitor_empty:'აქტიური ან დაბლოკილი საინჟინრო ამოცანები არ არის.',
@@ -127,6 +145,7 @@
       const value = catalog[element.dataset.i18nTitle];
       if (value !== undefined) element.title = value;
     });
+    document.dispatchEvent(new Event('bobo-language-changed'));
     return language;
   }
   function t(key) {

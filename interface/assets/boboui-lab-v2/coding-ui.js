@@ -1,5 +1,6 @@
 (() => {
   const byId = id => document.getElementById(id);
+  const t = key => window.boboLanguage?.t(key) || key;
   const dialog = byId('coding-dialog'), toggle = byId('coding-settings');
   const enabled = byId('coding-enabled'), list = byId('coding-plugins');
   const modelMode = byId('coding-mode');
@@ -18,14 +19,19 @@
   }
   updateToggle();
   async function load() {
-    status.textContent = 'Проверяю модель…'; list.replaceChildren(); save.disabled = true;
+    status.textContent = t('checking_model'); list.replaceChildren(); save.disabled = true;
     try {
       const response = await fetch('/coding/catalog');
       if (!response.ok) throw new Error('Не удалось загрузить каталог.');
       const data = await response.json(); catalog = data.plugins;
-      status.textContent = data.model + ' · ' + (data.installed === true ? 'установлена' :
-        data.installed === false ? 'не установлена. Выполните ollama pull ' + data.model : 'Ollama недоступна');
-      if (!data.docs_ready) status.textContent += ' · Справочники ещё не установлены';
+      status.textContent = data.model + ' · ' + (data.installed === true ? t('model_installed') :
+        data.installed === false ? t('model_missing') + ' ' + data.model : t('ollama_unavailable'));
+      if (data.reviewer_model) {
+        const reviewerState = data.reviewer_installed === true ? t('model_installed') :
+          data.reviewer_installed === false ? t('model_missing') : t('ollama_unavailable');
+        status.textContent += ' · ' + t('reviewer_model') + ': ' + data.reviewer_model + ' (' + reviewerState + ')';
+      }
+      if (!data.docs_ready) status.textContent += ' · ' + t('docs_not_installed');
       enabled.checked = options.enabled;
       modelMode.value = options.mode || 'auto';
       for (const [id, plugin] of Object.entries(catalog)) {

@@ -190,3 +190,29 @@
 - Expired running tasks/steps переводятся в blocked; автоматического replay после аварии нет, требуется явная проверка.
 - Добавлены 14 тестов на contention, heartbeat, ownership, fencing, expiry, legacy recovery и безопасный release. Для длительного планового выполнения добавлен keepalive heartbeat thread. Добавлен API integration test; GitHub Actions запускается для PR.
 - Engineering coding lifecycle теперь тоже использует task lease: checkpoints и finish fenced точным agent/token; активные задачи другого процесса не прерываются; model/tool loop поддерживает heartbeat keeper.
+
+
+## 2027-01-01 — Task Evidence / Artifact lifecycle (ветка feat/task-evidence-artifacts-current)
+
+- Связаны typed evidence/artifact records с фактическим завершением plan steps.
+- Research evidence сохраняет source URL/title/content hash; agent outputs сохраняются в immutable content-addressed Markdown artifacts.
+- Metadata evidence/artifact/AgentResult записывается атомарно с completed state шага.
+- API предоставляет owner-scoped evidence/artifact/result history и проверенную загрузку artifacts из task_artifacts root.
+- UI задач показывает шаги, agent summaries, источники, SHA-256 и скачивание результатов.
+- Добавлены regression tests на persistence, ownership, integrity, atomicity и HTTP API; CI этой ветки ожидается.
+
+
+Дополнительно:
+- Engineering coding сохраняет полные project check reports (точная команда, exit code, duration, stdout/stderr) и Git diff как artifacts.
+- Изменённые файлы связываются с repo:// evidence и SHA-256 соответствующей diff-секции.
+- Неуспешные/timeout проверки автоматически переводят задачу в blocked для review.
+- Перед сохранением артефактов и checkpoints выполняется redaction credentials/bearer/private-key; UI показывает ответы агента и инструментальные checkpoints.
+
+
+## 2027-01-01 — Independent engineering reviewer (ветка feat/task-evidence-artifacts-current)
+
+- Добавлен отдельный reviewer pass для coding lifecycle: полный Git diff, user request, author summary и project check outputs.
+- Reviewer возвращает строгий JSON approve/block с findings; любой непустой diff требует успешный project check и approve reviewer; major/blocker, malformed response, provider failure и truncated diff блокируют задачу.
+- По умолчанию используется primary model отдельным вызовом; optional `JARVIS_REVIEWER_MODEL`/timeout задают независимый route.
+- Reviewer работает под Task Lease Heartbeat и общим ResourceManager; отчёт сохраняется как review_report и отображается в UI.
+- Секреты редактируются до отправки diff/check outputs reviewer-модели.

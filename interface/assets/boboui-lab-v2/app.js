@@ -444,6 +444,12 @@
     if (name === 'shared') window.boboCommunity?.load();
     window.boboDevice?.view(name);
   }
+  document.addEventListener('bobo-language-changed', () => {
+    const activeView = document.querySelector('.view:not([hidden])');
+    const name = activeView?.id.replace(/-view$/, '');
+    if (name) $('view-title').textContent = window.boboLanguage?.viewTitle(name) || name;
+    if (name === 'tasks') loadTasks();
+  });
   document.querySelectorAll('[data-view]').forEach(button => button.onclick = () => showView(button.dataset.view));
   $('top-profile').onclick = () => $('open-settings').click();
   function closeSidebar() {
@@ -562,7 +568,104 @@
         const actions = document.createElement('div'); actions.className = 'item-actions';
         const status = document.createElement('button'); status.textContent = item.status === 'completed' ? 'Вернуть в ожидание' : 'Отметить выполненной'; status.onclick = async () => { try { await api('/tasks/' + encodeURIComponent(item.id), 'PATCH', {status:item.status === 'completed' ? 'pending' : 'completed'}); await loadTasks(); } catch (error) { $('task-error').textContent = error.message; } };
         const remove = document.createElement('button'); remove.textContent = 'Удалить'; remove.onclick = async () => { if (!confirm(`Удалить задачу «${item.title}»?`)) return; try { await api('/tasks/' + encodeURIComponent(item.id), 'DELETE'); await loadTasks(); } catch (error) { $('task-error').textContent = error.message; } };
-        actions.append(status, remove); card.append(title, description, source, actions); $('task-items').append(card);
+        const t = key => window.boboLanguage?.t(key) || key;
+        const detailPanel = document.createElement('details'); detailPanel.className = 'create-disclosure task-evidence-details';
+        const detailTitle = document.createElement('summary'); detailTitle.textContent = t('task_evidence_title');
+        const detailContent = document.createElement('div'); detailContent.className = 'task-evidence-content';
+        detailPanel.append(detailTitle, detailContent);
+        detailPanel.addEventListener('toggle', async () => {
+          if (!detailPanel.open || detailPanel.dataset.loaded === 'true') return;
+          detailContent.replaceChildren();
+          const loading = document.createElement('p'); loading.textContent = t('task_evidence_loading');
+          detailContent.append(loading);
+          try {
+            const base = '/tasks/' + encodeURIComponent(item.id);
+            const [stepsData, evidenceData, artifactsData, resultsData] = await Promise.all([
+              api(base + '/steps'), api(base + '/evidence'),
+              api(base + '/artifacts'), api(base + '/results')
+            ]);
+            detailContent.replaceChildren();
+            const results = resultsData.items || [];
+            for (const step of stepsData.items || []) {
+              const section = document.createElement('section'); section.className = 'task-evidence-step';
+              const heading = document.createElement('strong');
+              let stepDetails = null;
+              try { stepDetails = JSON.parse(step.instruction); } catch { /* Legacy plain-text step. */ }
+              heading.textContent = t('task_step') + ' ' + (step.position + 1) + ' · ' +
+                (t('task_step_' + step.status) || step.status);
+              const instruction = document.createElement('p');
+              instruction.textContent = stepDetails?.instruction || step.instruction;
+              section.append(heading, instruction);
+              const result = results.find(entry => entry.result.step_position === step.position);
+              if (result) {
+                const summary = document.createElement('p');
+                summary.textContent = result.result.agent_id + ': ' + result.result.summary;
+                section.append(summary);
+              } else if (typeof step.result === 'string' && step.result) {
+                let checkpoint = null;
+                try { checkpoint = JSON.parse(step.result); } catch { /* Legacy plain-text checkpoint. */ }
+                if (checkpoint?.reply) {
+                  const replyLabel = document.createElement('strong'); replyLabel.textContent = t('task_agent_reply');
+                  const reply = document.createElement('p'); reply.textContent = checkpoint.reply;
+                  section.append(replyLabel, reply);
+                }
+                if (Array.isArray(checkpoint?.tool_events) && checkpoint.tool_events.length) {
+                  const activityLabel = document.createElement('strong'); activityLabel.textContent = t('task_tool_activity');
+                  const activity = document.createElement('ul');
+                  for (const event of checkpoint.tool_events) {
+                    const row = document.createElement('li');
+                    row.textContent = [event.tool, event.status, event.error, event.result_summary].filter(Boolean).join(' · ');
+                    activity.append(row);
+                  }
+                  section.append(activityLabel, activity);
+                }
+              }
+              const evidence = (evidenceData.items || []).filter(entry => entry.evidence.step_position === step.position);
+              if (evidence.length) {
+                const evidenceTitle = document.createElement('strong'); evidenceTitle.textContent = t('task_evidence_sources');
+                const list = document.createElement('ul');
+                for (const entry of evidence) {
+                  const row = document.createElement('li'), ref = entry.evidence;
+                  if (ref.kind === 'url' && /^https?:\/\//i.test(ref.uri)) {
+                    const link = document.createElement('a'); link.href = ref.uri;
+                    link.target = '_blank'; link.rel = 'noopener noreferrer';
+                    link.textContent = ref.title || ref.uri; row.append(link);
+                  } else row.textContent = ref.title || ref.uri;
+                  if (ref.content_hash) {
+                    const hash = document.createElement('small'); hash.textContent = ' · SHA-256 ' + ref.content_hash.slice(0, 12);
+                    row.append(hash);
+                  }
+                  list.append(row);
+                }
+                section.append(evidenceTitle, list);
+              }
+              const artifacts = (artifactsData.items || []).filter(entry => entry.artifact.step_position === step.position);
+              if (artifacts.length) {
+                const artifactTitle = document.createElement('strong'); artifactTitle.textContent = t('task_artifacts');
+                const list = document.createElement('ul');
+                for (const entry of artifacts) {
+                  const row = document.createElement('li'), link = document.createElement('a');
+                  link.href = base + '/artifacts/' + entry.id;
+                  link.textContent = t(entry.artifact.kind === 'test_report' ? 'task_test_report' : entry.artifact.kind === 'review_report' ? 'task_review_report' : entry.artifact.kind === 'diff' ? 'task_diff' : 'task_download') + ' (' + entry.artifact.size_bytes + ' ' + t('bytes') + ')';
+                  row.append(link); list.append(row);
+                }
+                section.append(artifactTitle, list);
+              }
+              detailContent.append(section);
+            }
+            if (!stepsData.items?.length) {
+              const empty = document.createElement('p'); empty.textContent = t('task_no_steps');
+              detailContent.append(empty);
+            }
+            detailPanel.dataset.loaded = 'true';
+          } catch (error) {
+            detailContent.replaceChildren();
+            const message = document.createElement('p'); message.className = 'panel-error';
+            message.textContent = t('task_evidence_error') + ': ' + error.message;
+            detailContent.append(message);
+          }
+        });
+        actions.append(status, remove); card.append(title, description, source, actions, detailPanel); $('task-items').append(card);
       }
     } catch (error) { $('task-error').textContent = error.message; }
   }

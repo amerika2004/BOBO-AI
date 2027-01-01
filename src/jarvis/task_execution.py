@@ -4,6 +4,7 @@ import hashlib
 import json
 import math
 import os
+import re
 import sqlite3
 import threading
 import time
@@ -227,11 +228,22 @@ def _evidence_record(row):
     }
 
 
-def _artifact_record(row):
+def _artifact_record(row, store):
     artifact = TaskArtifact.from_dict(_verified_payload(row, "artifact"))
     parsed = urlsplit(artifact.uri)
     if parsed.scheme == "file":
-        artifact_path = Path(url2pathname(unquote(parsed.path)))
+        if parsed.netloc:
+            raise ValueError("Task artifact file URI must be local")
+        parent = Path(store.path).expanduser().resolve().parent
+        root_candidate = parent / "task_artifacts"
+        if root_candidate.is_symlink():
+            raise ValueError("Task artifact directory must not be a symbolic link")
+        artifact_root = root_candidate.resolve()
+        candidate = Path(url2pathname(unquote(parsed.path)))
+        if candidate.is_symlink():
+            raise ValueError("Task artifact target must not be a symbolic link")
+        artifact_path = candidate.resolve()
+        artifact_path.relative_to(artifact_root)
         if not artifact_path.is_file():
             raise ValueError("Task artifact file is missing")
         payload = artifact_path.read_bytes()
@@ -248,20 +260,35 @@ def _insert_task_evidence(db, evidence):
     return _evidence_record(row)
 
 
-def _insert_task_artifact(db, artifact):
+def _insert_task_artifact(db, artifact, store):
     if not isinstance(artifact, TaskArtifact):
         raise TypeError("artifact records must be TaskArtifact")
     validated = TaskArtifact.from_dict(artifact.to_dict())
     row = _typed_task_record(db, "task_artifacts", validated)
-    return _artifact_record(row)
+    return _artifact_record(row, store)
 
 
-def record_task_evidence(store, evidence):
+def _require_task_step_position(store, task_id, step_position):
+    if step_position is None:
+        return
+    if type(step_position) is not int or step_position < 0:
+        raise ValueError("step_position must be a nonnegative integer")
+    if not any(item["position"] == step_position for item in get_steps(store, task_id)):
+        raise ValueError("Task step not found")
+
+
+def record_task_evidence(store, evidence, *, agent_id=None, lease_token=None):
     validated = TaskEvidence.from_dict(evidence.to_dict()) if isinstance(evidence, TaskEvidence) else TaskEvidence.from_dict(evidence)
+    _validate_engineering_lease(agent_id, lease_token)
+    if lease_token is not None and validated.agent_id != agent_id.strip():
+        raise ValueError("Evidence agent_id must match the active lease owner")
     if store.get_task(validated.task_id) is None:
         raise ValueError("Task not found")
+    _require_task_step_position(store, validated.task_id, validated.step_position)
     with store._session() as db:
         _initialize(db)
+        if lease_token is not None:
+            _require_active_lease(db, store, validated.task_id, agent_id.strip(), lease_token)
         return _insert_task_evidence(db, validated)
 
 
@@ -281,13 +308,19 @@ def get_task_evidence(store, task_id, *, step_position=None):
     return records
 
 
-def record_task_artifact(store, artifact):
+def record_task_artifact(store, artifact, *, agent_id=None, lease_token=None):
     validated = TaskArtifact.from_dict(artifact.to_dict()) if isinstance(artifact, TaskArtifact) else TaskArtifact.from_dict(artifact)
+    _validate_engineering_lease(agent_id, lease_token)
+    if lease_token is not None and validated.agent_id != agent_id.strip():
+        raise ValueError("Artifact agent_id must match the active lease owner")
     if store.get_task(validated.task_id) is None:
         raise ValueError("Task not found")
+    _require_task_step_position(store, validated.task_id, validated.step_position)
     with store._session() as db:
         _initialize(db)
-        return _insert_task_artifact(db, validated)
+        if lease_token is not None:
+            _require_active_lease(db, store, validated.task_id, agent_id.strip(), lease_token)
+        return _insert_task_artifact(db, validated, store)
 
 
 def get_task_artifacts(store, task_id, *, step_position=None):
@@ -300,10 +333,67 @@ def get_task_artifacts(store, task_id, *, step_position=None):
         rows = db.execute(
             "SELECT * FROM task_artifacts WHERE task_id=? ORDER BY id", (task_id,)
         ).fetchall()
-    records = [_artifact_record(row) for row in rows]
+    records = [_artifact_record(row, store) for row in rows]
     if step_position is not None:
         records = [item for item in records if item["artifact"].step_position == step_position]
     return records
+
+
+def redact_sensitive_text(value):
+    """Redact common credential assignments and bearer/private-key material."""
+    if not isinstance(value, str):
+        return str(value)
+    value = re.sub(
+        r"""(?i)(["']?(?:[A-Z0-9_]*(?:API[_-]?KEY|TOKEN|SECRET|PASSWORD|PASSWD|"""
+        r"""PRIVATE[_-]?KEY|DATABASE_URL|DB_URL)[A-Z0-9_]*|AUTHORIZATION)["']?\s*:\s*)"""
+        r"""(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^,}\r\n]+)""",
+        r'\1"[REDACTED]"',
+        value,
+    )
+    value = re.sub(
+        r"(?im)^([+\-]?\s*[^:\r\n]*?(?:API[_-]?KEY|TOKEN|SECRET|PASSWORD|PASSWD|"
+        r"PRIVATE[_-]?KEY|DATABASE_URL|DB_URL|AUTHORIZATION)[^:\r\n]*[:=]\s*)[^\r\n]+",
+        r"\1[REDACTED]",
+        value,
+    )
+    value = re.sub(
+        r"(?i)\b(Bearer\s+)[A-Za-z0-9._~+/=-]+",
+        r"\1[REDACTED]",
+        value,
+    )
+    value = re.sub(
+        r"(?is)-----BEGIN [^-]*PRIVATE KEY-----.*?-----END [^-]*PRIVATE KEY-----",
+        "[REDACTED PRIVATE KEY]",
+        value,
+    )
+    return value
+
+
+_SENSITIVE_KEY_RE = re.compile(
+    r"API[_-]?KEY|TOKEN|SECRET|PASSWORD|PASSWD|PRIVATE[_-]?KEY|DATABASE_URL|DB_URL|AUTHORIZATION",
+    re.IGNORECASE,
+)
+
+
+def redact_sensitive_data(value):
+    """Recursively redact credential-like mapping keys and sensitive string values."""
+    if isinstance(value, dict):
+        return {
+            key: "[REDACTED]" if _SENSITIVE_KEY_RE.search(str(key))
+            else redact_sensitive_data(item)
+            for key, item in value.items()
+        }
+    if isinstance(value, list):
+        return [redact_sensitive_data(item) for item in value]
+    if isinstance(value, str):
+        try:
+            parsed = json.loads(value)
+        except (TypeError, ValueError):
+            return redact_sensitive_text(value)
+        if isinstance(parsed, (dict, list)):
+            return json.dumps(redact_sensitive_data(parsed), ensure_ascii=False)
+        return redact_sensitive_text(value)
+    return value
 
 
 def prepare_task_artifact(
@@ -317,12 +407,14 @@ def prepare_task_artifact(
         raise ValueError("agent_id must contain 1 to 128 characters")
     if type(step_position) is not int or step_position < 0:
         raise ValueError("step_position must be a nonnegative integer")
-    if not isinstance(kind, str) or kind not in {"agent_output", "file", "diff", "test_report", "log"}:
+    _require_task_step_position(store, task_id, step_position)
+    if not isinstance(kind, str) or kind not in {"agent_output", "review_report", "file", "diff", "test_report", "log"}:
         raise ValueError("Invalid task artifact kind")
     if not isinstance(media_type, str) or not media_type.strip() or len(media_type) > 120:
         raise ValueError("media_type must contain 1 to 120 characters")
     if not isinstance(content, str) or not content.strip():
         raise ValueError("Artifact content must be a nonempty string")
+    content = redact_sensitive_text(content)
     payload = content.encode("utf-8")
     if len(payload) > 50 * 1024 * 1024:
         raise ValueError("Artifact content exceeds 50 MiB")
@@ -370,6 +462,48 @@ def prepare_task_artifact(
         if created:
             target.unlink(missing_ok=True)
         raise
+
+
+def discard_unreferenced_task_artifact(store, artifact):
+    """Remove a staged artifact only when no durable metadata references its file."""
+    if not isinstance(artifact, TaskArtifact):
+        return False
+    try:
+        validated = TaskArtifact.from_dict(artifact.to_dict())
+        if store.get_task(validated.task_id) is None:
+            return False
+        with store._session() as db:
+            _initialize(db)
+            rows = db.execute(
+                "SELECT payload, payload_hash FROM task_artifacts WHERE task_id=?",
+                (validated.task_id,),
+            ).fetchall()
+        for row in rows:
+            existing = TaskArtifact.from_dict(_verified_payload(row, "artifact"))
+            if existing.uri == validated.uri and existing.content_hash == validated.content_hash:
+                return False
+        parsed = urlsplit(validated.uri)
+        if parsed.scheme != "file" or parsed.netloc:
+            return False
+        candidate = Path(url2pathname(unquote(parsed.path)))
+        if candidate.is_symlink():
+            return False
+        parent = Path(store.path).expanduser().resolve().parent
+        root_candidate = parent / "task_artifacts"
+        if root_candidate.is_symlink():
+            return False
+        root = root_candidate.resolve()
+        target = candidate.resolve()
+        target.relative_to(root)
+        if not target.is_file():
+            return False
+        content = target.read_bytes()
+        if len(content) != validated.size_bytes or hashlib.sha256(content).hexdigest() != validated.content_hash:
+            return False
+        target.unlink()
+        return True
+    except (OSError, TypeError, ValueError, sqlite3.Error):
+        return False
 
 
 def get_steps(store, task_id):
@@ -722,6 +856,8 @@ def run_next(
                              "AND position=? AND status='pending'", (task_id, step["position"]))
         if changed.rowcount != 1:
             raise ValueError("Step already started")
+    evidence_records = []
+    artifact_records = []
     try:
         result = execute(step["instruction"])
         encoded = json.dumps(result, ensure_ascii=False)
@@ -733,7 +869,14 @@ def run_next(
             if not isinstance(agent_result, AgentResult):
                 raise TypeError("agent_result_factory must return an AgentResult")
             agent_result = AgentResult.from_dict(agent_result.to_dict())
-            if agent_result.task_id != task_id or agent_result.status != "success":
+            if (
+                agent_result.task_id != task_id
+                or agent_result.status != "success"
+                or (
+                    agent_result.step_position is not None
+                    and agent_result.step_position != step["position"]
+                )
+            ):
                 raise ValueError("Agent result does not match the completed task step")
         evidence_records = evidence_factory(step["instruction"], result) if evidence_factory else []
         artifact_records = artifact_factory(step["instruction"], result) if artifact_factory else []
@@ -766,6 +909,8 @@ def run_next(
                 raise ValueError("Task artifact does not match the completed step")
         artifact_records = [TaskArtifact.from_dict(item.to_dict()) for item in artifact_records]
     except Exception:
+        for artifact in artifact_records:
+            discard_unreferenced_task_artifact(store, artifact)
         with store._session() as db:
             if lease_token is not None:
                 _require_active_lease(db, store, task_id, agent_id.strip(), lease_token)
@@ -785,7 +930,7 @@ def run_next(
                 for evidence in evidence_records:
                     _insert_task_evidence(db, evidence)
                 for artifact in artifact_records:
-                    _insert_task_artifact(db, artifact)
+                    _insert_task_artifact(db, artifact, store)
             changed = db.execute(
                 "UPDATE task_steps SET status='completed', result=? "
                 "WHERE task_id=? AND position=? AND status='running'",
@@ -794,6 +939,8 @@ def run_next(
             if changed.rowcount != 1:
                 raise ValueError("Step state changed before completion")
     except Exception:
+        for artifact in artifact_records:
+            discard_unreferenced_task_artifact(store, artifact)
         with store._session() as db:
             if lease_token is not None:
                 _require_active_lease(db, store, task_id, agent_id.strip(), lease_token)
@@ -877,14 +1024,14 @@ def _engineering_result(reply, tool_events):
         if not isinstance(event, dict):
             continue
         safe = {
-            key: str(event[key])[:1000]
+            key: redact_sensitive_text(str(event[key]))[:1000]
             for key in ("tool", "status", "execution", "error", "detail")
             if key in event
         }
         if "result" in event:
-            safe["result_summary"] = json.dumps(
-                event["result"], ensure_ascii=False, default=str
-            )[:600]
+            safe_result = redact_sensitive_data(event["result"])
+            serialized = json.dumps(safe_result, ensure_ascii=False, default=str)
+            safe["result_summary"] = redact_sensitive_text(serialized)[:600]
         safe_events.append(safe)
     return json.dumps(
         {"reply": reply[:8000], "tool_events": safe_events},
@@ -924,13 +1071,181 @@ def record_engineering_progress(
     return get_steps(store, task_id)
 
 
+def _engineering_checks_failed(tool_events):
+    events = tool_events if isinstance(tool_events, list) else []
+    latest_diff = None
+    checks = {}
+    latest_review = None
+    for event in events:
+        if not isinstance(event, dict):
+            continue
+        result = event.get("result") if isinstance(event.get("result"), dict) else {}
+        if event.get("tool") == "git_diff" and event.get("status") != "deduplicated":
+            latest_diff = (event, result)
+        elif event.get("tool") == "run_project_check":
+            if event.get("status") == "deduplicated":
+                continue
+            check_name = str(result.get("check") or "unknown")
+            checks[check_name] = (event, result)
+        elif event.get("tool") == "independent_review" and event.get("status") != "skipped":
+            latest_review = (event, result)
+
+    if latest_diff is not None:
+        diff_event, diff_result = latest_diff
+        if (
+            diff_event.get("status") != "completed"
+            or not isinstance(diff_result.get("diff"), str)
+        ):
+            return True
+        has_diff = bool(diff_result["diff"].strip())
+    else:
+        has_diff = False
+    if any(
+        event.get("status") != "completed"
+        or result.get("status") != "passed"
+        or result.get("return_code") != 0
+        for event, result in checks.values()
+    ):
+        return True
+    if has_diff and not checks:
+        return True
+    if latest_review is not None:
+        event, result = latest_review
+        if (
+            event.get("status") != "completed"
+            or result.get("status") != "passed"
+            or result.get("decision") != "approve"
+        ):
+            return True
+    elif has_diff:
+        return True
+    return False
+
+
+def _persist_engineering_diff_evidence(
+    store, task_id, tool_events, *, agent_id=None, lease_token=None
+):
+    """Create per-file provenance records from captured Git diff sections."""
+    owner_agent = agent_id or "coder"
+    records = []
+    for event in (tool_events if isinstance(tool_events, list) else [])[:20]:
+        if not isinstance(event, dict) or event.get("tool") != "git_diff":
+            continue
+        result = event.get("result")
+        if (
+            not isinstance(result, dict)
+            or not isinstance(result.get("diff"), str)
+            or result.get("truncated")
+        ):
+            continue
+        file_hashes = result.get("file_hashes")
+        if not isinstance(file_hashes, dict):
+            file_hashes = {}
+        sections = re.split(r"(?m)(?=^diff --git )", result["diff"])
+        for section in sections:
+            match = re.search(r"(?m)^\+\+\+ b/(.+)$", section)
+            if match is not None and match.group(1) != "/dev/null":
+                file_path = match.group(1).strip().strip('"')
+            else:
+                deleted = re.search(r"(?m)^--- a/(.+)$", section)
+                if deleted is None:
+                    continue
+                file_path = deleted.group(1).strip().strip('"')
+            if not file_path or file_path.startswith(("../", "/")):
+                continue
+            evidence = TaskEvidence.from_dict({
+                "schema_version": 1,
+                "task_id": task_id,
+                "agent_id": owner_agent,
+                "kind": "file",
+                "uri": "repo://" + file_path,
+                "title": file_path,
+                "content_hash": file_hashes.get(file_path) or hashlib.sha256(
+                    redact_sensitive_text(section).encode("utf-8")
+                ).hexdigest(),
+                "source_revision": result.get("head_sha"),
+                "step_position": 0,
+            })
+            record_task_evidence(
+                store, evidence, agent_id=agent_id, lease_token=lease_token
+            )
+            records.append(evidence)
+            if len(records) >= 20:
+                return records
+    return records
+
+
+def _persist_engineering_tool_artifacts(
+    store, task_id, tool_events, *, agent_id=None, lease_token=None
+):
+    """Persist full test reports and Git diffs before the compact chat checkpoint."""
+    owner_agent = agent_id or "coder"
+    artifacts = []
+    for event in (tool_events if isinstance(tool_events, list) else [])[:20]:
+        if not isinstance(event, dict):
+            continue
+        tool = event.get("tool")
+        result = event.get("result")
+        if not isinstance(result, dict):
+            continue
+        result = redact_sensitive_data(result)
+        if tool == "run_project_check" and isinstance(result.get("check"), str):
+            check = result["check"]
+            report = (
+                f"# Project check: {check.upper()}\n\n"
+                f"- Status: {result.get('status', 'unknown')}\n"
+                f"- Command: {result.get('command', 'not reported')}\n"
+                f"- Project: {result.get('path', 'unknown')}\n"
+                f"- Exit code: {result.get('return_code')}\n"
+                f"- Duration: {result.get('duration_ms', 'unknown')} ms\n"
+                f"- Timeout: {result.get('timeout_seconds', 'unknown')} seconds\n\n"
+                f"## stdout\n\n{result.get('stdout', '')}\n\n"
+                f"## stderr\n\n{result.get('stderr', '')}\n"
+            )
+            kind = "test_report"
+        elif tool == "git_diff" and isinstance(result.get("diff"), str) and result["diff"].strip():
+            report = (
+                f"# Git diff\n\nRepository: {result.get('repository', 'unknown')}\n\n"
+                f"Truncated: {bool(result.get('truncated', False))}\n\n"
+                f"Diff output:\n\n{result['diff']}\n"
+            )
+            kind = "diff"
+        elif tool == "independent_review" and event.get("status") != "skipped":
+            report = "# Independent review\n\n" + json.dumps(
+                result, ensure_ascii=False, indent=2
+            )
+            kind = "review_report"
+        else:
+            continue
+        artifact = prepare_task_artifact(
+            store, task_id, owner_agent, 0, report,
+            kind=kind, media_type="text/markdown",
+        )
+        try:
+            record_task_artifact(
+                store, artifact, agent_id=agent_id, lease_token=lease_token
+            )
+        except Exception:
+            discard_unreferenced_task_artifact(store, artifact)
+            raise
+        artifacts.append(artifact)
+    return artifacts
+
+
 def finish_engineering_task(
     store, task_id, reply, tool_events, *, failed=False, agent_id=None, lease_token=None
 ):
     """Atomically persist the outcome and release the caller's engineering lease."""
     _validate_engineering_lease(agent_id, lease_token)
     result = _engineering_result(reply, tool_events)
+    failed = failed or _engineering_checks_failed(tool_events)
     status = "blocked" if failed else "completed"
+    _persist_engineering_tool_artifacts(
+        store, task_id, tool_events, agent_id=agent_id, lease_token=lease_token
+    )
+    _persist_engineering_diff_evidence(
+        store, task_id, tool_events, agent_id=agent_id, lease_token=lease_token
+    )
     with store._session() as db:
         _initialize(db)
         if lease_token is not None:

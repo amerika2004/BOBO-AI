@@ -148,7 +148,7 @@ TaskStep теперь содержит depends_on — ограниченный �
 
 ## Индивидуальные языковые настройки — 2027-01-01 (ветка feat/task-monitor-ui)
 
-Добавлена настройка языка профиля device/ru/en/ka, хранящаяся в существующем SQLite profile_preferences по owner_id. Режим device определяет язык через navigator.languages/navigator.language; клиент передаёт locale в /chat, сервер разрешает язык по сохранённому выбору профиля и добавляет инструкцию в системный prompt. Ручной выбор имеет приоритет над языком устройства. Добавлены начальные UI-каталоги RU/EN/KA и настройки в профиле. Настройки переживают очистку браузерного кеша, поскольку источник истины — серверная SQLite, а не localStorage. Полный перевод всех динамических сообщений интерфейса и voice/TTS пока требует отдельной проверки/доработки; CI для этой ревизии ожидается.
+Добавлена настройка языка профиля device/ru/en/ka, хранящаяся в существующем SQLite profile_preferences по owner_id. Режим device определяет язык через navigator.languages/navigator.language; клиент передаёт locale в /chat, сервер разрешает язык по сохранённому выбору профиля и добавляет инструкцию в системный prompt. Ручной выбор имеет приоритет над языком устройства. Добавлены начальные UI-каталоги RU/EN/KA и настройки в профиле. Настройки переживают очистку браузерного кеша, поскольку источник истины — серверная SQLite, а не localStorage. Добавлены regression tests на индивидуальность профилей, разрешение device locale, сохранение выбранного языка после повторного открытия SQLite store и восстановление языка через свежий HTTP GET /preferences без localStorage. Остаются API/browser E2E после очистки site data и локализация voice/TTS; последние UI-изменения проходят CI.
 
 ## Task Lease / Heartbeat — 2027-01-01 (реализация в ветке)
 
@@ -165,3 +165,15 @@ TaskStep теперь содержит depends_on — ограниченный �
 Добавлено 14 unit-тестов на конкурентный claim, owner/agent/token fencing, heartbeat, истечение, recovery, legacy running tasks и release. Для долгих плановых шагов включён keepalive thread.  Проверки GitHub Actions и локальный Windows прогон для этой ветки пока не заявляются.
 
 Дополнительно подключён тот же lease/fencing к инженерному coding lifecycle: begin_engineering_task захватывает lease; streaming checkpoints и finish требуют точный agent/token; старые running tasks без lease блокируются для review, а активные lease другого процесса не прерываются. Для non-stream и streaming coding chat запущен keepalive heartbeat на время модели/tool loop; tool checkpoints также продлевают аренду.
+
+
+## Task Evidence / Artifact lifecycle — 2027-01-01 (ветка feat/task-evidence-artifacts-current)
+
+Добавлены typed TaskEvidence/TaskArtifact contracts schema v1, owner-scoped SQLite metadata и SHA-256 payload integrity. Research steps сохраняют URL/title/content hash; результаты research/analyze/write сохраняются как immutable content-addressed Markdown artifacts. Metadata AgentResult/evidence/artifact фиксируются одной транзакцией с завершением шага. API предоставляет owner-scoped metadata для evidence/artifacts/results и integrity-checked download из выделенного task_artifacts root. UI раздела задач показывает шаги, summaries, источники, hashes и ссылки скачивания. Добавлены тесты persistence/idempotency/ownership/corruption/atomic rollback и HTTP API. CI этой ветки ожидает запуска. Реальные modified project files/diffs и exact test command outputs пока не представлены как отдельные artifact records.
+
+Дополнительно для coding lifecycle: run_project_check теперь возвращает точную команду и duration_ms; finish_engineering_task сохраняет полный stdout/stderr отчёт как test_report и Git diff как diff artifact, а изменённые файлы получают repo:// evidence с SHA-256 соответствующей diff-секции. Любой непустой Git diff требует успешный run_project_check и approve независимого reviewer; отсутствие любого из этих подтверждений, failed/timeout check, malformed/truncated diff или blocker/major finding блокирует задачу. Перед сохранением artifacts и tool checkpoints применяется redaction common credentials/bearer/private-key. UI показывает ответ агента, инструментальные checkpoints, отчёты и diff downloads.
+
+
+### Independent engineering reviewer — реализация в той же ветке
+
+Добавлен отдельный reviewer pass после coding tool loop. Он получает полный неусечённый Git diff, исходный запрос, ответ автора и результаты project checks; diff/check context ограничен по размеру и redacted до отправки. По умолчанию reviewer использует primary model отдельным вызовом; при необходимости задаётся отдельная `JARVIS_REVIEWER_MODEL` и `JARVIS_REVIEWER_TIMEOUT`. Структурированный approve/block и findings сохраняются как review_report. Truncated/missing diff, ошибка/невалидный ответ reviewer и blocker/major finding блокируют задачу; skipped применяется только если Git diff не предоставлен. Reviewer работает под Task Lease Heartbeat и через общий ResourceManager.

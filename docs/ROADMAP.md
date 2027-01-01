@@ -26,6 +26,11 @@
 
 Критерий завершения: многошаговая задача переживает остановку процесса; система различает подтверждённые, незавершённые и требующие проверки шаги, сохраняет проверяемые evidence/artifact/test records и продолжает только после проверки критериев шага. UI показывает состояние, прогресс и доказательства без раскрытия секретов/fencing tokens.
 
+
+### Task Evidence / Artifact lifecycle — 2027-01-01
+
+В ветке feat/task-evidence-artifacts-current связаны AgentResult, TaskEvidence и TaskArtifact с persisted step lifecycle: исследовательские источники получают URL/title/content hash, результаты шагов сохраняются в content-addressed Markdown artifacts, metadata коммитится атомарно с завершением шага. Добавлены owner-scoped API metadata/download, integrity checks и UI для просмотра источников и скачивания artifacts. Осталось: регистрировать реальные изменённые project files/diffs, привязывать evidence к repository revision/blob hash/line ranges, сохранять точные test commands/exit codes/duration/output, а также проверить browser E2E на локальном экземпляре.
+
 ## P1 — Качество инженерных изменений
 
 - Типизированные роли Architect, Researcher, Coder, Test Executor, Reviewer и Debugger.
@@ -75,9 +80,15 @@
 - Единые контракты между web, voice, research и engineering workflow.
 
 
+
+Для coding lifecycle также добавлены test_report/diff artifacts, per-file repo:// evidence с hash diff-секций, точная команда и duration_ms для run_project_check; неуспешная проверка автоматически оставляет задачу blocked. Секретоподобные значения редактируются перед сохранением. Следующий шаг: хранить revision/blob hash и реальный итоговый file hash, а не только hash diff-секции; добавить результаты проверки в независимый reviewer contract.
+
+
+Независимый reviewer добавлен: отдельный проход проверяет полный Git diff и test reports, возвращает structured findings, сохраняется как review_report; любой непустой diff требует успешный project check и approve reviewer, иначе completion блокируется. Поддерживается отдельная `JARVIS_REVIEWER_MODEL`, по умолчанию используется primary model отдельным вызовом. Осталось: reviewer на уровне архитектуры/требований с retrieval-контекстом, multi-review consensus для high-risk изменений и контроль review quality по regression set.
+
 ### Индивидуальная локализация профиля — 2027-01-01
 
-Добавлены per-user язык device/ru/en/ka, выбор автоматического языка устройства, серверное хранение настроек в SQLite и передача выбранного языка в системный prompt ответов. Начальные UI-переводы RU/EN/KA подключены к основным навигационным элементам и настройкам. Осталось: расширить покрытие всех статических/динамических UI сообщений, проверить голосовой синтез и локализацию ошибок/уведомлений, добавить browser/API integration tests и проверить восстановление настроек после очистки cache/site data и повторного входа.
+Добавлены per-user язык device/ru/en/ka, выбор автоматического языка устройства, серверное хранение настроек в SQLite и передача выбранного языка в системный prompt ответов. Начальные UI-переводы RU/EN/KA подключены к основным навигационным элементам и настройкам. Добавлены unit/API tests на per-user изоляцию, device locale и восстановление выбранного языка из SQLite через свежий HTTP GET без localStorage. Осталось: расширить покрытие всех статических/динамических UI сообщений, проверить голосовой синтез и локализацию ошибок/уведомлений, добавить API/browser integration tests и проверить восстановление настроек после очистки cache/site data и повторного входа.
 
 ### Task Monitor UI — 2027-01-01
 
