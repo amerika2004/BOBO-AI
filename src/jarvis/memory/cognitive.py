@@ -432,7 +432,29 @@ class CognitiveMemory:
                 "WHERE owner_id=? ORDER BY occurred_at DESC, id DESC LIMIT ?",
                 (self.owner_id, limit),
             ).fetchall()
-        return [dict(row) for row in rows]
+            episode_ids = [row["id"] for row in rows]
+            links_by_episode: dict[str, list[dict[str, str]]] = {
+                episode_id: [] for episode_id in episode_ids
+            }
+            if episode_ids:
+                placeholders = ",".join("?" for _ in episode_ids)
+                link_rows = db.execute(
+                    "SELECT source_id,target_id,relation,created_at "
+                    "FROM cognitive_episode_links WHERE owner_id=? AND "
+                    f"(source_id IN ({placeholders}) OR target_id IN ({placeholders})) "
+                    "ORDER BY created_at,source_id,target_id",
+                    (self.owner_id, *episode_ids, *episode_ids),
+                ).fetchall()
+                for link in link_rows:
+                    item = dict(link)
+                    if link["source_id"] in links_by_episode:
+                        links_by_episode[link["source_id"]].append(item)
+                    if link["target_id"] in links_by_episode:
+                        links_by_episode[link["target_id"]].append(item)
+        return [
+            {**dict(row), "links": links_by_episode[row["id"]]}
+            for row in rows
+        ]
 
     def link_episodes(self, source_id: str, target_id: str, *,
                       relation: str = "related_to") -> None:
