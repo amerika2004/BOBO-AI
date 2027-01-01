@@ -430,7 +430,7 @@
     $('new-chat').hidden = false;
     $('threads').hidden = name !== 'chat';
     $('chat-project').hidden = $('chat-project').previousElementSibling.hidden = name !== 'chat';
-    $('view-title').textContent = ({chat:'Чат', memory:'Память', shared:'Общие знания', tasks:'Задачи', research:'Исследование', device:'Устройство', learning:'Обучение', vision:'Зрение'})[name] || name;
+    $('view-title').textContent = window.boboLanguage?.viewTitle(name) || ({chat:'Чат', memory:'Память', shared:'Общие знания', tasks:'Задачи', research:'Исследование', device:'Устройство', learning:'Обучение', vision:'Зрение'})[name] || name;
     if (name === 'memory') { loadMemories(); }
     if (taskMonitorTimer) { clearInterval(taskMonitorTimer); taskMonitorTimer = null; }
     if (name === 'tasks') {
@@ -570,7 +570,8 @@
   async function loadTaskMonitor() {
     const request = ++taskMonitorRequest;
     const statusNode = $('task-monitor-status'), itemsNode = $('task-monitor-items');
-    statusNode.textContent = 'Обновляю состояние инженерных задач…';
+    const t = key => window.boboLanguage?.t(key) || key;
+    statusNode.textContent = t('task_monitor_loading');
     try {
       const data = await api('/tasks?limit=100');
       const active = data.items.filter(item => ['running', 'blocked'].includes(item.status));
@@ -586,7 +587,7 @@
       if (!snapshots.length) {
         const empty = document.createElement('p');
         empty.className = 'task-monitor-empty';
-        empty.textContent = 'Нет активных или заблокированных инженерных задач.';
+        empty.textContent = t('task_monitor_empty');
         itemsNode.append(empty);
       }
       for (const snapshot of snapshots) {
@@ -596,20 +597,20 @@
         const title = document.createElement('strong'); title.textContent = item.title;
         const badge = document.createElement('span');
         badge.className = 'task-monitor-state ' + (item.status === 'running' ? 'is-running' : 'is-blocked');
-        badge.textContent = item.status === 'running' ? 'Выполняется' : 'Заблокирована';
+        badge.textContent = item.status === 'running' ? t('task_running') : t('task_blocked');
         heading.append(title, badge);
         const completed = steps.filter(step => step.status === 'completed').length;
         const progress = document.createElement('p'); progress.className = 'task-monitor-progress';
-        progress.textContent = `Шаги: ${completed} из ${steps.length} завершено`;
+        progress.textContent = `${t('task_steps')}: ${completed} из ${steps.length} ${t('task_completed')}`;
         const leaseInfo = document.createElement('p'); leaseInfo.className = 'task-monitor-lease';
         if (lease?.expired) {
-          leaseInfo.textContent = 'Аренда истекла — задаче требуется проверка перед повторным запуском.';
+          leaseInfo.textContent = t('lease_expired');
         } else if (lease) {
           const heartbeat = new Date(lease.heartbeat_at * 1000).toLocaleString();
           const expires = new Date(lease.expires_at * 1000).toLocaleString();
-          leaseInfo.textContent = `Агент: ${lease.agent_id} · Heartbeat: ${heartbeat} · Истекает: ${expires}`;
+          leaseInfo.textContent = `${t('agent')}: ${lease.agent_id} · ${t('heartbeat')}: ${heartbeat} · ${t('expires')}: ${expires}`;
         } else {
-          leaseInfo.textContent = 'Активная аренда не найдена. Проверьте состояние задачи перед продолжением.';
+          leaseInfo.textContent = t('lease_missing');
         }
         card.append(heading, progress, leaseInfo);
         if (steps.length) {
@@ -617,7 +618,7 @@
           for (const step of steps) {
             const row = document.createElement('li');
             const state = document.createElement('span'); state.className = 'task-monitor-step-state';
-            state.textContent = ({pending:'Ожидает', running:'Выполняется', completed:'Готово', blocked:'Требует проверки'})[step.status] || step.status;
+            state.textContent = ({pending:t('step_pending'), running:t('step_running'), completed:t('step_completed'), blocked:t('step_blocked')})[step.status] || step.status;
             const instruction = document.createElement('span');
             let stepDetails = null;
             try { stepDetails = JSON.parse(step.instruction); } catch { /* Legacy plain-text step. */ }
@@ -630,12 +631,12 @@
           card.append(list);
         } else {
           const note = document.createElement('p'); note.className = 'task-monitor-empty';
-          note.textContent = 'Сохранённые шаги плана отсутствуют.';
+          note.textContent = t('no_steps');
           card.append(note);
         }
         itemsNode.append(card);
       }
-      statusNode.textContent = `Обновлено: ${new Date().toLocaleTimeString()} · автообновление каждые 5 секунд`;
+      statusNode.textContent = `${t('updated')}: ${new Date().toLocaleTimeString()} · ${t('auto_refresh')}`;
     } catch (error) {
       if (request !== taskMonitorRequest) return;
       statusNode.textContent = 'Не удалось получить состояние задач: ' + error.message;
