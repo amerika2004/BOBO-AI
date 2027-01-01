@@ -983,14 +983,13 @@ def _engineering_result(reply, tool_events):
         if not isinstance(event, dict):
             continue
         safe = {
-            key: str(event[key])[:1000]
+            key: redact_sensitive_text(str(event[key]))[:1000]
             for key in ("tool", "status", "execution", "error", "detail")
             if key in event
         }
         if "result" in event:
-            safe["result_summary"] = json.dumps(
-                event["result"], ensure_ascii=False, default=str
-            )[:600]
+            serialized = json.dumps(event["result"], ensure_ascii=False, default=str)
+            safe["result_summary"] = redact_sensitive_text(serialized)[:600]
         safe_events.append(safe)
     return json.dumps(
         {"reply": reply[:8000], "tool_events": safe_events},
