@@ -595,6 +595,24 @@
                 const summary = document.createElement('p');
                 summary.textContent = result.result.agent_id + ': ' + result.result.summary;
                 section.append(summary);
+              } else if (typeof step.result === 'string' && step.result) {
+                let checkpoint = null;
+                try { checkpoint = JSON.parse(step.result); } catch { /* Legacy plain-text checkpoint. */ }
+                if (checkpoint?.reply) {
+                  const replyLabel = document.createElement('strong'); replyLabel.textContent = t('task_agent_reply');
+                  const reply = document.createElement('p'); reply.textContent = checkpoint.reply;
+                  section.append(replyLabel, reply);
+                }
+                if (Array.isArray(checkpoint?.tool_events) && checkpoint.tool_events.length) {
+                  const activityLabel = document.createElement('strong'); activityLabel.textContent = t('task_tool_activity');
+                  const activity = document.createElement('ul');
+                  for (const event of checkpoint.tool_events) {
+                    const row = document.createElement('li');
+                    row.textContent = [event.tool, event.status, event.error, event.result_summary].filter(Boolean).join(' · ');
+                    activity.append(row);
+                  }
+                  section.append(activityLabel, activity);
+                }
               }
               const evidence = (evidenceData.items || []).filter(entry => entry.evidence.step_position === step.position);
               if (evidence.length) {
