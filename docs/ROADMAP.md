@@ -111,3 +111,9 @@ TaskStep, TaskPlan и AgentResult реализованы как immutable datacl
 Реальное выполнение плановых шагов подключено к AgentResult: роли research/analyze/write фиксируются как researcher/analyst/writer, а evidence исследования сохраняет URL источников. AgentResult записывается в одной транзакции с переводом шага в completed; провал записи не оставляет ложного completed-состояния. Результат создаётся только после успешной проверки шага. Добавлены интеграционные и транзакционные regression tests.
 
 Следующий этап после проверки этого increment: явные зависимости шагов и типизированная передача результатов между этапами вместо сбора произвольных JSON результатов из task_steps; затем — claim lease/heartbeat и безопасное восстановление после неоднозначного прерывания. GitHub Actions run #184 подтвердил Ruff, 217 unit-тестов (25 optional voice tests skipped из-за отсутствия sounddevice) и PowerShell parsing на Windows/Python 3.12.
+
+### Dependency-aware typed agent context — 2027-01-01
+
+Добавлены явные зависимости TaskStep и типизированный AgentContext. Каждый агент получает только verified AgentResult из позиций, перечисленных в depends_on; результаты привязаны к позиции исходного шага. Старые планы без dependency metadata сохраняют последовательную семантику. Новая JSON schema требует явного depends_on; пустой массив означает независимый шаг. Проверки запрещают forward/cyclic references и некорректные индексы.
+
+Планирование и выполнение пока остаются последовательными. Следующий этап: claim lease/heartbeat и атомарный захват задач с безопасным recovery; затем — параллельное выполнение независимых шагов с ограничением ресурсов, cancellation и dependency-aware failure propagation. GitHub Actions run #196 подтвердил Ruff, 224 unit-теста (25 optional voice tests skipped из-за отсутствия sounddevice) и PowerShell parsing на Windows/Python 3.12.

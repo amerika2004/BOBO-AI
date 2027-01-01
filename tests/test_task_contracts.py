@@ -1,7 +1,7 @@
 import json
 import unittest
 
-from jarvis.task_contracts import AgentResult, TaskPlan, TaskStep
+from jarvis.task_contracts import AgentContext, AgentResult, TaskPlan, TaskStep
 
 
 class TaskContractTests(unittest.TestCase):
@@ -52,6 +52,26 @@ class TaskContractTests(unittest.TestCase):
                 "steps": [{"kind": "write", "instruction": "Draft"}],
             })
 
+    def test_task_plan_rejects_non_object_step(self):
+        with self.assertRaisesRegex(TypeError, "steps must be objects"):
+            TaskPlan.from_dict({
+                "schema_version": 1,
+                "goal": "Invalid plan",
+                "steps": [None],
+            })
+
+    def test_agent_result_rejects_invalid_step_position(self):
+        payload = {
+            "schema_version": 1,
+            "task_id": "task-1",
+            "agent_id": "writer",
+            "status": "success",
+            "summary": "Done",
+            "step_position": True,
+        }
+        with self.assertRaisesRegex(ValueError, "step_position"):
+            AgentResult.from_dict(payload)
+
     def test_task_step_json_round_trip_and_legacy_read(self):
         step = TaskStep.from_dict({"kind": "write", "instruction": "Draft"})
         self.assertEqual(TaskStep.from_json(step.to_json()), step)
@@ -68,11 +88,81 @@ class TaskContractTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Unsupported plan schema version"):
             TaskStep.from_json(stored)
 
-    def test_task_step_rejects_extra_fields(self):
+    def test_task_step_accepts_dependency_metadata_and_rejects_unknown_fields(self):
+        step = TaskStep.from_dict({
+            "kind": "write", "instruction": "Draft", "depends_on": [0]
+        })
+        self.assertEqual(step.depends_on, (0,))
         with self.assertRaisesRegex(ValueError, "Invalid task step structure"):
             TaskStep.from_dict({
-                "kind": "write", "instruction": "Draft", "depends_on": []
+                "kind": "write", "instruction": "Draft", "unexpected": True
             })
+
+    def test_task_plan_validates_explicit_backward_dependencies(self):
+        plan = TaskPlan.from_dict({
+            "schema_version": 1,
+            "goal": "Build a report",
+            "steps": [
+                {"kind": "research", "instruction": "Gather facts", "depends_on": []},
+                {"kind": "analyze", "instruction": "Compare facts", "depends_on": [0]},
+                {"kind": "write", "instruction": "Write report", "depends_on": [0, 1]},
+            ],
+        })
+        self.assertEqual([step.depends_on for step in plan.steps], [(), (0,), (0, 1)])
+        for invalid in ([1], [0, 0], [-1], [True], [0, 2]):
+            payload = {
+                "schema_version": 1,
+                "goal": "Invalid graph",
+                "steps": [
+                    {"kind": "write", "instruction": "First", "depends_on": []},
+                    {"kind": "write", "instruction": "Second", "depends_on": invalid},
+                ],
+            }
+            with self.subTest(dependencies=invalid), self.assertRaises(ValueError):
+                TaskPlan.from_dict(payload)
+
+    def test_legacy_task_plan_keeps_sequential_dependency_semantics(self):
+        plan = TaskPlan.from_dict({
+            "schema_version": 1,
+            "goal": "Legacy plan",
+            "steps": [
+                {"kind": "analyze", "instruction": "First"},
+                {"kind": "write", "instruction": "Second"},
+            ],
+        })
+        self.assertEqual(plan.steps[0].depends_on, ())
+        self.assertEqual(plan.steps[1].depends_on, (0,))
+
+    def test_agent_context_round_trip_and_dependency_ownership_validation(self):
+        result = AgentResult.from_dict({
+            "schema_version": 1,
+            "task_id": "task-1",
+            "step_position": 0,
+            "agent_id": "researcher",
+            "status": "success",
+            "summary": "Found useful sources",
+            "evidence": ["https://example.com"],
+        })
+        context = {
+            "schema_version": 1,
+            "task_id": "task-1",
+            "goal": "Write a sourced report",
+            "step_position": 1,
+            "step": {
+                "kind": "write",
+                "instruction": "Write the report",
+                "depends_on": [0],
+            },
+            "dependencies": [result.to_dict()],
+        }
+        parsed = AgentContext.from_dict(context)
+        self.assertEqual(AgentContext.from_dict(parsed.to_dict()), parsed)
+        context["dependencies"] = []
+        with self.assertRaisesRegex(ValueError, "missing a dependency"):
+            AgentContext.from_dict(context)
+        context["dependencies"] = [dict(result.to_dict(), task_id="another-task")]
+        with self.assertRaisesRegex(ValueError, "unrelated dependency"):
+            AgentContext.from_dict(context)
 
     def test_agent_result_json_round_trip(self):
         result = AgentResult.from_dict({

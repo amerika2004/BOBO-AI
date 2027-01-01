@@ -6,7 +6,13 @@ import re
 from dataclasses import asdict
 
 from jarvis import intent, learning, research_analysis, task_execution
-from jarvis.task_contracts import CONTRACT_SCHEMA_VERSION, AgentResult, TaskPlan, TaskStep
+from jarvis.task_contracts import (
+    CONTRACT_SCHEMA_VERSION,
+    AgentContext,
+    AgentResult,
+    TaskPlan,
+    TaskStep,
+)
 
 PLAN_SCHEMA_VERSION = CONTRACT_SCHEMA_VERSION
 _KINDS = {"research", "analyze", "write"}
@@ -35,8 +41,14 @@ PLAN_SCHEMA = {
                 "properties": {
                     "kind": {"type": "string", "enum": sorted(_KINDS)},
                     "instruction": {"type": "string"},
+                    "depends_on": {
+                        "type": "array",
+                        "items": {"type": "integer", "minimum": 0},
+                        "maxItems": 5,
+                        "uniqueItems": True,
+                    },
                 },
-                "required": ["kind", "instruction"],
+                "required": ["kind", "instruction", "depends_on"],
                 "additionalProperties": False,
             },
         },
@@ -50,7 +62,10 @@ def validate_plan(plan):
     steps = plan.get("steps") if isinstance(plan, dict) else None
     if not isinstance(steps, list) or not 1 <= len(steps) <= 6:
         raise ValueError("Expected one to six steps")
-    return [TaskStep.from_dict(step).to_dict() for step in steps]
+    validated = TaskPlan.from_dict(
+        {"schema_version": PLAN_SCHEMA_VERSION, "goal": "Plan validation", "steps": steps}
+    )
+    return [step.to_dict() for step in validated.steps]
 
 
 def serialize_step(step):
@@ -75,7 +90,10 @@ def create_plan(store, client, goal):
                     "если пользователь просит поиск или нужны актуальные внешние факты. "
                     "analyze используй для сравнения предоставленных данных. write создаёт текст. "
                     "Для приветствия, перевода и творческого текста достаточно write. "
-                    "Не добавляй поиск ради поиска. Верни JSON по схеме."
+                    "Для каждого шага укажи depends_on: индексы только реально необходимых "
+                    "предыдущих шагов (нумерация с нуля); [] означает отсутствие зависимостей. "
+                    "Не добавляй зависимость только из-за порядка шагов. Не добавляй поиск ради "
+                    "поиска. Верни JSON по схеме."
                 ),
             },
             {"role": "user", "content": goal},
@@ -114,14 +132,63 @@ def execute_plan(store, task_id, client, researcher):
         raise ValueError("Task not found")
     if not task_execution.get_steps(store, task_id):
         raise ValueError("Task has no planned steps")
+    persisted_plan = task_execution.get_plan(store, task_id)
+    task_goal = (
+        persisted_plan.goal
+        if persisted_plan is not None
+        else (task.description or task.title)
+    )
+
+    def build_context(instruction):
+        step = deserialize_step(instruction)
+        steps = task_execution.get_steps(store, task_id)
+        running = [
+            item for item in steps
+            if item["status"] == "running" and item["instruction"] == instruction
+        ]
+        if len(running) != 1:
+            raise RuntimeError("Unable to identify the active plan step")
+        position = running[0]["position"]
+        if persisted_plan is not None and position < len(persisted_plan.steps):
+            step["depends_on"] = list(persisted_plan.steps[position].depends_on)
+        results = {
+            record["result"].step_position: record["result"]
+            for record in task_execution.get_agent_results(store, task_id)
+            if record["result"].step_position is not None
+        }
+        dependencies = []
+        for dependency_position in step.get("depends_on", []):
+            dependency_step = steps[dependency_position]
+            if dependency_step["status"] != "completed":
+                raise RuntimeError("A declared dependency has not completed")
+            dependency_result = results.get(dependency_position)
+            if dependency_result is None:
+                raise RuntimeError("A declared dependency has no typed AgentResult")
+            dependencies.append(dependency_result)
+        return AgentContext.from_dict(
+            {
+                "schema_version": CONTRACT_SCHEMA_VERSION,
+                "task_id": task_id,
+                "goal": task_goal,
+                "step_position": position,
+                "step": step,
+                "dependencies": [result.to_dict() for result in dependencies],
+            }
+        )
 
     def execute(instruction):
-        step = deserialize_step(instruction)
+        context = build_context(instruction)
+        step = context.step.to_dict()
         if step["kind"] == "research":
-            _, pages = researcher.research(step["instruction"], limit=3)
+            query = step["instruction"]
+            if context.dependencies:
+                query += "\n\nVerified dependency context:\n" + json.dumps(
+                    [item.to_dict() for item in context.dependencies], ensure_ascii=False
+                )
+            _, pages = researcher.research(query, limit=3)
             for page in pages:
                 learning.propose_page_candidates(store, page)
-            findings = research_analysis.analyze(client, step["instruction"], pages)
+            findings = research_analysis.analyze(client, query, pages)
             return {
                 "pages": [
                     {"title": page.title, "url": page.url, "content": page.content}
@@ -129,31 +196,20 @@ def execute_plan(store, task_id, client, researcher):
                 ],
                 "findings": [asdict(finding) for finding in findings],
             }
-        previous = [
-            json.loads(item["result"])
-            for item in task_execution.get_steps(store, task_id)
-            if item["status"] == "completed" and item["result"]
-        ]
         return {
             "text": client.chat(
                 [
                     {
                         "role": "system",
                         "content": (
-                            "Выполни указанный этап по предоставленным данным. "
+                            "Выполни указанный этап по предоставленному типизированному контексту. "
+                            "Используй только результаты явно объявленных зависимостей. "
                             "Отмечай источники и неопределённость."
                         ),
                     },
                     {
                         "role": "user",
-                        "content": json.dumps(
-                            {
-                                "goal": task.description,
-                                "step": step,
-                                "previous": previous,
-                            },
-                            ensure_ascii=False,
-                        ),
+                        "content": json.dumps(context.to_dict(), ensure_ascii=False),
                     },
                 ],
                 response_tokens=1024,
@@ -182,10 +238,17 @@ def execute_plan(store, task_id, client, researcher):
             page["url"] for page in result.get("pages", [])
             if isinstance(page.get("url"), str) and page["url"].strip()
         ]
+        running = [
+            item for item in task_execution.get_steps(store, task_id)
+            if item["status"] == "running" and item["instruction"] == instruction
+        ]
+        if len(running) != 1:
+            raise RuntimeError("Unable to identify the active plan step result")
         return AgentResult.from_dict(
             {
                 "schema_version": CONTRACT_SCHEMA_VERSION,
                 "task_id": task_id,
+                "step_position": running[0]["position"],
                 "agent_id": agent_id,
                 "status": "success",
                 "summary": summary[:4000],
