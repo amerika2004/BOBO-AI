@@ -126,6 +126,7 @@ def execute_plan(store, task_id, client, researcher):
         raise ValueError("Task not found")
     if not task_execution.get_steps(store, task_id):
         raise ValueError("Task has no planned steps")
+    persisted_plan = task_execution.get_plan(store, task_id)
 
     def build_context(instruction):
         step = deserialize_step(instruction)
@@ -137,6 +138,8 @@ def execute_plan(store, task_id, client, researcher):
         if len(running) != 1:
             raise RuntimeError("Unable to identify the active plan step")
         position = running[0]["position"]
+        if persisted_plan is not None and position < len(persisted_plan.steps):
+            step["depends_on"] = list(persisted_plan.steps[position].depends_on)
         results = {
             record["result"].step_position: record["result"]
             for record in task_execution.get_agent_results(store, task_id)
