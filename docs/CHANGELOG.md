@@ -1,3 +1,9 @@
+## 2027-01-01 — исправление lint в конкурентном тесте
+
+- Пользовательский прогон на `c8afec4`: все 190 unit-тестов прошли за 19.691 s. Ruff выявил I001 (порядок импортов) и BLE001 (широкий перехват Exception) в новом тесте task lifecycle.
+- `fix(tests): satisfy lint in task concurrency test` (`ee495a3`) — импорты упорядочены; синхронизация теста использует ThreadPoolExecutor и Future.result(), который передаёт исключения в основной поток без перехвата Exception.
+- Повторный локальный Ruff после исправления ещё не выполнен. Не считать lint подтверждённым до следующего запуска `.un_jarvis.cmd --check`.
+
 ## 2027-01-01 — защита конкурентных переходов шага
 
 - `fix(tasks): protect active step state transitions` — resolve_step больше не может вмешаться в шаг со статусом running; ручное разрешение доступно только для blocked. run_next фиксирует completed только условным UPDATE из running и проверяет rowcount.
