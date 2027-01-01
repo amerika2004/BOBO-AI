@@ -590,10 +590,10 @@
         const card = document.createElement('article'); card.className = 'panel-item';
         const title = document.createElement('strong'); title.textContent = item.event_type;
         const meta = document.createElement('small');
-        meta.textContent = item.occurred_at + (item.outcome ? ' · ' + item.outcome : '');
+        meta.textContent = item.occurred_at + (item.outcome ? ' · ' + item.outcome : '') + (item.links && item.links.length ? ' · links ' + item.links.length : '');
         const body = document.createElement('p');
         const payload = JSON.parse(item.payload_json);
-        body.textContent = payload.title || payload.task_id || JSON.stringify(payload);
+        body.textContent = payload.title || payload.tool_name || payload.task_id || JSON.stringify(payload);
         card.append(title, meta, body); episodes.append(card);
       }
       if (!episodeData.items.length) {
