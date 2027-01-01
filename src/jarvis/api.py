@@ -649,10 +649,17 @@ def make_handler(
                     if parsed.scheme != "file" or parsed.netloc:
                         self._send_json(404, {"error": "artifact_not_available"})
                         return
-                    artifact_path = Path(url2pathname(unquote(parsed.path))).resolve()
-                    artifact_root = (
-                        Path(self.user_memory.path).resolve().parent / "task_artifacts"
-                    ).resolve()
+                    parent = Path(self.user_memory.path).resolve().parent
+                    root_candidate = parent / "task_artifacts"
+                    if root_candidate.is_symlink():
+                        self._send_json(404, {"error": "artifact_not_found"})
+                        return
+                    artifact_root = root_candidate.resolve()
+                    candidate = Path(url2pathname(unquote(parsed.path)))
+                    if candidate.is_symlink():
+                        self._send_json(404, {"error": "artifact_not_found"})
+                        return
+                    artifact_path = candidate.resolve()
                     artifact_path.relative_to(artifact_root)
                     if not artifact_path.is_file():
                         self._send_json(404, {"error": "artifact_not_found"})
