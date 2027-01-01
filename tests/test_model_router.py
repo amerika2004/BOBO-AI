@@ -46,6 +46,24 @@ class ModelRouterTests(unittest.TestCase):
         self.assertEqual(client_type.call_args.kwargs["keep_alive"], "60s")
 
 
+    @patch("jarvis.model_router.OllamaClient")
+    def test_all_model_roles_share_one_inference_resource_manager(self, client_type):
+        settings = Settings()
+        primary_client = Mock()
+        primary_client.settings = settings
+        coding_client = Mock()
+        coding_client.settings = settings
+        client_type.return_value = coding_client
+        router = ModelRouter(settings, primary_client=primary_client)
+
+        primary = router.primary
+        coding = router.coding
+        embeddings = router.embeddings
+
+        self.assertIs(primary.resource_manager, router.resources)
+        self.assertIs(coding.resource_manager, router.resources)
+        self.assertIs(embeddings.resource_manager, router.resources)
+
     def test_primary_route_reuses_injected_runtime_client(self):
         settings = Settings()
         client = Mock()
