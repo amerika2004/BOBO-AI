@@ -199,7 +199,7 @@ class CognitiveMemoryTests(unittest.TestCase):
 
     def test_schema_initialization_is_idempotent(self):
         CognitiveMemory(self.path, owner_id="alice")
-        with self.memory._connect() as db:
+        with self.memory._session() as db:
             versions = db.execute("SELECT version FROM cognitive_schema").fetchall()
         self.assertEqual([row[0] for row in versions], [1, 2])
 
