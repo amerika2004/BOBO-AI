@@ -36,7 +36,7 @@
 
 ### API и UI
 
-- `api.py` содержит endpoints для memory list/page/create/update/delete/archive, suggestions/review, learning list/collect/review, project index refresh/stats и task lifecycle. В рабочей ветке добавлены owner-scoped read-only endpoints `/cognitive-memory/episodes` и `/cognitive-memory/candidates`; Learning UI показывает их содержимое, но candidate review/promotion controls ещё отсутствуют.
+- `api.py` содержит endpoints для memory list/page/create/update/delete/archive, suggestions/review, learning list/collect/review, project index refresh/stats и task lifecycle. В рабочей ветке добавлены owner-scoped GET endpoints `/cognitive-memory/episodes` и `/cognitive-memory/candidates`, а также POST reject для draft candidates. Learning UI показывает эпизоды/кандидаты и позволяет отклонить draft. Promotion endpoint намеренно отсутствует до появления независимого evaluator/replay pipeline.
 - `interface/index.html` содержит базовые Memory и Learning views: поиск, тип, архив, счётчик, project index refresh и фильтр learning status. Полноценные Memory Explorer, Knowledge Graph, Retrieval Debugger, Consolidation/Audit panels в просмотренной разметке не обнаружены.
 - Полный аудит авторизации, каждого handler branch и frontend JS ещё не завершён. Наличие owner-scoped store не заменяет проверку HTTP auth boundary.
 
