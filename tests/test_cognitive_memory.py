@@ -53,6 +53,27 @@ class CognitiveMemoryTests(unittest.TestCase):
         self.assertTrue(self.memory.verify_audit_chain())
         self.assertTrue(other.verify_audit_chain())
 
+    def test_episode_links_are_owner_scoped_idempotent_and_audited(self):
+        for episode_id in ("step-a", "step-b"):
+            self.memory.record_episode(
+                episode_id, event_type="task.step.completed", payload={},
+                provenance={"source": "test"},
+                occurred_at="2027-01-02T00:00:00Z",
+            )
+        self.memory.link_episodes("step-a", "step-b", relation="followed_by")
+        self.memory.link_episodes("step-a", "step-b", relation="followed_by")
+        links = self.memory.list_episode_links("step-a")
+        self.assertEqual(len(links), 1)
+        self.assertEqual(links[0]["relation"], "followed_by")
+        self.assertTrue(self.memory.verify_audit_chain())
+        other = CognitiveMemory(self.path, owner_id="bob")
+        with self.assertRaises(CognitiveMemoryError):
+            other.list_episode_links("step-a")
+        with self.assertRaises(CognitiveMemoryError):
+            self.memory.link_episodes("step-a", "step-a")
+        with self.assertRaises(CognitiveMemoryError):
+            self.memory.link_episodes("step-a", "missing")
+
     def test_episode_timestamps_are_normalized_to_utc_for_ordering(self):
         self.memory.record_episode(
             "offset-episode", event_type="task.completed", payload={},
@@ -210,7 +231,7 @@ class CognitiveMemoryTests(unittest.TestCase):
                 content="Different content", provenance={"source": "test"},
             )
 
-    def test_schema_upgrades_v1_to_v4_idempotently(self):
+    def test_schema_upgrades_v1_to_v5_idempotently(self):
         with self.memory._session() as db:
             db.execute("DROP TRIGGER trg_cognitive_links_validate_insert")
             db.execute("DELETE FROM cognitive_schema WHERE version >= 2")
@@ -226,14 +247,14 @@ class CognitiveMemoryTests(unittest.TestCase):
                 "SELECT 1 FROM sqlite_master WHERE type='trigger' "
                 "AND name='trg_cognitive_links_validate_insert'"
             ).fetchone()
-        self.assertEqual(versions, [1, 2, 3, 4])
+        self.assertEqual(versions, [1, 2, 3, 4, 5])
         self.assertIsNotNone(trigger)
 
     def test_schema_initialization_is_idempotent(self):
         CognitiveMemory(self.path, owner_id="alice")
         with self.memory._session() as db:
             versions = db.execute("SELECT version FROM cognitive_schema").fetchall()
-        self.assertEqual([row[0] for row in versions], [1, 2, 3, 4])
+        self.assertEqual([row[0] for row in versions], [1, 2, 3, 4, 5])
 
 
     def test_project_scope_includes_global_and_matching_candidates_only(self):
