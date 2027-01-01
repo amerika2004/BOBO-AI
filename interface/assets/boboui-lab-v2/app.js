@@ -535,7 +535,58 @@
         list.append(card);
       }
     } catch (error) { status.textContent = t('loading_error').replace('{error}', error.message); }
+    await loadCognitiveMemory();
   }
+  async function loadCognitiveMemory() {
+    const status = $('cognitive-status');
+    status.textContent = t('loading');
+    try {
+      const [candidateData, episodeData] = await Promise.all([
+        api('/cognitive-memory/candidates?limit=100'),
+        api('/cognitive-memory/episodes?limit=100')
+      ]);
+      const candidates = $('cognitive-candidates');
+      const episodes = $('cognitive-episodes');
+      candidates.replaceChildren();
+      episodes.replaceChildren();
+      const heading = document.createElement('h3');
+      heading.textContent = 'Кандидаты знаний';
+      candidates.append(heading);
+      for (const item of candidateData.items) {
+        const card = document.createElement('article'); card.className = 'panel-item';
+        const title = document.createElement('strong'); title.textContent = item.title;
+        const meta = document.createElement('small');
+        meta.textContent = item.kind + ' · ' + item.state + ' · confidence ' + item.confidence;
+        const body = document.createElement('p'); body.textContent = item.content;
+        const provenance = document.createElement('small');
+        provenance.textContent = 'Источник: ' + (item.provenance.source_ref || item.provenance.source_type || 'не указан');
+        card.append(title, meta, body, provenance); candidates.append(card);
+      }
+      if (!candidateData.items.length) {
+        const empty = document.createElement('p'); empty.textContent = 'Кандидатов пока нет.'; candidates.append(empty);
+      }
+      const episodeHeading = document.createElement('h3');
+      episodeHeading.textContent = 'Последние эпизоды';
+      episodes.append(episodeHeading);
+      for (const item of episodeData.items) {
+        const card = document.createElement('article'); card.className = 'panel-item';
+        const title = document.createElement('strong'); title.textContent = item.event_type;
+        const meta = document.createElement('small');
+        meta.textContent = item.occurred_at + (item.outcome ? ' · ' + item.outcome : '');
+        const body = document.createElement('p');
+        const payload = JSON.parse(item.payload_json);
+        body.textContent = payload.title || payload.task_id || JSON.stringify(payload);
+        card.append(title, meta, body); episodes.append(card);
+      }
+      if (!episodeData.items.length) {
+        const empty = document.createElement('p'); empty.textContent = 'Эпизодов пока нет.'; episodes.append(empty);
+      }
+      status.textContent = 'Черновиков: ' + candidateData.items.length + ' · эпизодов: ' + episodeData.items.length;
+    } catch (error) {
+      status.textContent = t('loading_error').replace('{error}', error.message);
+    }
+  }
+  $('cognitive-refresh').onclick = loadCognitiveMemory;
   $('learning-filter').onchange = loadLearning;
   $('learning-refresh').onclick = loadLearning;
   $('project-index-refresh').onclick = async () => {
