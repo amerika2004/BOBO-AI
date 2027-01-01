@@ -3,12 +3,14 @@ from __future__ import annotations
 
 import tempfile
 import unittest
+from types import SimpleNamespace
 from pathlib import Path
 
 from jarvis.memory import MemoryStore
 from jarvis.memory.cognitive import CognitiveMemory
 from jarvis.memory.context import chat_context, cognitive_memory_context
 from jarvis.memory.evaluation import ReplayCase, ReplayEvaluationPipeline
+from jarvis.memory.semantic import index_cognitive_candidates
 
 
 class CognitiveContextTests(unittest.TestCase):
@@ -81,6 +83,28 @@ class CognitiveContextTests(unittest.TestCase):
         )
         result = cognitive_memory_context(self.store, "database preference", budget=220)
         self.assertLessEqual(len(result), 220)
+
+    def test_chat_context_uses_dense_candidate_recall_when_available(self):
+        self.memory.create_candidate(
+            "dense-context", kind="semantic_fact", title="Orchid protocol",
+            content="A distinct semantic description.",
+            provenance={"source": "test"},
+        )
+        self._promote("dense-context")
+
+        class FakeEmbeddingClient:
+            settings = SimpleNamespace(embedding_model="context-embedding-v1")
+
+            @staticmethod
+            def embed(texts, timeout=15):
+                return [[1.0, 0.0] for _ in texts]
+
+        client = FakeEmbeddingClient()
+        self.assertEqual(index_cognitive_candidates(self.memory, client), 1)
+        context = chat_context(
+            self.store, "unrelated terminology", self.conversation_id, client=client,
+        )
+        self.assertIn("Orchid protocol", context)
 
     def test_chat_context_respects_conversation_project(self):
         alpha_conversation = self.store.create_conversation(project="Project Alpha")
