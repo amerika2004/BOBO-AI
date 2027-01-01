@@ -201,6 +201,19 @@ class TaskExecutionTests(unittest.TestCase):
             execution.record_task_artifact(self.store, artifact)
         self.assertEqual(execution.get_task_artifacts(self.store, self.task.id), [])
 
+    def test_task_artifact_storage_redacts_credentials(self):
+        artifact = execution.prepare_task_artifact(
+            self.store, self.task.id, "writer", 0,
+            "API_KEY=super-secret-value\nAuthorization: Bearer token-value\nSafe output",
+        )
+        execution.record_task_artifact(self.store, artifact)
+        artifact_path = Path(url2pathname(urlsplit(artifact.uri).path))
+        content = artifact_path.read_text(encoding="utf-8")
+        self.assertNotIn("super-secret-value", content)
+        self.assertNotIn("token-value", content)
+        self.assertIn("[REDACTED]", content)
+        self.assertIn("Safe output", content)
+
     def test_task_artifact_storage_is_owner_scoped(self):
         other = MemoryStore(self.path, owner_id="two")
         other_task = other.create_task("Private artifact")
