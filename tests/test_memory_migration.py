@@ -49,6 +49,34 @@ class MemoryMigrationDryRunTests(unittest.TestCase):
             )
             self.assertEqual(report.to_dict()["writes_performed"], 0)
 
+    def test_older_schema_without_owner_columns_is_reported_not_mutated(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "older.sqlite3"
+            db = sqlite3.connect(path)
+            db.executescript(
+                """
+                CREATE TABLE memories(kind TEXT, title TEXT, content TEXT);
+                CREATE TABLE tasks(status TEXT);
+                CREATE TABLE conversations(id TEXT);
+                CREATE TABLE tool_actions(conversation_id TEXT, status TEXT);
+                CREATE TABLE messages(conversation_id TEXT, role TEXT);
+                INSERT INTO memories VALUES ('knowledge','Title','Body');
+                INSERT INTO tasks VALUES ('completed');
+                INSERT INTO conversations VALUES ('c1');
+                INSERT INTO tool_actions VALUES ('c1','completed');
+                INSERT INTO messages VALUES ('c1','user');
+                """
+            )
+            db.commit()
+            db.close()
+
+            before = path.read_bytes()
+            report = inspect_legacy_database(path)
+            self.assertEqual(before, path.read_bytes())
+            self.assertTrue(any("owner column is missing" in warning for warning in report.warnings))
+            self.assertTrue(any("owner attribution is unavailable" in warning for warning in report.warnings))
+            self.assertEqual(report.total_rows, 5)
+
     def test_missing_database_is_rejected(self):
         with tempfile.TemporaryDirectory() as directory:
             with self.assertRaises(MemoryMigrationError):
