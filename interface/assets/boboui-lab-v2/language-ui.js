@@ -177,6 +177,10 @@
       kind_research:"Исследование",
       kind_analyze:"Анализ",
       kind_write:"Создание",
+      find:"Найти",
+      coding_title:"Программирование",
+      coding_toggle:"⌘ Код",
+      coding_toggle_enabled:"⌘ Код · вкл.",
       title_device:'Устройство', title_learning:'Обучение', title_vision:'Зрение'
     },
     en: {
@@ -356,6 +360,10 @@
       kind_research:"Research",
       kind_analyze:"Analysis",
       kind_write:"Writing",
+      find:"Find",
+      coding_title:"Coding",
+      coding_toggle:"⌘ Code",
+      coding_toggle_enabled:"⌘ Code · on",
       title_device:'Device', title_learning:'Learning', title_vision:'Vision'
     },
     ka: {
@@ -535,6 +543,10 @@
       kind_research:"კვლევა",
       kind_analyze:"ანალიზი",
       kind_write:"შექმნა",
+      find:"ძიება",
+      coding_title:"პროგრამირება",
+      coding_toggle:"⌘ კოდი",
+      coding_toggle_enabled:"⌘ კოდი · ჩართულია",
       title_device:'მოწყობილობა', title_learning:'სწავლა', title_vision:'ხედვა'
     }
   };
