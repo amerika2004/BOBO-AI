@@ -302,13 +302,16 @@ def get_task_evidence(store, task_id, *, step_position=None):
     return records
 
 
-def record_task_artifact(store, artifact):
+def record_task_artifact(store, artifact, *, agent_id=None, lease_token=None):
     validated = TaskArtifact.from_dict(artifact.to_dict()) if isinstance(artifact, TaskArtifact) else TaskArtifact.from_dict(artifact)
+    _validate_engineering_lease(agent_id, lease_token)
     if store.get_task(validated.task_id) is None:
         raise ValueError("Task not found")
     _require_task_step_position(store, validated.task_id, validated.step_position)
     with store._session() as db:
         _initialize(db)
+        if lease_token is not None:
+            _require_active_lease(db, store, validated.task_id, agent_id.strip(), lease_token)
         return _insert_task_artifact(db, validated, store)
 
 
@@ -1002,6 +1005,57 @@ def record_engineering_progress(
     return get_steps(store, task_id)
 
 
+def _persist_engineering_tool_artifacts(
+    store, task_id, tool_events, *, agent_id=None, lease_token=None
+):
+    """Persist full test reports and Git diffs before the compact chat checkpoint."""
+    owner_agent = agent_id or "coder"
+    artifacts = []
+    for event in (tool_events if isinstance(tool_events, list) else [])[:20]:
+        if not isinstance(event, dict):
+            continue
+        tool = event.get("tool")
+        result = event.get("result")
+        if not isinstance(result, dict):
+            continue
+        if tool == "run_project_check" and isinstance(result.get("check"), str):
+            check = result["check"]
+            report = (
+                f"# Project check: {check.upper()}\n\n"
+                f"- Status: {result.get('status', 'unknown')}\n"
+                f"- Command: {result.get('command', 'not reported')}\n"
+                f"- Project: {result.get('path', 'unknown')}\n"
+                f"- Exit code: {result.get('return_code')}\n"
+                f"- Duration: {result.get('duration_ms', 'unknown')} ms\n"
+                f"- Timeout: {result.get('timeout_seconds', 'unknown')} seconds\n\n"
+                f"## stdout\n\n{result.get('stdout', '')}\n\n"
+                f"## stderr\n\n{result.get('stderr', '')}\n"
+            )
+            kind = "test_report"
+        elif tool == "git_diff" and isinstance(result.get("diff"), str) and result["diff"].strip():
+            report = (
+                f"# Git diff\n\nRepository: {result.get('repository', 'unknown')}\n\n"
+                f"Truncated: {bool(result.get('truncated', False))}\n\n"
+                f"Diff output:\n\n{result['diff']}\n"
+            )
+            kind = "diff"
+        else:
+            continue
+        artifact = prepare_task_artifact(
+            store, task_id, owner_agent, 0, report,
+            kind=kind, media_type="text/markdown",
+        )
+        try:
+            record_task_artifact(
+                store, artifact, agent_id=agent_id, lease_token=lease_token
+            )
+        except Exception:
+            discard_unreferenced_task_artifact(store, artifact)
+            raise
+        artifacts.append(artifact)
+    return artifacts
+
+
 def finish_engineering_task(
     store, task_id, reply, tool_events, *, failed=False, agent_id=None, lease_token=None
 ):
@@ -1009,6 +1063,9 @@ def finish_engineering_task(
     _validate_engineering_lease(agent_id, lease_token)
     result = _engineering_result(reply, tool_events)
     status = "blocked" if failed else "completed"
+    _persist_engineering_tool_artifacts(
+        store, task_id, tool_events, agent_id=agent_id, lease_token=lease_token
+    )
     with store._session() as db:
         _initialize(db)
         if lease_token is not None:
