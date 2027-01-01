@@ -133,6 +133,11 @@ def execute_plan(store, task_id, client, researcher):
     if not task_execution.get_steps(store, task_id):
         raise ValueError("Task has no planned steps")
     persisted_plan = task_execution.get_plan(store, task_id)
+    task_goal = (
+        persisted_plan.goal
+        if persisted_plan is not None
+        else (task.description or task.title)
+    )
 
     def build_context(instruction):
         step = deserialize_step(instruction)
@@ -164,7 +169,7 @@ def execute_plan(store, task_id, client, researcher):
             {
                 "schema_version": CONTRACT_SCHEMA_VERSION,
                 "task_id": task_id,
-                "goal": task.description,
+                "goal": task_goal,
                 "step_position": position,
                 "step": step,
                 "dependencies": [result.to_dict() for result in dependencies],
