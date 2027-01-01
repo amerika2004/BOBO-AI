@@ -317,6 +317,12 @@ def execute_plan(store, task_id, client, researcher, *, agent_id=None, lease_tok
         text_output = result.get("text", "")
         if not text_output and result.get("findings"):
             text_output = json.dumps(result["findings"], ensure_ascii=False, indent=2)
+        if not text_output and result.get("pages"):
+            text_output = "\n\n".join(
+                f"## {page.get('title', 'Source')}\n{page.get('url', '')}\n\n"
+                f"{page.get('content', '')[:4000]}"
+                for page in result["pages"] if isinstance(page, dict)
+            )
         if not text_output:
             return []
         agent = {
