@@ -233,3 +233,10 @@
 - По умолчанию используется primary model отдельным вызовом; optional `JARVIS_REVIEWER_MODEL`/timeout задают независимый route.
 - Reviewer работает под Task Lease Heartbeat и общим ResourceManager; отчёт сохраняется как review_report и отображается в UI.
 - Секреты редактируются до отправки diff/check outputs reviewer-модели.
+
+### Git diff completeness hardening — 2027-01-01
+
+- Default Git review now compares the complete working tree to HEAD, including staged and unstaged tracked changes.
+- Non-ignored untracked UTF-8 text files are included with SHA-256 hashes.
+- Binary, oversized, unreadable, symlink/escaping and over-limit untracked paths force a truncated/incomplete result; the reviewer cannot approve it.
+- Staged-only diff reports incomplete status when untracked files exist.
