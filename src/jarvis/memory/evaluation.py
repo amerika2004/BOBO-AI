@@ -77,6 +77,13 @@ class ReplayEvaluationPipeline:
                 CREATE INDEX IF NOT EXISTS idx_cognitive_evaluations_candidate
                 ON cognitive_evaluations(owner_id,candidate_id,created_at DESC)
             """)
+            db.execute("""
+                CREATE TRIGGER IF NOT EXISTS trg_cognitive_evaluations_no_update
+                BEFORE UPDATE ON cognitive_evaluations
+                BEGIN
+                    SELECT RAISE(ABORT, 'cognitive evaluation artifacts are immutable');
+                END
+            """)
 
     def _connect(self) -> sqlite3.Connection:
         db = sqlite3.connect(self.database, timeout=10)
