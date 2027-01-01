@@ -390,3 +390,11 @@
 - GET /cognitive-memory/episode-links exposes the links for one owned episode. The Learning UI shows causal-link counts and identifies tool events by tool name.
 - Added regression coverage that episode listing includes the causal links created by consolidation.
 - Full interactive Knowledge Graph visualization and edge editing remain future UI work; the current surface is read-only.
+
+
+## 2027-01-02 — UI-003 — Cognitive retrieval debugger
+
+- Added owner-scoped GET /cognitive-memory/retrieve with query, optional project scope and bounded top-k.
+- The endpoint returns active promoted candidates only and includes retrieval reason, score, matched terms, BM25 rank/score and graph provenance.
+- Learning view now has a retrieval query control and renders the trace using DOM textContent (no HTML injection); Enter and button submission are supported.
+- Added documentation/test-plan criteria. Full project selector, Knowledge Graph visualization and richer observability panels remain open.
