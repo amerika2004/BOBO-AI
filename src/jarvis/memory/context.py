@@ -46,7 +46,7 @@ def chat_context(store, query, conversation_id, client=None, *, embedding_client
             key = hashlib.sha256(str(location).encode()).hexdigest()[:16]
             index = store.path.with_name(f"project_{key}_index.sqlite3")
         try:
-            context += source_context(location, index, query, client=retrieval_client)
+            context += source_context(location, index, query, client=retrieval_client, refresh_async=True)
         except (OSError, ValueError, __import__("sqlite3").Error):
             # Conversation remains available if project files cannot be indexed.
             pass
