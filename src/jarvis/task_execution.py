@@ -107,6 +107,31 @@ def _agent_result_record(row):
     }
 
 
+def _insert_agent_result(db, result):
+    """Insert an already validated result in the caller's transaction."""
+    payload = result.to_json()
+    payload_hash = hashlib.sha256(payload.encode("utf-8")).hexdigest()
+    db.execute(
+        "INSERT OR IGNORE INTO agent_results "
+        "(task_id, agent_id, schema_version, payload, payload_hash) "
+        "VALUES (?, ?, ?, ?, ?)",
+        (
+            result.task_id,
+            result.agent_id,
+            result.schema_version,
+            payload,
+            payload_hash,
+        ),
+    )
+    row = db.execute(
+        "SELECT * FROM agent_results WHERE task_id=? AND agent_id=? AND payload_hash=?",
+        (result.task_id, result.agent_id, payload_hash),
+    ).fetchone()
+    if row is None:
+        raise RuntimeError("Agent result could not be persisted")
+    return _agent_result_record(row)
+
+
 def record_agent_result(store, result):
     """Persist a bounded agent result idempotently for an owned task."""
     if not isinstance(result, AgentResult):
@@ -114,29 +139,10 @@ def record_agent_result(store, result):
     validated = AgentResult.from_dict(result.to_dict())
     if store.get_task(validated.task_id) is None:
         raise ValueError("Task not found")
-    payload = validated.to_json()
-    payload_hash = hashlib.sha256(payload.encode("utf-8")).hexdigest()
     with store._session() as db:
         _initialize(db)
-        db.execute(
-            "INSERT OR IGNORE INTO agent_results "
-            "(task_id, agent_id, schema_version, payload, payload_hash) "
-            "VALUES (?, ?, ?, ?, ?)",
-            (
-                validated.task_id,
-                validated.agent_id,
-                validated.schema_version,
-                payload,
-                payload_hash,
-            ),
-        )
-        row = db.execute(
-            "SELECT * FROM agent_results WHERE task_id=? AND agent_id=? AND payload_hash=?",
-            (validated.task_id, validated.agent_id, payload_hash),
-        ).fetchone()
-    if row is None:
-        raise RuntimeError("Agent result could not be persisted")
-    return _agent_result_record(row)
+        record = _insert_agent_result(db, validated)
+    return record
 
 
 def get_agent_results(store, task_id, agent_id=None):
@@ -188,8 +194,8 @@ def resolve_step(store, task_id, position, *, completed, result=None):
             raise ValueError("Step does not require resolution")
 
 
-def run_next(store, task_id, execute, verify):
-    """Run one step. An interrupted or failed step requires explicit resolution."""
+def run_next(store, task_id, execute, verify, agent_result_factory=None):
+    """Run one step and atomically persist its verified agent result when supplied."""
     steps = get_steps(store, task_id)
     step = next((item for item in steps if item["status"] != "completed"), None)
     if step is None:
@@ -206,19 +212,36 @@ def run_next(store, task_id, execute, verify):
         encoded = json.dumps(result, ensure_ascii=False)
         if not verify(step["instruction"], result):
             raise ValueError("Step verification failed")
+        agent_result = None
+        if agent_result_factory is not None:
+            agent_result = agent_result_factory(step["instruction"], result)
+            if not isinstance(agent_result, AgentResult):
+                raise TypeError("agent_result_factory must return an AgentResult")
+            agent_result = AgentResult.from_dict(agent_result.to_dict())
+            if agent_result.task_id != task_id or agent_result.status != "success":
+                raise ValueError("Agent result does not match the completed task step")
     except Exception:
         with store._session() as db:
             db.execute("UPDATE task_steps SET status='blocked' WHERE task_id=? AND position=?",
                        (task_id, step["position"]))
         raise
-    with store._session() as db:
-        changed = db.execute(
-            "UPDATE task_steps SET status='completed', result=? "
-            "WHERE task_id=? AND position=? AND status='running'",
-            (encoded, task_id, step["position"]),
-        )
-        if changed.rowcount != 1:
-            raise ValueError("Step state changed before completion")
+    try:
+        with store._session() as db:
+            if agent_result is not None:
+                _initialize(db)
+                _insert_agent_result(db, agent_result)
+            changed = db.execute(
+                "UPDATE task_steps SET status='completed', result=? "
+                "WHERE task_id=? AND position=? AND status='running'",
+                (encoded, task_id, step["position"]),
+            )
+            if changed.rowcount != 1:
+                raise ValueError("Step state changed before completion")
+    except Exception:
+        with store._session() as db:
+            db.execute("UPDATE task_steps SET status='blocked' WHERE task_id=? AND position=? "
+                       "AND status='running'", (task_id, step["position"]))
+        raise
     return True
 
 def begin_engineering_task(store, conversation_id, message, project=None):
