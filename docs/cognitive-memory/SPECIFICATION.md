@@ -85,7 +85,7 @@ ReasoningBank-подобный подход означает извлечени�
 
 ## 3. Retrieval
 
-Гибридный pipeline: sparse keyword + dense semantic + graph/relational traversal. Retrieval обязан учитывать scope, тип памяти, временную актуальность, provenance и доверие.
+Гибридный pipeline: sparse keyword + dense semantic + graph/relational traversal. Retrieval обязан учитывать scope, тип памяти, временную актуальность, provenance и доверие. Cognitive candidates могут быть global или привязаны к project; retrieval в активном проекте включает global и текущий project, но исключает соседние проекты. Supersession не должна менять lifecycle кандидатов из другого project scope.
 
 Стартовая формула для экспериментов:
 
