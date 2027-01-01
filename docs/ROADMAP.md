@@ -149,3 +149,8 @@ Backend принимает упорядоченные browser/device locales и 
 Реализованы typed AgentResult/TaskEvidence/TaskArtifact, owner-scoped API и integrity-checked downloads; Task UI показывает шаги, источники, summaries и артефакты. Engineering coding сохраняет project check reports и Git diff; независимый reviewer блокирует завершение при failed checks, malformed/truncated diff или major/blocker findings. Git diff evidence привязан к HEAD revision и SHA-256 файлов staged/working tree, с diff-section hash fallback. MIME headers и provenance agent_id fenced активной lease.
 
 Осталось: browser E2E на локальном Windows экземпляре, line-range provenance для repo evidence и оценка reviewer quality на regression set. Untracked UTF-8 text files уже включаются в diff; нечитабельные/oversized/binary paths блокируют review.
+
+
+### Mandatory diff snapshot gate — 2027-01-01
+
+Каждая инженерная задача обязана завершаться полным git_diff snapshot, включая задачи без изменений. Отсутствующий/failed/truncated snapshot блокирует finish; пустой complete diff разрешает завершение read-only задачи без reviewer pass.
