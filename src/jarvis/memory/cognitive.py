@@ -458,7 +458,7 @@ class CognitiveMemory:
                        payload: dict[str, Any], provenance: dict[str, Any],
                        occurred_at: str, session_id: str | None = None,
                        task_id: str | None = None, outcome: str | None = None,
-                       trust: float = 0.5) -> str:
+                       trust: float = 0.5) -> str | None:
         if not isinstance(episode_id, str) or not episode_id.strip():
             raise CognitiveMemoryError("episode id is required")
         if not isinstance(event_type, str) or not event_type.strip():
@@ -475,6 +475,16 @@ class CognitiveMemory:
             )
         now = self._now()
         with self._session() as db:
+            tombstones = _tombstone_fingerprints("episode", episode_id, provenance)
+            placeholders = ",".join("?" for _ in tombstones)
+            blocked = db.execute(
+                "SELECT 1 FROM cognitive_tombstones WHERE owner_id=? "
+                "AND record_type='episode' "
+                f"AND fingerprint IN ({placeholders}) LIMIT 1",
+                (self.owner_id, *tombstones),
+            ).fetchone()
+            if blocked is not None:
+                return None
             cursor = db.execute(
                 "INSERT OR IGNORE INTO cognitive_episodes("
                 "id,owner_id,session_id,task_id,event_type,"
@@ -670,7 +680,7 @@ class CognitiveMemory:
                          content: str, provenance: dict[str, Any],
                          confidence: float = 0.5, project: str | None = None,
                          valid_from: str | None = None,
-                         valid_until: str | None = None) -> str:
+                         valid_until: str | None = None) -> str | None:
         if not isinstance(kind, str) or kind not in CANDIDATE_KINDS:
             raise CognitiveMemoryError("unsupported candidate kind")
         if not isinstance(candidate_id, str) or not candidate_id.strip():
