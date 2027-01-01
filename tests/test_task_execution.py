@@ -1,6 +1,7 @@
 import json
 import sqlite3
 import tempfile
+import time
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -497,6 +498,17 @@ class TaskExecutionTests(unittest.TestCase):
             execution.heartbeat_task(
                 self.store, task.id, "worker", lease["lease_token"], now=126
             )
+
+    def test_task_lease_heartbeat_keeper_renews_during_long_work(self):
+        task = self.store.create_task("Heartbeat keeper")
+        lease = execution.claim_task(self.store, task.id, "worker", lease_seconds=1)
+        with execution.TaskLeaseHeartbeat(
+            self.store, task.id, "worker", lease["lease_token"], lease_seconds=1
+        ):
+            time.sleep(0.45)
+        renewed = execution.get_task_lease(self.store, task.id)
+        self.assertGreater(renewed["heartbeat_at"], lease["heartbeat_at"])
+        self.assertGreater(renewed["expires_at"], lease["expires_at"])
 
     def test_expired_lease_recovery_blocks_task_and_running_steps(self):
         task = self.store.create_task("Crash recovery")
