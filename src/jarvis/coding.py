@@ -13,6 +13,8 @@ BUILTINS = {
     "web_research": {"title": "Поиск в интернете", "description": "Отправляет до 500 символов запроса поисковому провайдеру."},
 }
 DEFAULT_PLUGINS = ["language_docs", "project_context"]
+# Coding tasks need more inspect/edit/verify cycles than ordinary chat.
+CODING_TOOL_ROUNDS = 8
 
 
 def catalog():
