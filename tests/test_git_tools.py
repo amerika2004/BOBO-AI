@@ -36,7 +36,7 @@ class GitToolsTests(unittest.TestCase):
                 check=True,
                 shell=False,
             )
-            source.write_text("print('boboai')\n", encoding="utf-8")
+            source.write_bytes(b"print('boboai')\n")
             subprocess.run(
                 [executable, "-C", str(repo), "add", "--", "app.py"],
                 check=True,
@@ -52,7 +52,7 @@ class GitToolsTests(unittest.TestCase):
                 diff["file_hashes"]["app.py"],
                 hashlib.sha256(b"print('boboai')\n").hexdigest(),
             )
-            source.write_text("print('unstaged')\n", encoding="utf-8")
+            source.write_bytes(b"print('unstaged')\n")
             unstaged = tools.diff(str(repo))
             self.assertIn("print('unstaged')", unstaged["diff"])
             self.assertEqual(
