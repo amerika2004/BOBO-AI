@@ -97,7 +97,8 @@
   }
   function resolve(preference) {
     if (supported.has(preference)) return preference;
-    const candidates = Array.isArray(navigator.languages) ? navigator.languages : [navigator.language];
+    const candidates = Array.isArray(navigator.languages) && navigator.languages.length
+      ? navigator.languages : [navigator.language];
     for (const candidate of candidates) {
       const base = String(candidate || '').replace('_','-').split('-')[0].toLowerCase();
       if (supported.has(base)) return base;
