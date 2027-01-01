@@ -6,7 +6,7 @@ import re
 from dataclasses import asdict
 
 from jarvis import intent, learning, research_analysis, task_execution
-from jarvis.task_contracts import CONTRACT_SCHEMA_VERSION, AgentResult, TaskPlan, TaskStep
+from jarvis.task_contracts import AgentContext, CONTRACT_SCHEMA_VERSION, AgentResult, TaskPlan, TaskStep
 
 PLAN_SCHEMA_VERSION = CONTRACT_SCHEMA_VERSION
 _KINDS = {"research", "analyze", "write"}
@@ -35,8 +35,9 @@ PLAN_SCHEMA = {
                 "properties": {
                     "kind": {"type": "string", "enum": sorted(_KINDS)},
                     "instruction": {"type": "string"},
+                    "depends_on": {"type": "array", "items": {"type": "integer", "minimum": 0}, "maxItems": 5, "uniqueItems": True},
                 },
-                "required": ["kind", "instruction"],
+                "required": ["kind", "instruction", "depends_on"],
                 "additionalProperties": False,
             },
         },
@@ -50,7 +51,10 @@ def validate_plan(plan):
     steps = plan.get("steps") if isinstance(plan, dict) else None
     if not isinstance(steps, list) or not 1 <= len(steps) <= 6:
         raise ValueError("Expected one to six steps")
-    return [TaskStep.from_dict(step).to_dict() for step in steps]
+    validated = TaskPlan.from_dict(
+        {"schema_version": PLAN_SCHEMA_VERSION, "goal": "Plan validation", "steps": steps}
+    )
+    return [step.to_dict() for step in validated.steps]
 
 
 def serialize_step(step):
