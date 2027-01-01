@@ -1,5 +1,6 @@
 (() => {
   const byId = id => document.getElementById(id);
+  const t = key => window.boboLanguage?.t(key) || key;
   const form = byId('vision-form'), status = byId('vision-status');
   const video = byId('vision-video'), preview = byId('vision-preview');
   const open = byId('vision-open-camera'), snap = byId('vision-snap');
@@ -17,20 +18,26 @@
     previews.classList.toggle('has-reference', !!file);
   });
 
+  function localizeStage(stage) {
+    const keys = {'Подготовка':'vision_prepare', 'Готово':'vision_done', 'Обработка прервана':'vision_interrupted'};
+    return keys[stage] ? t(keys[stage]) : stage;
+  }
   function displayProgress(stage, percent, started, estimate) {
     progress.hidden = false;
-    byId('vision-stage').textContent = stage;
+    byId('vision-stage').textContent = localizeStage(stage);
     byId('vision-percent').textContent = percent + '%';
     byId('vision-progress-fill').style.width = percent + '%';
     progress.querySelector('[role="progressbar"]').setAttribute('aria-valuenow', String(percent));
     const elapsed = (Date.now() - started) / 1000;
     const remaining = Math.ceil(estimate - elapsed);
-    byId('vision-time').textContent = percent === 100 ? 'Завершено · ' + Math.ceil(elapsed) + ' с'
-      : 'Прошло ' + Math.floor(elapsed) + ' с · ' + (remaining > 0 ? 'осталось примерно ' + remaining + ' с' : 'время уточняется');
+    byId('vision-time').textContent = percent === 100
+      ? t('elapsed_done').replace('{seconds}', String(Math.ceil(elapsed)))
+      : t('elapsed_time').replace('{seconds}', String(Math.floor(elapsed))) + ' · ' +
+        (remaining > 0 ? t('elapsed_remaining').replace('{seconds}', String(remaining)) : t('time_unknown'));
   }
 
   async function runProcess(kind, data) {
-    if (running) throw new Error('Дождитесь завершения текущего процесса.');
+    if (running) throw new Error(t('wait_process'));
     running = true;
     const started = Date.now(), key = 'boboai.vision.duration.' + kind;
     let estimate = kind === 'web' ? 20 : (data.reference ? 18 : 15);
@@ -43,15 +50,15 @@
       .map(byId);
     controls.forEach(control => { control.disabled = true; });
     previews.classList.add('is-scanning');
-    displayProgress('Подготовка', 0, started, estimate);
-    let stage = 'Подготовка', percent = 0;
+    displayProgress(t('vision_prepare'), 0, started, estimate);
+    let stage = t('vision_prepare'), percent = 0;
     const timer = setInterval(() => displayProgress(stage, percent, started, estimate), 500);
     try {
       const response = await fetch('/vision/process', {method:'POST',
         headers:{'Content-Type':'application/json'}, body:JSON.stringify({kind, data})});
       if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.detail || error.error || 'Ошибка обработки');
+        throw new Error(error.detail || error.error || t('vision_processing_error'));
       }
       const reader = response.body.getReader(), decoder = new TextDecoder();
       let buffer = '', result = null;
@@ -63,18 +70,18 @@
           if (!line.trim()) continue;
           const update = JSON.parse(line);
           if (update.error) throw new Error(update.error);
-          stage = update.stage || (update.percent === 100 ? 'Готово' : stage);
+          stage = localizeStage(update.stage || (update.percent === 100 ? 'Готово' : stage));
           percent = update.percent ?? percent;
           displayProgress(stage, percent, started, estimate);
           if (update.result) result = update.result;
         }
         if (chunk.done) break;
       }
-      if (!result) throw new Error('Обработка прервана.');
+      if (!result) throw new Error(t('vision_interrupted'));
       try { sessionStorage.setItem(key, String((Date.now() - started) / 1000)); } catch {}
       return result;
     } catch (error) {
-      byId('vision-stage').textContent = 'Обработка прервана';
+      byId('vision-stage').textContent = t('vision_interrupted');
       byId('vision-time').textContent = error.message;
       throw error;
     } finally {
@@ -108,14 +115,14 @@
   }
   open.addEventListener('click', async () => {
     if (!navigator.mediaDevices?.getUserMedia) {
-      status.textContent = 'Камера браузера доступна через HTTPS или localhost. Используйте поле съёмки устройства.';
+      status.textContent = t('camera_secure_context');
       return;
     }
     try {
       stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}, audio:false});
       video.srcObject = stream; video.hidden = false; byId('vision-placeholder').hidden = true; await video.play();
       open.hidden = true; snap.hidden = false; close.hidden = false; status.textContent = '';
-    } catch (error) { stopCamera(); status.textContent = 'Не удалось открыть камеру. Проверьте разрешение или используйте съёмку устройства.'; }
+    } catch (error) { stopCamera(); status.textContent = t('camera_open_error'); }
   });
   close.addEventListener('click', stopCamera);
   snap.addEventListener('click', () => {
@@ -138,7 +145,7 @@
     try {
       const img = new Image();
       await new Promise((resolve, reject) => {
-        img.onload = resolve; img.onerror = () => reject(new Error('Браузер не поддерживает формат фото.'));
+        img.onload = resolve; img.onerror = () => reject(new Error(t('image_format_error')));
         img.src = url;
       });
       const scale = Math.min(1, 1920 / Math.max(img.naturalWidth, img.naturalHeight));
@@ -151,20 +158,20 @@
   }
   form.addEventListener('submit', async event => {
     event.preventDefault();
-    if (!selected) { status.textContent = 'Выберите или сделайте фото.'; return; }
+    if (!selected) { status.textContent = t('select_photo_first'); return; }
     const button = form.querySelector('button[type="submit"]');
-    button.disabled = true; status.textContent = 'Анализирую…';
+    button.disabled = true; status.textContent = t('vision_analyzing');
     try {
       const image = await encodePhoto(selected);
       const ref = byId('vision-reference').files[0];
       const reference = ref ? await encodePhoto(ref) : null;
       const data = await runProcess('image', {image, reference, question:byId('vision-question').value});
       const faces = data.face_analysis;
-      const lines = ['AntelopeV2: найдено лиц — ' + faces.count];
-      if (faces.cosine_similarity != null) lines.push('Косинусное сходство: ' + faces.cosine_similarity + ' (оценка не подтверждает личность).');
-      lines.push(data.description || data.vision_error || 'Модель описания не настроена (JARVIS_VISION_MODEL).');
+      const lines = [t('face_count').replace('{count}', String(faces.count))];
+      if (faces.cosine_similarity != null) lines.push(t('similarity_score').replace('{score}', String(faces.cosine_similarity)) + t('identity_not_proven'));
+      lines.push(data.description || data.vision_error || t('vision_model_missing'));
       status.textContent = lines.join('\n');
-    } catch (error) { status.textContent = error.message || 'Ошибка анализа'; }
+    } catch (error) { status.textContent = error.message || t('vision_error'); }
     finally { button.disabled = false; }
   });
 
@@ -175,7 +182,7 @@
     const query = byId('vision-web-query').value.trim();
     if (!query) return;
     const button = webForm.querySelector('button');
-    button.disabled = true; webStatus.textContent = 'Ищу источники…'; webResults.replaceChildren();
+    button.disabled = true; webStatus.textContent = t('vision_searching'); webResults.replaceChildren();
     try {
       const data = await runProcess('web', {query});
       for (const item of data.items || []) {
@@ -192,7 +199,7 @@
       const findings = data.findings || [];
       if (findings.length) {
         const summary = document.createElement('section'); summary.className = 'vision-summary';
-        const heading = document.createElement('strong'); heading.textContent = 'Сведения из источников';
+        const heading = document.createElement('strong'); heading.textContent = t('source_information');
         summary.append(heading);
         for (const finding of findings) {
           const row = document.createElement('p'); row.textContent = finding.claim;
@@ -201,15 +208,15 @@
             const url = new URL(finding.url);
             if (['https:', 'http:'].includes(url.protocol)) {
               source.href = url.href; source.target = '_blank'; source.rel = 'noopener noreferrer';
-              source.textContent = 'Источник'; row.append(' ', source);
+              source.textContent = t('source'); row.append(' ', source);
             }
           } catch {}
           summary.append(row);
         }
         webResults.prepend(summary);
       }
-      webStatus.textContent = data.summary_error || (webResults.childElementCount ? 'Результаты поиска' : 'Источники не найдены.');
-    } catch (error) { webStatus.textContent = error.message || 'Ошибка поиска'; }
+      webStatus.textContent = data.summary_error || (webResults.childElementCount ? t('search_results') : t('sources_not_found'));
+    } catch (error) { webStatus.textContent = error.message || t('search_error'); }
     finally { button.disabled = false; }
   });
 })();
