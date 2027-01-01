@@ -237,7 +237,7 @@ class CognitiveMemoryTests(unittest.TestCase):
                 content="Different content", provenance={"source": "test"},
             )
 
-    def test_schema_upgrades_v1_to_v5_idempotently(self):
+    def test_schema_upgrades_v1_to_v6_idempotently(self):
         with self.memory._session() as db:
             db.execute("DROP TRIGGER trg_cognitive_links_validate_insert")
             db.execute("DELETE FROM cognitive_schema WHERE version >= 2")
@@ -253,14 +253,14 @@ class CognitiveMemoryTests(unittest.TestCase):
                 "SELECT 1 FROM sqlite_master WHERE type='trigger' "
                 "AND name='trg_cognitive_links_validate_insert'"
             ).fetchone()
-        self.assertEqual(versions, [1, 2, 3, 4, 5])
+        self.assertEqual(versions, [1, 2, 3, 4, 5, 6])
         self.assertIsNotNone(trigger)
 
     def test_schema_initialization_is_idempotent(self):
         CognitiveMemory(self.path, owner_id="alice")
         with self.memory._session() as db:
             versions = db.execute("SELECT version FROM cognitive_schema").fetchall()
-        self.assertEqual([row[0] for row in versions], [1, 2, 3, 4, 5])
+        self.assertEqual([row[0] for row in versions], [1, 2, 3, 4, 5, 6])
 
 
     def test_project_scope_includes_global_and_matching_candidates_only(self):
