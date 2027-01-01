@@ -85,7 +85,7 @@ ReasoningBank-подобный подход означает извлечени�
 
 ## 3. Retrieval
 
-Гибридный pipeline: sparse keyword + dense semantic + graph/relational traversal. Retrieval обязан учитывать scope, тип памяти, временную актуальность, provenance и доверие. Cognitive candidates могут быть global или привязаны к project; retrieval в активном проекте включает global и текущий project, но исключает соседние проекты. Supersession не должна менять lifecycle кандидатов из другого project scope.
+Гибридный pipeline: sparse keyword/BM25 + dense semantic cosine + graph/relational traversal. Dense cache keyed by owner/candidate/model/fingerprint, refreshed asynchronously in bounded batches and deleted with its candidate. Retrieval обязан учитывать scope, тип памяти, временную актуальность, provenance и доверие. Cognitive candidates могут быть global или привязаны к project; retrieval в активном проекте включает global и текущий project, но исключает соседние проекты. Supersession не должна менять lifecycle кандидатов из другого project scope.
 
 Стартовая формула для экспериментов:
 
@@ -226,7 +226,7 @@ Security/operations:
 | Решение | Преимущества | Цена/риск | Политика |
 |---|---|---|---|
 | SQLite + FTS5 | Уже используется, локально, просто, транзакционно | Ограничения на конкурентную нагрузку и масштабирование | Предпочтительный стартовый backend |
-| Dense vectors | Семантический recall | Модель эмбеддингов, индекс/кеш, latency | Использовать существующий Ollama embedding path |
+| Dense vectors | Семантический recall | Модель эмбеддингов, индекс/кеш, latency | Реализован owner/model/fingerprint cache на существующем Ollama embedding path; веса fusion требуют benchmark calibration |
 | Graph в SQLite/relational | Отношения и traversal без нового сервиса | Сложнее запросы и схема | Сначала проверить достаточность relational graph |
 | Отдельный graph DB / vector DB | Масштабирование специализированных запросов | Операционная сложность, синхронизация, lock-in | Только после измерений |
 | Scaffold learning | Быстро, прозрачно, обратимо | Не меняет базовые веса | Первый обучающий контур |
