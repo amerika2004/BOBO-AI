@@ -60,6 +60,7 @@ def cognitive_memory_context(store, query, budget=700):
             break
     return header + "\n".join(lines) if lines else ""
 
+
 def chat_context(store, query, conversation_id, client=None, *, embedding_client=None, project_root=None):
     """Use durable records and optional local project sources, never past dialogue excerpts."""
     session = getattr(store, "_session", None)
