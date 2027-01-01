@@ -907,11 +907,16 @@ def make_handler(
                         length = int(self.headers.get("Content-Length", "0"))
                         if not 44 < length <= 1_920_044:
                             raise ValueError("Недопустимый размер записи")
-                        text = web_service.transcribe(self.rfile.read(length))
+                        text = web_service.transcribe(
+                            self.rfile.read(length), self.headers.get("X-Bobo-Language", "ru")
+                        )
                         self._send_json(200, {"text": text})
                     else:
                         payload = self._read_json()
-                        audio = web_service.synthesize(payload.get("text"))
+                        audio = web_service.synthesize(
+                            payload.get("text"),
+                            payload.get("language", self.headers.get("X-Bobo-Language", "ru")),
+                        )
                         self.send_response(200)
                         self.send_header("Content-Type", "audio/wav")
                         self.send_header("Content-Length", str(len(audio)))
