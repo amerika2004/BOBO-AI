@@ -72,7 +72,10 @@ def _index_cognitive(memory, client, model, key, pending):
                          len(vector), memory._now()),
                     )
                     indexed += 1
-    except (OSError, ValueError, RuntimeError, sqlite3.Error, TypeError, AttributeError, KeyError):
+    except (
+        OSError, ValueError, RuntimeError, sqlite3.Error,
+        TypeError, AttributeError, KeyError,
+    ):
         with _LOCK:
             _RETRY_AFTER[key] = time.monotonic() + 300
         return 0
@@ -186,7 +189,9 @@ def cognitive_semantic_scores(memory, client, query, *, project=None):
             for candidate_id, vector in valid.items()
             if len(vector) == len(query_vector)
         }
-    except (OSError, ValueError, RuntimeError, TypeError, AttributeError, KeyError):
+    except (
+        OSError, ValueError, RuntimeError, TypeError, AttributeError, KeyError,
+    ):
         return {}
 
 
