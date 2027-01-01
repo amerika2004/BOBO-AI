@@ -71,11 +71,11 @@ class ReplayEvaluationTests(unittest.TestCase):
                     "failed-candidate",
                     "candidate",
                     [ReplayCase("case", "input", "candidate:input")],
-                    replay=lambda candidate, value: (
-                        replay_result if replay_result is not None else f"{candidate}:{value}"
+                    replay=lambda candidate, value, expected=replay_result: (
+                        expected if expected is not None else f"{candidate}:{value}"
                     ),
-                    regression=lambda: regression_result,
-                    independent_review=lambda candidate, outcomes: review_result,
+                    regression=lambda result=regression_result: result,
+                    independent_review=lambda candidate, outcomes, result=review_result: result,
                     reviewer_id="critic-v1",
                 )
                 self.assertFalse(
