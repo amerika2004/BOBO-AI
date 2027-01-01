@@ -424,7 +424,7 @@ class CognitiveMemory:
                 )
             evidence = db.execute(
                 "SELECT artifact_hash,evaluator_version,replay_passed,regression_passed,"
-                "independent_review_passed,artifact_json FROM cognitive_evaluations "
+                "independent_review_passed,artifact_json,expires_at FROM cognitive_evaluations "
                 "WHERE artifact_id=? AND owner_id=? AND candidate_id=?",
                 (artifact_id, self.owner_id, candidate_id),
             ).fetchone()
@@ -444,6 +444,7 @@ class CognitiveMemory:
                 "evaluator_version": evidence["evaluator_version"],
                 "reviewer_id": artifact.get("reviewer_id"),
                 "candidate_hash": artifact.get("candidate_hash"),
+                "expires_at": evidence["expires_at"],
             }
             db.execute(
                 "UPDATE cognitive_candidates SET state='validated',validation_json=?,updated_at=? "
