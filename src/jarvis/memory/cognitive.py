@@ -168,7 +168,8 @@ class CognitiveMemory:
             raise CognitiveMemoryError("event_type is required")
         if not isinstance(occurred_at, str) or not occurred_at.strip():
             raise CognitiveMemoryError("occurred_at is required")
-        if not isinstance(trust, (int, float)) or isinstance(trust, bool) or not math.isfinite(trust) or not 0 <= trust <= 1:
+        if (not isinstance(trust, (int, float)) or isinstance(trust, bool)
+                or not math.isfinite(trust) or not 0 <= trust <= 1):
             raise CognitiveMemoryError("trust must be a finite number between 0 and 1")
         if not isinstance(payload, dict) or not isinstance(provenance, dict):
             raise CognitiveMemoryError("payload and provenance must be objects")
@@ -188,7 +189,7 @@ class CognitiveMemory:
     def create_candidate(self, candidate_id: str, *, kind: str, title: str,
                          content: str, provenance: dict[str, Any],
                          confidence: float = 0.5) -> str:
-        if kind not in CANDIDATE_KINDS:
+        if not isinstance(kind, str) or kind not in CANDIDATE_KINDS:
             raise CognitiveMemoryError("unsupported candidate kind")
         if not isinstance(candidate_id, str) or not candidate_id.strip():
             raise CognitiveMemoryError("candidate id is required")
@@ -226,7 +227,9 @@ class CognitiveMemory:
                 or any(not isinstance(ref, str) or not ref.strip() for ref in refs)
                 or len(set(refs)) != len(refs)
                 or not isinstance(evidence.evaluator, str) or not evidence.evaluator.strip()):
-            raise CognitiveMemoryError("promotion requires replay, regression, independent review and unique evidence references")
+            raise CognitiveMemoryError(
+                "promotion requires replay, regression, independent review and unique evidence references"
+            )
         now = self._now()
         validation = {
             "replay_passed": evidence.replay_passed,
@@ -284,7 +287,7 @@ class CognitiveMemory:
             raise CognitiveMemoryError("target candidate id is required")
         if source_id == target_id:
             raise CognitiveMemoryError("a candidate cannot link to itself")
-        if relation not in allowed_relations:
+        if not isinstance(relation, str) or relation not in allowed_relations:
             raise CognitiveMemoryError("unsupported cognitive relationship")
         now = self._now()
         with self._session() as db:
@@ -319,7 +322,8 @@ class CognitiveMemory:
                 (self.owner_id, candidate_id, candidate_id),
             ).fetchall()
         return [dict(row) for row in rows]
-\n    def verify_audit_chain(self) -> bool:
+
+    def verify_audit_chain(self) -> bool:
         with self._session() as db:
             rows = db.execute(
                 "SELECT event,subject_id,details_json,previous_hash,event_hash,created_at "
