@@ -68,7 +68,7 @@ def warmup():
 
 
 def transcribe(data, language='ru'):
-    if language not in STT_LANGUAGES:
+    if not isinstance(language, str) or language not in STT_LANGUAGES:
         raise ValueError('unsupported_speech_language')
     import numpy as np
     try:
@@ -90,7 +90,7 @@ def transcribe(data, language='ru'):
 
 
 def synthesize(text, language='ru'):
-    if language not in TTS_LANGUAGES:
+    if not isinstance(language, str) or language not in TTS_LANGUAGES:
         raise ValueError('tts_language_unsupported')
     if not isinstance(text, str) or not text.strip() or len(text) > 600:
         raise ValueError("Текст озвучки должен содержать до 600 символов")
