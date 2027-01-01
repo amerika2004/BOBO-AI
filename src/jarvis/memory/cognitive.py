@@ -523,7 +523,11 @@ class CognitiveMemory:
                     "via_relation": None,
                 }
             if graph_expansion and ranked:
-                seeds = tuple(ranked)
+                seed_rows = sorted(
+                    ranked.values(),
+                    key=lambda item: (-item["retrieval_score"], item["id"]),
+                )[:min(limit, 50)]
+                seeds = tuple(item["id"] for item in seed_rows)
                 placeholders = ",".join("?" for _ in seeds)
                 links = db.execute(
                     "SELECT l.source_id,l.target_id,l.relation,c.id,c.kind,c.title,c.content,"
