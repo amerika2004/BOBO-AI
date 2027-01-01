@@ -5,6 +5,8 @@ counts rows by owner and category so a later migration can be planned safely.
 """
 from __future__ import annotations
 
+import argparse
+import json
 import sqlite3
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -219,3 +221,20 @@ def inspect_legacy_database(path: str | Path) -> MigrationDryRun:
         return MigrationDryRun(present, tuple(counts), tuple(dict.fromkeys(warnings)))
     finally:
         connection.close()
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Run the read-only migration inventory from the command line."""
+    parser = argparse.ArgumentParser(description="Read-only BoboAI memory migration inventory")
+    parser.add_argument("database", type=Path, help="Path to the existing BoboAI SQLite database")
+    args = parser.parse_args(argv)
+    try:
+        report = inspect_legacy_database(args.database)
+    except MemoryMigrationError as exc:
+        parser.exit(2, f"Migration inventory failed: {exc}\\n")
+    print(json.dumps(report.to_dict(), ensure_ascii=False, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
