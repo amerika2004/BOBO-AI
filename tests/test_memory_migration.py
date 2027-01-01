@@ -40,7 +40,7 @@ class MemoryMigrationDryRunTests(unittest.TestCase):
             after = path.read_bytes()
 
             self.assertEqual(before, after)
-            self.assertEqual(report.total_rows, 7)
+            self.assertEqual(report.total_rows, 8)
             self.assertIn("memories", report.tables)
             self.assertEqual(
                 sum(item.count for item in report.counts
