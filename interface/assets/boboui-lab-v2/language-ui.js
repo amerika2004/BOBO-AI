@@ -142,6 +142,17 @@
       max_quality:"Максимальное качество · Qwen3 Coder 30B",
       context_plugins:"Плагины контекста",
       apply:"Применить",
+      general_context:"Общий контекст",
+      open_navigation:"Открыть навигацию",
+      navigation:"Навигация",
+      chat_history:"История чатов",
+      dialog_messages:"Сообщения диалога",
+      profile_settings:"Настройки профиля",
+      checking_connection:"Проверяю подключение…",
+      shift_enter_hint:"Shift + Enter — новая строка",
+      voice_device_note:"Выбор применяется после перезапуска голосового BoboAI",
+      progress_accessible:"Этап обработки",
+      register:"Создать учётную запись",
       title_device:'Устройство', title_learning:'Обучение', title_vision:'Зрение'
     },
     en: {
@@ -286,6 +297,17 @@
       max_quality:"Maximum quality · Qwen3 Coder 30B",
       context_plugins:"Context plugins",
       apply:"Apply",
+      general_context:"General context",
+      open_navigation:"Open navigation",
+      navigation:"Navigation",
+      chat_history:"Chat history",
+      dialog_messages:"Conversation messages",
+      profile_settings:"Profile settings",
+      checking_connection:"Checking connection…",
+      shift_enter_hint:"Shift + Enter — new line",
+      voice_device_note:"The selection takes effect after restarting BoboAI voice",
+      progress_accessible:"Processing stage",
+      register:"Create account",
       title_device:'Device', title_learning:'Learning', title_vision:'Vision'
     },
     ka: {
@@ -430,6 +452,17 @@
       max_quality:"მაქსიმალური ხარისხი · Qwen3 Coder 30B",
       context_plugins:"კონტექსტის პლაგინები",
       apply:"გამოყენება",
+      general_context:"ზოგადი კონტექსტი",
+      open_navigation:"ნავიგაციის გახსნა",
+      navigation:"ნავიგაცია",
+      chat_history:"ჩატების ისტორია",
+      dialog_messages:"დიალოგის შეტყობინებები",
+      profile_settings:"პროფილის პარამეტრები",
+      checking_connection:"კავშირის შემოწმება…",
+      shift_enter_hint:"Shift + Enter — ახალი ხაზი",
+      voice_device_note:"არჩევანი ძალაში შევა BoboAI-ის ხმოვანი რეჟიმის გადატვირთვის შემდეგ",
+      progress_accessible:"დამუშავების ეტაპი",
+      register:"ანგარიშის შექმნა",
       title_device:'მოწყობილობა', title_learning:'სწავლა', title_vision:'ხედვა'
     }
   };
