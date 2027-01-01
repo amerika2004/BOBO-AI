@@ -136,6 +136,11 @@ TaskStep теперь содержит depends_on — ограниченный �
 
 Планировщик по-прежнему выполняет шаги последовательно; это изменение вводит граф зависимостей и фильтрацию контекста, но не параллельное выполнение. Добавлены тесты графа, обратной совместимости, валидации AgentContext и выборочной передачи контекста. GitHub Actions run #196 на Windows/Python 3.12 прошёл: Ruff, 224 unit-теста (25 optional voice tests skipped из-за отсутствия sounddevice) и PowerShell parsing. Локальная проверка пользователя отдельно не выполнялась.
 
+
+## Task Evidence / Artifact lifecycle — 2027-01-01 (ветка feat/task-evidence-artifacts)
+
+Добавлены versioned TaskEvidence и TaskArtifact contracts (schema v1), owner-scoped SQLite metadata tables и SHA-256 payload integrity. Успешные research steps сохраняют source URL/title/content hash; analyze/write/research outputs сохраняются в content-addressed Markdown artifacts рядом с пользовательской SQLite data directory, а metadata и AgentResult фиксируются атомарно с переходом шага в completed. API предоставляет owner-scoped чтение evidence/artifact/result metadata и скачивание artifact с повторной проверкой размера и SHA-256. Добавлены unit/API tests для persistence, idempotency, owner isolation, corruption detection, download и atomic rollback. CI для этой ветки ещё не запускался; actual file diffs/test command reports пока не интегрированы как отдельные artifact kinds.
+
 ## Task Lease / Heartbeat — 2027-01-01 (реализация в ветке)
 
 Добавлен durable lease слой в существующий SQLite task store:
