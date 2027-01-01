@@ -1537,10 +1537,16 @@ def make_handler(
                                 max_rounds=coding.CODING_TOOL_ROUNDS,
                                 conversation_id=conversation_id,
                             )
-                            tool_events.append(coding.review_engineering_task(
+                            review_event = coding.review_engineering_task(
                                 lambda: model_router.provider("reviewer"),
                                 payload["message"], reply, tool_events,
-                            ))
+                            )
+                            tool_events.append(review_event)
+                            gate_notice = coding.completion_gate_notice(
+                                tool_events, response_language
+                            )
+                            if gate_notice:
+                                reply = (reply + "\\n\\n" + gate_notice).strip()
                     except OllamaError as exc:
                         try:
                             task_execution.finish_engineering_task(
@@ -1695,6 +1701,10 @@ def make_handler(
                         message, reply, tool_events,
                     )
                     tool_events.append(review_event)
+                    gate_notice = coding.completion_gate_notice(tool_events, response_language)
+                    if gate_notice:
+                        reply = (reply + "\\n\\n" + gate_notice).strip()
+                        emit({"type": "token", "text": "\\n\\n" + gate_notice})
                     task_execution.record_engineering_progress(
                         self.user_memory, engineering_task.id, reply, tool_events,
                         agent_id=engineering_agent_id, lease_token=engineering_lease_token,
