@@ -61,7 +61,7 @@
 
 ## Что ещё предстоит
 
-1. Durable engineering workflow: контракты TaskPlan, TaskStep и AgentResult теперь типизированы и версионируются schema v1; интеграция AgentResult в handoff/persistence, зависимости, состояния каждого шага, артефакты и evidence ещё предстоят.
+1. Durable engineering workflow: TaskPlan schema v1 теперь сохраняется отдельным SQLite envelope атомарно с упорядоченными task_steps; интеграция AgentResult в handoff/persistence, зависимости, leases/heartbeats, артефакты и evidence ещё предстоят.
 2. Безопасное возобновление: классификация уже выполненных действий, идемпотентность, защита от повторения side effects.
 3. Независимая проверка: reviewer, критерии приёмки, привязка тестов и результатов к шагам.
 4. Repository intelligence: символы, импорты, граф зависимостей, точечный выбор тестов, инвалидация по содержимому.
@@ -108,4 +108,9 @@
 - `AgentResult` задаёт статусы success/failed/blocked/needs_approval, ограниченные summary, evidence, artifacts, tests и risks; поддерживает JSON round-trip.
 - `planning.create_plan` валидирует ответ модели через TaskPlan до создания задачи и сохранения шагов. Существующий формат SQLite и чтение legacy step rows сохранены.
 
-Граница реализации: полный TaskPlan пока не хранится отдельной записью в SQLite; шаги по-прежнему сохраняются отдельными строками. AgentResult — готовый проверяемый контракт, но ещё не подключён к фактической передаче результатов между агентами. Зависимости, evidence с content hash и lifecycle handoff остаются следующими этапами. GitHub Actions run #162 для PR #3 успешно выполнил Ruff, 203 unit-теста и PowerShell parsing. Это подтверждает CI на Windows/Python 3.12. Отдельный локальный Windows-прогон пользователя после этой ревизии ещё не выполнялся.
+Граница реализации: TaskPlan теперь сохраняется в отдельной таблице task_plans вместе с schema_version и JSON payload; set_plan атомарно записывает envelope и упорядоченные pending steps в task_steps. get_plan проверяет payload и совпадение версии в колонке. Legacy step-only задачи остаются читаемыми и возвращают None из get_plan. AgentResult — готовый проверяемый контракт, но ещё не подключён к фактической передаче результатов между агентами. Зависимости, leases/heartbeats, evidence с content hash и lifecycle handoff остаются следующими этапами. Новый increment ожидает CI; локальный Windows-прогон не заявляется.
+
+
+## Durable TaskPlan persistence — следующий increment
+
+В `src/jarvis/task_execution.py` добавлены `set_plan` и `get_plan`. `set_plan` проверяет TaskPlan через контрактную схему и в одной SQLite-транзакции сохраняет полный JSON envelope в `task_plans` и соответствующие шаги в `task_steps`. Повторная запись плана/шагов запрещена. `get_plan` повторно валидирует JSON и сверяет schema_version из payload с колонкой таблицы. Старые задачи, где есть только task_steps, не мигрируются автоматически и возвращают `None` из `get_plan`. Новые изменения ожидают CI-проверку.
