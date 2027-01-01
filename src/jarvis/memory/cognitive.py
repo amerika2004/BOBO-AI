@@ -503,6 +503,37 @@ class CognitiveMemory:
             self._audit(db, "candidate.superseded", superseded_id, details, now)
         return {"id": superseded_id, "state": "superseded"}
 
+    def forget_candidate(self, candidate_id: str, *, reason: str) -> dict[str, Any]:
+        """Hard-delete an owned candidate and its graph edges, retaining a minimal audit event."""
+        if not isinstance(candidate_id, str) or not candidate_id.strip():
+            raise CognitiveMemoryError("candidate id is required")
+        if not isinstance(reason, str) or not reason.strip():
+            raise CognitiveMemoryError("a forget reason is required")
+        now = self._now()
+        reason_digest = hashlib.sha256(reason.strip().encode("utf-8")).hexdigest()
+        with self._session() as db:
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute(
+                "SELECT id FROM cognitive_candidates WHERE id=? AND owner_id=?",
+                (candidate_id, self.owner_id),
+            ).fetchone()
+            if row is None:
+                raise CognitiveMemoryError("candidate not found")
+            links = db.execute(
+                "DELETE FROM cognitive_links WHERE owner_id=? "
+                "AND (source_id=? OR target_id=?)",
+                (self.owner_id, candidate_id, candidate_id),
+            ).rowcount
+            db.execute(
+                "DELETE FROM cognitive_candidates WHERE id=? AND owner_id=?",
+                (candidate_id, self.owner_id),
+            )
+            self._audit(
+                db, "candidate.forgotten", candidate_id,
+                {"reason_sha256": reason_digest, "links_deleted": links}, now,
+            )
+        return {"id": candidate_id, "state": "forgotten", "links_deleted": links}
+
     def list_candidates(self, state: str | None = None, *,
                         limit: int = 100) -> list[dict[str, Any]]:
         if state is not None and state not in CANDIDATE_STATES:
