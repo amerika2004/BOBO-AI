@@ -38,7 +38,7 @@ def consolidate(store: MemoryStore) -> None:
         if task.status != "completed" or not task.completed_at:
             continue
         steps = task_execution.get_steps(store, task.id)
-        episode_id = _stable_id(cognitive.owner_id, "task", task.id)
+        episode_id = _stable_id(cognitive.owner_id, "task", f"{task.id}:{task.completed_at}")
         cognitive.record_episode(
             episode_id,
             event_type="task.completed",
