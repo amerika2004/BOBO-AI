@@ -148,4 +148,4 @@ TaskStep теперь содержит depends_on — ограниченный �
 - recover_expired_leases и повторный claim переводят истёкшую running-задачу и её running steps в blocked. Потенциально выполненные side effects автоматически не повторяются: требуется проверка и явное разрешение.
 - Release с blocked/pending не оставляет шаги в running; устаревший токен не может освободить аренду.
 
-Добавлено 8 unit-тестов на конкурентный claim, owner/agent/token fencing, heartbeat, истечение, recovery, отсутствие автоматического stealing и release. Проверки GitHub Actions и локальный Windows прогон для этой ветки пока не заявляются.
+Добавлено 10 unit-тестов на конкурентный claim, owner/agent/token fencing, heartbeat, истечение, recovery, legacy running tasks и release. Для долгих плановых шагов включён keepalive thread.  Проверки GitHub Actions и локальный Windows прогон для этой ветки пока не заявляются.
