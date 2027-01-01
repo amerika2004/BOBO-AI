@@ -20,12 +20,21 @@ LANGUAGE_NAMES = {
 
 
 def resolve_language(preferences, device_language=None):
-    """Resolve an account language preference against the current browser locale."""
+    """Resolve an account preference against ordered browser/device locales.
+
+    A list follows navigator.languages order. A single string remains supported
+    for older clients. Unsupported leading locales must not hide a supported
+    fallback later in the device's preferred-language list.
+    """
     selected = preferences.get("language", "device")
     if selected != "device":
         return selected
-    if isinstance(device_language, str):
-        base = device_language.strip().replace("_", "-").split("-", 1)[0].lower()
+
+    candidates = device_language if isinstance(device_language, (list, tuple)) else [device_language]
+    for candidate in candidates[:10]:
+        if not isinstance(candidate, str) or len(candidate) > 35:
+            continue
+        base = candidate.strip().replace("_", "-").split("-", 1)[0].lower()
         if base in LANGUAGE_NAMES:
             return base
     return "en"
