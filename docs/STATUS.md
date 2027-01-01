@@ -192,3 +192,6 @@ GitHub Actions run #478 прошёл: JavaScript syntax, Ruff, 277 unit tests (2
 ### Git diff completeness hardening — 2027-01-01
 
 Engineering review diff now compares the full working tree against HEAD (staged + unstaged), includes non-ignored untracked UTF-8 text files and records SHA-256 content hashes. Binary, oversized, unreadable, symlink/escaping, invalid-path or over-limit untracked changes mark the diff truncated so the independent reviewer fails closed. Explicit staged-only mode also reports an incomplete diff when untracked files are present. GitHub Actions run #479 passed the combined evidence/localization branch (280 tests, 25 optional voice tests skipped); run #483 validates this additional hardening.
+
+
+Engineering completion now requires a successful complete `git_diff` snapshot even when the task is read-only or no changes are expected. An empty non-truncated diff is accepted as proof of no modifications; missing, failed or truncated snapshots block completion. The Coding Mode prompt explicitly requires this final snapshot.
