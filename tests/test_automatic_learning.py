@@ -1,7 +1,7 @@
+import json
 import tempfile
 import unittest
 from pathlib import Path
-import json
 from types import SimpleNamespace
 
 from jarvis import automatic_learning, learning, task_execution
