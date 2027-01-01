@@ -1,6 +1,8 @@
 import tempfile
+import threading
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from jarvis.memory.context import chat_context
 from jarvis.memory.project_index import refresh, search, source_context
@@ -41,6 +43,22 @@ class ProjectIndexTests(unittest.TestCase):
         other = store.create_conversation("Other")
         self.assertNotIn("store.py:", chat_context(store, "memory", other, project_root=self.root))
         self.assertNotIn("store.py:", chat_context(store, "memory", current))
+
+    def test_chat_project_refresh_runs_in_background(self):
+        started = threading.Event()
+        release = threading.Event()
+
+        def slow_refresh(*args, **kwargs):
+            started.set()
+            release.wait(1)
+
+        with patch("jarvis.memory.project_index.refresh", side_effect=slow_refresh):
+            result = source_context(
+                self.root, self.index, "memory", refresh_async=True
+            )
+            self.assertEqual(result, "")
+            self.assertTrue(started.wait(0.5))
+            release.set()
 
     def test_context_bounded(self):
         self.assertLessEqual(len(source_context(self.root, self.index, "memory", 400)), 400)
