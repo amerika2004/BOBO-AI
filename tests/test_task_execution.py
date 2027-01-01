@@ -144,9 +144,23 @@ class TaskExecutionTests(unittest.TestCase):
                 }),
             )
 
-        self.assertEqual(len(execution.get_agent_results(self.store, task.id)), 2)
-        filtered = execution.get_agent_results(self.store, task.id, "reviewer")
-        self.assertEqual([record["result"].agent_id for record in filtered], ["reviewer"])
+        execution.record_agent_result(
+            self.store,
+            AgentResult.from_dict({
+                "schema_version": 1,
+                "task_id": task.id,
+                "agent_id": "researcher",
+                "status": "success",
+                "summary": "researcher follow-up",
+            }),
+        )
+        self.assertEqual(len(execution.get_agent_results(self.store, task.id)), 3)
+        filtered = execution.get_agent_results(self.store, task.id, "researcher")
+        self.assertEqual(len(filtered), 2)
+        self.assertEqual(
+            [record["result"].summary for record in filtered],
+            ["researcher completed", "researcher follow-up"],
+        )
 
     def test_agent_result_storage_rejects_unknown_and_unowned_tasks(self):
         unknown = AgentResult.from_dict({
