@@ -7,10 +7,13 @@ from dataclasses import asdict
 
 from jarvis import intent, learning, research_analysis, task_execution
 
+PLAN_SCHEMA_VERSION = 1
 _KINDS = {"research", "analyze", "write"}
 
 
 def requested_goal(text):
+    if not isinstance(text, str):
+        return None
     match = re.fullmatch(r"\s*выполни\s+задачу\s*[:—-]\s*(.+)", text, re.IGNORECASE | re.DOTALL)
     return match.group(1).strip() if match else None
 
@@ -43,11 +46,39 @@ def validate_plan(plan):
     if not isinstance(steps, list) or not 1 <= len(steps) <= 6:
         raise ValueError("Expected one to six steps")
     for step in steps:
-        if (not isinstance(step, dict) or set(step) != {"kind", "instruction"}
-                or step["kind"] not in _KINDS or not isinstance(step["instruction"], str)
-                or not 1 <= len(step["instruction"].strip()) <= 1000):
+        if not isinstance(step, dict) or set(step) != {"kind", "instruction"}:
+            raise ValueError("Invalid plan step")
+        kind = step["kind"]
+        instruction = step["instruction"]
+        if (not isinstance(kind, str) or kind not in _KINDS
+                or not isinstance(instruction, str)
+                or not 1 <= len(instruction.strip()) <= 1000):
             raise ValueError("Invalid plan step")
     return steps
+
+
+def serialize_step(step):
+    """Persist a plan step in a versioned envelope."""
+    validated = validate_plan({"steps": [step]})[0]
+    return json.dumps(
+        {"schema_version": PLAN_SCHEMA_VERSION, "step": validated},
+        ensure_ascii=False,
+    )
+
+
+def deserialize_step(value):
+    """Read a versioned step while retaining compatibility with legacy rows."""
+    try:
+        payload = json.loads(value)
+    except (TypeError, json.JSONDecodeError) as exc:
+        raise ValueError("Invalid stored plan step") from exc
+    if isinstance(payload, dict) and "schema_version" in payload:
+        if set(payload) != {"schema_version", "step"}:
+            raise ValueError("Invalid versioned plan step")
+        if payload["schema_version"] != PLAN_SCHEMA_VERSION:
+            raise ValueError("Unsupported plan schema version")
+        payload = payload["step"]
+    return validate_plan({"steps": [payload]})[0]
 
 
 def create_plan(store, client, goal):
@@ -62,7 +93,7 @@ def create_plan(store, client, goal):
         {"role": "user", "content": goal}], PLAN_SCHEMA, response_tokens=1024)
     steps = validate_plan(plan)
     task = store.create_task(goal[:120], goal)
-    task_execution.set_steps(store, task.id, [json.dumps(step, ensure_ascii=False) for step in steps])
+    task_execution.set_steps(store, task.id, [serialize_step(step) for step in steps])
     return task
 
 
@@ -73,7 +104,7 @@ def execute_plan(store, task_id, client, researcher):
     if not task_execution.get_steps(store, task_id):
         raise ValueError("Task has no planned steps")
     def execute(instruction):
-        step = validate_plan({"steps": [json.loads(instruction)]})[0]
+        step = deserialize_step(instruction)
         if step["kind"] == "research":
             _, pages = researcher.research(step["instruction"], limit=3)
             for page in pages:
