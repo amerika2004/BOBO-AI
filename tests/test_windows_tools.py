@@ -93,6 +93,42 @@ class WindowsFileToolTests(unittest.TestCase):
                 )
             self.assertEqual(source.read_text(encoding="utf-8"), "VALUE = 9\n")
 
+    def test_new_project_source_file_is_created_without_overwriting(self):
+        with tempfile.TemporaryDirectory() as root_dir:
+            root = Path(root_dir)
+            tools = WindowsTools([root])
+            target = root / "index.html"
+
+            preview = tools.validate_new_text_file(str(target), "<h1>Hello</h1>")
+            self.assertFalse(target.exists())
+            self.assertEqual(preview["new_size_bytes"], len("<h1>Hello</h1>".encode("utf-8")))
+
+            result = tools.create_text_file(str(target), "<h1>Hello</h1>")
+            self.assertEqual(result["path"], str(target.resolve()))
+            self.assertEqual(target.read_text(encoding="utf-8"), "<h1>Hello</h1>")
+
+            with self.assertRaises(WindowsToolError):
+                tools.create_text_file(str(target), "<h1>Overwrite</h1>")
+            self.assertEqual(target.read_text(encoding="utf-8"), "<h1>Hello</h1>")
+
+    def test_new_project_file_rejects_unsupported_extension_and_outside_root(self):
+        with tempfile.TemporaryDirectory() as root_dir, tempfile.TemporaryDirectory() as outside_dir:
+            root = Path(root_dir)
+            tools = WindowsTools([root])
+            with self.assertRaises(WindowsToolError):
+                tools.validate_new_text_file(str(root / "payload.exe"), "not allowed")
+            with self.assertRaises(WindowsToolError):
+                tools.validate_new_text_file(str(Path(outside_dir) / "index.html"), "<h1>x</h1>")
+
+    def test_new_project_file_requires_existing_parent_and_respects_size_limit(self):
+        with tempfile.TemporaryDirectory() as root_dir:
+            root = Path(root_dir)
+            tools = WindowsTools([root])
+            with self.assertRaises(WindowsToolError):
+                tools.validate_new_text_file(str(root / "missing" / "index.html"), "<h1>x</h1>")
+            with self.assertRaises(WindowsToolError):
+                tools.validate_new_text_file(str(root / "large.html"), "x" * 65_537)
+
     def test_process_listing_uses_tasklist_without_shell(self):
         result = SimpleNamespace(
             returncode=0,
