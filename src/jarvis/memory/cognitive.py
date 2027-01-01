@@ -302,6 +302,15 @@ class CognitiveMemory:
                         WHERE owner_id=old.owner_id AND candidate_id=old.id;
                     END
                 """)
+                db.execute("""
+                    CREATE TRIGGER IF NOT EXISTS trg_cognitive_candidate_vectors_inactive
+                    AFTER UPDATE OF state ON cognitive_candidates
+                    WHEN NEW.state <> 'promoted'
+                    BEGIN
+                        DELETE FROM cognitive_candidate_vectors
+                        WHERE owner_id=NEW.owner_id AND candidate_id=NEW.id;
+                    END
+                """)
                 db.execute(
                     "INSERT INTO cognitive_schema(version, applied_at) VALUES (?, ?)",
                     (6, now),
