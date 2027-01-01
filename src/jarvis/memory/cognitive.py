@@ -765,6 +765,7 @@ class CognitiveMemory:
             not isinstance(project, str) or not project.strip()
         ):
             raise CognitiveMemoryError("project must be a non-empty string or None")
+        project = project.strip() if isinstance(project, str) else None
         if not self._schema_available:
             return []
         stop_words = {
