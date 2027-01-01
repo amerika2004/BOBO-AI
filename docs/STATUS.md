@@ -148,6 +148,6 @@ TaskStep теперь содержит depends_on — ограниченный �
 - recover_expired_leases и повторный claim переводят истёкшую задачу и все её незавершённые steps в blocked. Потенциально выполненные side effects автоматически не повторяются: требуется проверка и явное разрешение.
 - Release разрешает только blocked/completed: pending без review запрещён; устаревший токен не может освободить аренду.
 
-Добавлено 13 unit-тестов на конкурентный claim, owner/agent/token fencing, heartbeat, истечение, recovery, legacy running tasks и release. Для долгих плановых шагов включён keepalive thread.  Проверки GitHub Actions и локальный Windows прогон для этой ветки пока не заявляются.
+Добавлено 14 unit-тестов на конкурентный claim, owner/agent/token fencing, heartbeat, истечение, recovery, legacy running tasks и release. Для долгих плановых шагов включён keepalive thread.  Проверки GitHub Actions и локальный Windows прогон для этой ветки пока не заявляются.
 
 Дополнительно подключён тот же lease/fencing к инженерному coding lifecycle: begin_engineering_task захватывает lease; streaming checkpoints и finish требуют точный agent/token; старые running tasks без lease блокируются для review, а активные lease другого процесса не прерываются. Для non-stream и streaming coding chat запущен keepalive heartbeat на время модели/tool loop; tool checkpoints также продлевают аренду.
