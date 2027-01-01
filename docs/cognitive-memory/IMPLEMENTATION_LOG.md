@@ -14,9 +14,11 @@
 
 **Проверки:** diff просмотрен через GitHub. Локальные Ruff/unit tests и CI для текущего head SHA пока не получены; PASS не заявляется.
 
-**Остаточные риски:** cognitive store пока не доступен через API/UI; draft candidates не имеют полноценного review lifecycle; task episode capture пока ограничен completed tasks; worker и legacy input tables работают параллельно. Не выполнена миграция уже сохранённых пользовательских memories.
+**Дополнительно:** добавлены owner-scoped `GET /cognitive-memory/episodes` и `GET /cognitive-memory/candidates` с bounded limit и разбором provenance/validation JSON.
 
-**Следующий этап:** добавить owner-scoped read API и тесты HTTP scope; затем атомарный review/transition service и migration runner с dry-run.
+**Остаточные риски:** UI и полноценный review lifecycle ещё не подключены; task episode capture пока ограничен completed tasks; worker и legacy input tables работают параллельно. Не выполнена миграция уже сохранённых пользовательских memories.
+
+**Следующий этап:** добавить UI и HTTP owner-scope tests; затем атомарный review/transition service и migration runner с dry-run.
 
 ---
 
