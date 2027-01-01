@@ -155,6 +155,15 @@
 - Добавлены тесты графа зависимостей, legacy compatibility, ownership/position validation и выборочной передачи контекста.
 - GitHub Actions run #196: Ruff, 224 unit-теста (25 optional voice tests skipped) и PowerShell parsing прошли на Windows/Python 3.12.
 
+
+## 2027-01-01 — Task Monitor UI (ветка feat/task-monitor-ui)
+
+- В разделе «Задачи» добавлена панель активных и заблокированных инженерных процессов.
+- Отображаются владелец-агент, heartbeat/expiry lease, статусы и прогресс сохранённых шагов; fencing token не раскрывается.
+- Добавлено автообновление раз в 5 секунд только при открытом разделе задач и ручная кнопка обновления.
+- Истёкшие аренды требуют ручной проверки; UI не выполняет автоматический повтор side effects.
+- CI и ручной браузерный E2E ещё не подтверждены.
+
 ## 2027-01-01 — Task Lease / Heartbeat
 
 - Добавлена таблица task_leases в существующий SQLite store: owner, agent, fencing token, heartbeat и expiry.
