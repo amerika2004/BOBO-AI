@@ -135,3 +135,17 @@ TaskStep теперь содержит depends_on — ограниченный �
 Добавлен AgentContext schema v1: task_id, цель, позиция текущего шага, TaskStep и строго проверенные AgentResult от объявленных зависимостей. AgentResult связывается с позицией шага через необязательное поле step_position, поэтому старые записи остаются читаемыми. Planner передаёт агенту только успешные типизированные результаты указанных зависимостей; нерелевантные результаты не попадают в prompt. Research-шаг также получает verified dependency context в поисковом запросе.
 
 Планировщик по-прежнему выполняет шаги последовательно; это изменение вводит граф зависимостей и фильтрацию контекста, но не параллельное выполнение. Добавлены тесты графа, обратной совместимости, валидации AgentContext и выборочной передачи контекста. GitHub Actions run #196 на Windows/Python 3.12 прошёл: Ruff, 224 unit-теста (25 optional voice tests skipped из-за отсутствия sounddevice) и PowerShell parsing. Локальная проверка пользователя отдельно не выполнялась.
+
+## Task Lease / Heartbeat — 2027-01-01 (реализация в ветке)
+
+Добавлен durable lease слой в существующий SQLite task store:
+- task_leases хранит owner profile, agent_id, случайный fencing token, heartbeat timestamp и срок действия.
+- claim_task сериализует захват через SQLite BEGIN IMMEDIATE и уникальный task_id; конкурентный исполнитель получает отказ.
+- heartbeat_task продлевает только ещё действующую аренду с точным owner/agent/token; истёкшую аренду нельзя оживить.
+- run_next принимает необязательные agent_id + lease_token и проверяет владение перед запуском и атомарной фиксацией результата/завершения шага.
+- planning.execute_plan поддерживает fencing; автономный complete_goal получает lease до запуска, а API /tasks/{id}/run требует claim credentials.
+- API добавляет claim, heartbeat, release, чтение lease status без выдачи fencing token и scoped recovery истёкших lease.
+- recover_expired_leases и повторный claim переводят истёкшую running-задачу и её running steps в blocked. Потенциально выполненные side effects автоматически не повторяются: требуется проверка и явное разрешение.
+- Release с blocked/pending не оставляет шаги в running; устаревший токен не может освободить аренду.
+
+Добавлено 8 unit-тестов на конкурентный claim, owner/agent/token fencing, heartbeat, истечение, recovery, отсутствие автоматического stealing и release. Проверки GitHub Actions и локальный Windows прогон для этой ветки пока не заявляются.
