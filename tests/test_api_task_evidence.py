@@ -55,6 +55,11 @@ class TaskEvidenceApiTests(unittest.TestCase):
         with urlopen(request, timeout=5) as response:
             return json.loads(response.read().decode("utf-8"))
 
+    def get_bytes(self, path, cookie):
+        request = Request(self.base_url + path, headers={"Cookie": cookie})
+        with urlopen(request, timeout=5) as response:
+            return response.read(), response.headers
+
     def test_evidence_and_artifact_routes_are_owner_scoped(self):
         user, cookie = self.register("Alice")
         store = MemoryStore(self.database, owner_id=user["id"])
@@ -79,6 +84,12 @@ class TaskEvidenceApiTests(unittest.TestCase):
         artifact_data = self.get_json(f"/tasks/{task.id}/artifacts", cookie)
         self.assertEqual(evidence_data["items"][0]["evidence"]["uri"], evidence.uri)
         self.assertEqual(artifact_data["items"][0]["artifact"]["content_hash"], artifact.content_hash)
+        artifact_id = artifact_data["items"][0]["id"]
+        downloaded, headers = self.get_bytes(
+            f"/tasks/{task.id}/artifacts/{artifact_id}", cookie
+        )
+        self.assertEqual(downloaded, b"Verified result")
+        self.assertEqual(headers.get_content_type(), "text/markdown")
 
         _, other_cookie = self.register("Bob")
         request = Request(
