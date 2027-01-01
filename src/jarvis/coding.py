@@ -360,22 +360,31 @@ def completion_gate_notice(tool_events, language="ru"):
 def should_attempt_repair(tool_events):
     """Allow one repair pass for actionable check/reviewer findings, never provider failures."""
     events = tool_events if isinstance(tool_events, list) else []
-    has_diff = False
+    latest_diff = None
     checks = {}
     latest_review = None
     for event in events:
         if not isinstance(event, dict):
             continue
         result = event.get("result") if isinstance(event.get("result"), dict) else {}
-        if event.get("tool") == "git_diff":
-            if event.get("status") == "completed" and isinstance(result.get("diff"), str):
-                has_diff = has_diff or bool(result["diff"].strip())
+        if event.get("tool") == "git_diff" and event.get("status") != "deduplicated":
+            latest_diff = (event, result)
         elif event.get("tool") == "run_project_check":
             if event.get("status") != "deduplicated":
                 checks[str(result.get("check") or "unknown")] = (event, result)
         elif event.get("tool") == "independent_review" and event.get("status") != "skipped":
             latest_review = (event, result)
-    if not has_diff:
+    if latest_diff is None:
+        return False
+    diff_event, diff_result = latest_diff
+    diff = diff_result.get("diff")
+    if (
+        diff_event.get("status") != "completed"
+        or not isinstance(diff, str)
+        or not diff.strip()
+        or diff_result.get("truncated")
+        or len(diff) > 16000
+    ):
         return False
     if latest_review is not None:
         event, result = latest_review
