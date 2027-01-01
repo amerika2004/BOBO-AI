@@ -266,6 +266,27 @@ class CognitiveMemoryTests(unittest.TestCase):
             {item["id"] for item in all_results}, {"global", "alpha", "beta"}
         )
 
+    def test_supersession_cannot_cross_project_scopes(self):
+        for candidate_id, project in (
+            ("alpha-current", "Project Alpha"),
+            ("beta-old", "Project Beta"),
+        ):
+            self.memory.create_candidate(
+                candidate_id, kind="semantic_fact", title="Database policy",
+                content="Project-specific database policy.",
+                provenance={"source": "test"}, project=project,
+            )
+            self._promote(candidate_id)
+        with self.assertRaises(CognitiveMemoryError):
+            self.memory.supersede_candidate(
+                "alpha-current", "beta-old", reason="Different project scopes",
+            )
+        states = {
+            item["id"]: item["state"] for item in self.memory.list_candidates()
+        }
+        self.assertEqual(states["alpha-current"], "promoted")
+        self.assertEqual(states["beta-old"], "promoted")
+
     def test_candidate_idempotency_includes_project_scope(self):
         self.memory.create_candidate(
             "project-bound", kind="semantic_fact", title="Project fact",
