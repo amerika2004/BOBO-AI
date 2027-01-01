@@ -65,7 +65,7 @@ class TaskContractTests(unittest.TestCase):
             '{"schema_version": 99, '
             '"step": {"kind": "write", "instruction": "Draft"}}'
         )
-        with self.assertRaisesRegex(ValueError, "Unsupported task step schema version"):
+        with self.assertRaisesRegex(ValueError, "Unsupported plan schema version"):
             TaskStep.from_json(stored)
 
     def test_task_step_rejects_extra_fields(self):
