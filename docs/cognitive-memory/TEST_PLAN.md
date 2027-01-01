@@ -45,6 +45,8 @@
 - success strategy extraction vs failure guardrail extraction;
 - candidate deduplication and source traceability;
 - replay validation and zero-regression promotion gate;
+- immutable artifact digest, full candidate snapshot binding, expiry and owner isolation;
+- candidate forget removes derived evaluation artifacts;
 - rollback after detected regression;
 - judge poisoning and benchmark gaming resistance.
 
