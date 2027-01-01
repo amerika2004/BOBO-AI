@@ -190,7 +190,8 @@ class CognitiveMemory:
         now = self._now()
         with self._session() as db:
             cursor = db.execute(
-                "INSERT OR IGNORE INTO cognitive_episodes(id,owner_id,session_id,task_id,event_type,"
+                "INSERT OR IGNORE INTO cognitive_episodes("
+                "id,owner_id,session_id,task_id,event_type,"
                 "occurred_at,payload_json,outcome,provenance_json,trust,created_at) "
                 "VALUES (?,?,?,?,?,?,?,?,?,?,?)",
                 (episode_id, self.owner_id, session_id, task_id, event_type,
@@ -291,7 +292,8 @@ class CognitiveMemory:
                 or len(set(refs)) != len(refs)
                 or not isinstance(evidence.evaluator, str) or not evidence.evaluator.strip()):
             raise CognitiveMemoryError(
-                "promotion requires replay, regression, independent review and unique evidence references"
+                "promotion requires replay, regression, independent review "
+                "and unique evidence references"
             )
         now = self._now()
         validation = {
