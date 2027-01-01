@@ -270,7 +270,7 @@ def claim_task(store, task_id, agent_id, *, lease_seconds=60, now=None):
         if existing is not None and existing["expires_at"] <= current:
             db.execute(
                 "UPDATE tasks SET status='blocked', updated_at=?, completed_at=NULL "
-                "WHERE id=? AND owner_id IS ? AND status='running'",
+                "WHERE id=? AND owner_id IS ? AND status IN ('running', 'pending')",
                 (store._now(), task_id, store.owner_id),
             )
             db.execute(
@@ -288,7 +288,7 @@ def claim_task(store, task_id, agent_id, *, lease_seconds=60, now=None):
         elif task["status"] == "running":
             db.execute(
                 "UPDATE tasks SET status='blocked', updated_at=?, completed_at=NULL "
-                "WHERE id=? AND owner_id IS ? AND status='running'",
+                "WHERE id=? AND owner_id IS ? AND status IN ('running', 'pending')",
                 (store._now(), task_id, store.owner_id),
             )
             db.execute(
@@ -484,7 +484,7 @@ def recover_expired_leases(store, *, now=None, limit=100):
             task_id = row["task_id"]
             db.execute(
                 "UPDATE tasks SET status='blocked', updated_at=?, completed_at=NULL "
-                "WHERE id=? AND owner_id IS ? AND status='running'",
+                "WHERE id=? AND owner_id IS ? AND status IN ('running', 'pending')",
                 (store._now(), task_id, store.owner_id),
             )
             db.execute(
