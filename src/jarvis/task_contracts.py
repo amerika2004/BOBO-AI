@@ -38,9 +38,11 @@ class TaskStep:
 
     @classmethod
     def from_dict(cls, payload):
-        if (not isinstance(payload, dict)
+        if (
+            not isinstance(payload, dict)
             or not {"kind", "instruction"}.issubset(payload)
-            or not set(payload).issubset({"kind", "instruction", "depends_on"})):
+            or not set(payload).issubset({"kind", "instruction", "depends_on"})
+        ):
             raise ValueError("Invalid task step structure")
         kind = payload["kind"]
         if not isinstance(kind, str) or kind not in _STEP_KINDS:
@@ -50,9 +52,12 @@ class TaskStep:
         except TypeError as exc:
             raise ValueError("Invalid task step instruction") from exc
         dependencies = payload.get("depends_on", [])
-        if (not isinstance(dependencies, (list, tuple)) or len(dependencies) > 5
+        if (
+            not isinstance(dependencies, (list, tuple))
+            or len(dependencies) > 5
             or any(type(index) is not int or index < 0 for index in dependencies)
-            or len(set(dependencies)) != len(dependencies)):
+            or len(set(dependencies)) != len(dependencies)
+        ):
             raise ValueError("Invalid task step dependencies")
         return cls(kind=kind, instruction=instruction, depends_on=tuple(dependencies))
 
@@ -120,7 +125,11 @@ class TaskPlan:
             if any(index >= position for index in step.depends_on):
                 raise ValueError("Task step dependencies must reference earlier steps")
             steps.append(step)
-        return cls(goal=_text(payload["goal"], "goal"), steps=tuple(steps), schema_version=version)
+        return cls(
+            goal=_text(payload["goal"], "goal"),
+            steps=tuple(steps),
+            schema_version=version,
+        )
 
     @classmethod
     def from_json(cls, value):
@@ -175,7 +184,9 @@ class AgentResult:
             for name in _RESULT_COLLECTIONS
         }
         step_position = payload.get("step_position")
-        if step_position is not None and (type(step_position) is not int or step_position < 0):
+        if step_position is not None and (
+            type(step_position) is not int or step_position < 0
+        ):
             raise ValueError("step_position must be a nonnegative integer")
         return cls(
             task_id=_text(payload["task_id"], "task_id", maximum=128),
@@ -206,7 +217,11 @@ class AgentResult:
             "artifacts": list(self.artifacts),
             "tests": list(self.tests),
             "risks": list(self.risks),
-            **({"step_position": self.step_position} if self.step_position is not None else {}),
+            **(
+                {"step_position": self.step_position}
+                if self.step_position is not None
+                else {}
+            ),
         }
 
     def to_json(self):
@@ -225,7 +240,9 @@ class AgentContext:
 
     @classmethod
     def from_dict(cls, payload):
-        required = {"schema_version", "task_id", "goal", "step_position", "step", "dependencies"}
+        required = {
+            "schema_version", "task_id", "goal", "step_position", "step", "dependencies"
+        }
         if not isinstance(payload, dict) or set(payload) != required:
             raise ValueError("Invalid agent context structure")
         version = payload["schema_version"]
@@ -254,12 +271,21 @@ class AgentContext:
             raise ValueError("Agent context contains invalid dependency positions")
         if set(positions) != set(step.depends_on):
             raise ValueError("Agent context is missing a dependency result")
-        return cls(task_id=_text(payload["task_id"], "task_id", maximum=128),
-                   goal=_text(payload["goal"], "goal"), step_position=position,
-                   step=step, dependencies=results, schema_version=version)
+        return cls(
+            task_id=_text(payload["task_id"], "task_id", maximum=128),
+            goal=_text(payload["goal"], "goal"),
+            step_position=position,
+            step=step,
+            dependencies=results,
+            schema_version=version,
+        )
 
     def to_dict(self):
-        return {"schema_version": self.schema_version, "task_id": self.task_id,
-                "goal": self.goal, "step_position": self.step_position,
-                "step": self.step.to_dict(),
-                "dependencies": [result.to_dict() for result in self.dependencies]}
+        return {
+            "schema_version": self.schema_version,
+            "task_id": self.task_id,
+            "goal": self.goal,
+            "step_position": self.step_position,
+            "step": self.step.to_dict(),
+            "dependencies": [result.to_dict() for result in self.dependencies],
+        }
