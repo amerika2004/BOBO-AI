@@ -1029,6 +1029,23 @@ def record_engineering_progress(
     return get_steps(store, task_id)
 
 
+def _engineering_checks_failed(tool_events):
+    for event in tool_events if isinstance(tool_events, list) else []:
+        if not isinstance(event, dict) or event.get("tool") != "run_project_check":
+            continue
+        if event.get("status") == "deduplicated":
+            continue
+        result = event.get("result")
+        if (
+            event.get("status") != "completed"
+            or not isinstance(result, dict)
+            or result.get("status") != "passed"
+            or result.get("return_code") != 0
+        ):
+            return True
+    return False
+
+
 def _persist_engineering_tool_artifacts(
     store, task_id, tool_events, *, agent_id=None, lease_token=None
 ):
@@ -1086,6 +1103,7 @@ def finish_engineering_task(
     """Atomically persist the outcome and release the caller's engineering lease."""
     _validate_engineering_lease(agent_id, lease_token)
     result = _engineering_result(reply, tool_events)
+    failed = failed or _engineering_checks_failed(tool_events)
     status = "blocked" if failed else "completed"
     _persist_engineering_tool_artifacts(
         store, task_id, tool_events, agent_id=agent_id, lease_token=lease_token
