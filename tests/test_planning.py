@@ -1,7 +1,7 @@
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from jarvis import planning, task_execution
 from jarvis.memory import MemoryStore
@@ -51,7 +51,10 @@ class PlanningTests(unittest.TestCase):
             page = Mock(title="Source A", url="https://example.com/source", content="Evidence")
             researcher = Mock()
             researcher.research.return_value = ("", [page])
-            with patch("jarvis.planning.research_analysis.analyze", return_value=[]):
+            with (
+                patch("jarvis.planning.research_analysis.analyze", return_value=[]),
+                patch("jarvis.planning.learning.propose_page_candidates"),
+            ):
                 steps = planning.execute_plan(store, task.id, Mock(), researcher)
             self.assertEqual(steps[0]["status"], "completed")
             records = task_execution.get_agent_results(store, task.id, "researcher")
