@@ -12,7 +12,7 @@ class CommunityTests(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.path = Path(self.tmp.name) / "memory.sqlite3"
         self.alice = MemoryStore(self.path, owner_id="alice")
-        self.bob = MemoryStore(path, owner_id="bob")
+        self.bob = MemoryStore(self.path, owner_id="bob")
 
     def test_preferences_are_individual_and_validated(self):
         community.save_preferences(self.alice, {"theme": "light", "shared_context": True})
