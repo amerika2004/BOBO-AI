@@ -73,8 +73,12 @@ class MemoryMigrationDryRunTests(unittest.TestCase):
             before = path.read_bytes()
             report = inspect_legacy_database(path)
             self.assertEqual(before, path.read_bytes())
-            self.assertTrue(any("owner column is missing" in warning for warning in report.warnings))
-            self.assertTrue(any("owner attribution is unavailable" in warning for warning in report.warnings))
+            self.assertTrue(any(
+                "owner column is missing" in warning for warning in report.warnings
+            ))
+            self.assertTrue(any(
+                "owner attribution is unavailable" in warning for warning in report.warnings
+            ))
             self.assertEqual(report.total_rows, 5)
 
     def test_missing_database_is_rejected(self):
