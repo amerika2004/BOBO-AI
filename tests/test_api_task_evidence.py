@@ -3,8 +3,8 @@ import tempfile
 import threading
 import unittest
 from http.server import ThreadingHTTPServer
-from urllib.error import HTTPError
 from pathlib import Path
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 from unittest.mock import Mock
 
@@ -28,13 +28,13 @@ class TaskEvidenceApiTests(unittest.TestCase):
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
         self.thread.start()
+        self.base_url = f"http://127.0.0.1:{self.server.server_port}"
         self.addCleanup(self.stop_server)
 
     def stop_server(self):
         self.server.shutdown()
         self.thread.join(timeout=2)
         self.server.server_close()
-        self.base_url = f"http://127.0.0.1:{self.server.server_port}"
 
     def register(self, name):
         payload = json.dumps({
