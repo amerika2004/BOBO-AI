@@ -109,4 +109,4 @@ class TaskExecutionTests(unittest.TestCase):
         self.assertEqual(recovered, [])
         self.assertEqual(self.store.get_task(first.id).status, "running")
         self.assertEqual(self.store.get_task(second.id).status, "running")
-\n
+
