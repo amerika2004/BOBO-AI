@@ -404,6 +404,12 @@ class CognitiveMemoryTests(unittest.TestCase):
             provenance={"source": "test"}, confidence=0.9,
         )
         self._promote("dense-only")
+        self.memory.create_candidate(
+            "sparse-hit", kind="semantic_fact", title="Unrelated terminology",
+            content="A lexical retrieval candidate.",
+            provenance={"source": "test"}, confidence=0.8,
+        )
+        self._promote("sparse-hit")
 
         class FakeEmbeddingClient:
             settings = SimpleNamespace(embedding_model="test-embedding-v1")
@@ -413,13 +419,15 @@ class CognitiveMemoryTests(unittest.TestCase):
                 return [[1.0, 0.0] for _ in texts]
 
         client = FakeEmbeddingClient()
-        self.assertEqual(index_cognitive_candidates(self.memory, client), 1)
+        self.assertEqual(index_cognitive_candidates(self.memory, client), 2)
         results = self.memory.retrieve_promoted(
             "unrelated terminology", embedding_client=client,
         )
-        self.assertEqual([item["id"] for item in results], ["dense-only"])
-        self.assertEqual(results[0]["retrieval_reason"], "dense")
-        self.assertEqual(results[0]["dense_similarity"], 1.0)
+        by_id = {item["id"]: item for item in results}
+        self.assertIn("dense-only", by_id)
+        self.assertIn("sparse-hit", by_id)
+        self.assertEqual(by_id["dense-only"]["retrieval_reason"], "dense")
+        self.assertEqual(by_id["dense-only"]["dense_similarity"], 1.0)
         self.memory.forget_candidate(
             "dense-only", reason="Remove vectorized candidate",
         )
