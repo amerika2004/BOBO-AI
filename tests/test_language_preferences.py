@@ -1,0 +1,50 @@
+import tempfile
+import unittest
+from pathlib import Path
+
+from jarvis import community
+from jarvis.memory import MemoryStore
+
+
+class LanguagePreferenceTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        database = Path(self.tmp.name) / "memory.sqlite3"
+        self.alice = MemoryStore(database, owner_id="alice")
+        self.bob = MemoryStore(database, owner_id="bob")
+
+    def test_language_preference_is_per_profile_and_persistent(self):
+        community.save_preferences(self.alice, {"language": "ka"})
+        self.assertEqual(community.preferences(self.alice)["language"], "ka")
+        self.assertEqual(community.preferences(self.bob)["language"], "device")
+
+        reopened = MemoryStore(self.alice.path, owner_id="alice")
+        self.assertEqual(community.preferences(reopened)["language"], "ka")
+
+    def test_device_language_is_detected_and_normalized(self):
+        preferences = {"language": "device"}
+        self.assertEqual(community.resolve_language(preferences, "ka-GE"), "ka")
+        self.assertEqual(community.resolve_language(preferences, "en_US"), "en")
+        self.assertEqual(community.resolve_language(preferences, "ru-RU"), "ru")
+        self.assertEqual(community.resolve_language(preferences, "de-DE"), "en")
+        self.assertEqual(community.resolve_language(preferences, None), "en")
+
+    def test_manual_language_overrides_device_locale(self):
+        self.assertEqual(community.resolve_language({"language": "ru"}, "ka-GE"), "ru")
+        self.assertEqual(community.resolve_language({"language": "en"}, "ru-RU"), "en")
+
+    def test_invalid_language_is_rejected(self):
+        with self.assertRaises(ValueError):
+            community.save_preferences(self.alice, {"language": "de"})
+        with self.assertRaises(ValueError):
+            community.language_instruction("de")
+
+    def test_response_instruction_matches_selected_language(self):
+        self.assertIn("русском", community.language_instruction("ru"))
+        self.assertIn("English", community.language_instruction("en"))
+        self.assertIn("ქართულ", community.language_instruction("ka"))
+
+
+if __name__ == "__main__":
+    unittest.main()
