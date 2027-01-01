@@ -104,3 +104,10 @@ TaskStep, TaskPlan и AgentResult реализованы как immutable datacl
 ### Durable AgentResult storage — 2027-01-01
 
 Добавлены record_agent_result и get_agent_results: task ownership проверяется через MemoryStore; повторная идентичная запись идемпотентна по SHA-256; чтение проверяет payload hash, schema version и task/agent metadata. Фактический agent handoff ещё не подключён. GitHub Actions run #176 подтвердил Ruff, 214 unit-тестов (25 optional voice tests skipped) и PowerShell parsing на Windows/Python 3.12.
+
+
+### AgentResult handoff integration — 2027-01-01
+
+Реальное выполнение плановых шагов подключено к AgentResult: роли research/analyze/write фиксируются как researcher/analyst/writer, а evidence исследования сохраняет URL источников. AgentResult записывается в одной транзакции с переводом шага в completed; провал записи не оставляет ложного completed-состояния. Результат создаётся только после успешной проверки шага. Добавлены интеграционные и транзакционные regression tests.
+
+Следующий этап после проверки этого increment: явные зависимости шагов и типизированная передача результатов между этапами вместо сбора произвольных JSON результатов из task_steps; затем — claim lease/heartbeat и безопасное восстановление после неоднозначного прерывания. GitHub Actions run #184 подтвердил Ruff, 217 unit-тестов (25 optional voice tests skipped из-за отсутствия sounddevice) и PowerShell parsing на Windows/Python 3.12.

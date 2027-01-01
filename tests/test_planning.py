@@ -1,7 +1,7 @@
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from jarvis import planning, task_execution
 from jarvis.memory import MemoryStore
@@ -23,6 +23,44 @@ class PlanningTests(unittest.TestCase):
             self.assertEqual([s["status"] for s in task_execution.get_steps(store, task_id)],
                              ["completed", "completed"])
             self.assertIn("Comparison", client.chat.call_args.args[0][1]["content"])
+            agent_results = task_execution.get_agent_results(store, task_id)
+            self.assertEqual(
+                [record["result"].agent_id for record in agent_results],
+                ["analyst", "writer"],
+            )
+            self.assertEqual(
+                [record["result"].summary for record in agent_results],
+                ["Comparison", "Summary"],
+            )
+            self.assertTrue(all(record["result"].status == "success"
+                                for record in agent_results))
+
+    def test_research_step_persists_source_urls_as_agent_evidence(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = MemoryStore(Path(directory) / "tasks.sqlite3", owner_id="one")
+            task = store.create_task("Research topic")
+            task_execution.set_plan(
+                store,
+                task.id,
+                planning.TaskPlan.from_dict({
+                    "schema_version": 1,
+                    "goal": "Research topic",
+                    "steps": [{"kind": "research", "instruction": "Find sources"}],
+                }),
+            )
+            page = Mock(title="Source A", url="https://example.com/source", content="Evidence")
+            researcher = Mock()
+            researcher.research.return_value = ("", [page])
+            with (
+                patch("jarvis.planning.research_analysis.analyze", return_value=[]),
+                patch("jarvis.planning.learning.propose_page_candidates"),
+            ):
+                steps = planning.execute_plan(store, task.id, Mock(), researcher)
+            self.assertEqual(steps[0]["status"], "completed")
+            records = task_execution.get_agent_results(store, task.id, "researcher")
+            self.assertEqual(len(records), 1)
+            self.assertEqual(records[0]["result"].evidence, ("https://example.com/source",))
+            self.assertIn("Source A", records[0]["result"].summary)
 
     def test_plan_steps_are_persisted_with_schema_version(self):
         with tempfile.TemporaryDirectory() as directory:

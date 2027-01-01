@@ -758,3 +758,12 @@ This increment does not yet persist AgentResult handoffs, step dependencies, lea
 A new agent_results table stores immutable AgentResult JSON envelopes with schema version, task/agent identity, SHA-256 payload hash and creation timestamp. record_agent_result enforces owner-scoped task access and idempotent writes for identical payloads from the same agent/task pair. get_agent_results supports agent filtering and verifies the envelope, schema version, task/agent metadata and payload hash before returning a result.
 
 This is durable storage infrastructure only. Agent orchestration does not yet call it automatically; task dependencies, leases/heartbeats, and full evidence/artifact lifecycle remain planned. GitHub Actions run #176 passed Ruff, all 214 Python unit tests (25 optional voice tests skipped because sounddevice is unavailable), and PowerShell parsing on Windows/Python 3.12. The user's local Windows environment has not yet been re-verified for this increment.
+
+
+## Implementation note — AgentResult execution integration — 2027-01-01
+
+The planning executor now creates a typed AgentResult for each successfully verified plan step. Step kinds map to logical agent identities: research → researcher, analyze → analyst, and write → writer. Research source URLs are retained in the bounded evidence collection; summaries are derived from the step's text, research findings, or source titles.
+
+The execution layer accepts an optional AgentResult factory so existing run_next callers remain compatible. The factory runs only after step verification. AgentResult insertion and the conditional running-to-completed step transition share one SQLite transaction. If either operation fails, the transaction rolls back and the still-running step is moved to blocked for explicit resolution. Tests cover planner integration, source evidence, atomic rollback, and the absence of AgentResult on verification failure.
+
+This closes the first automatic persistence path, but it does not yet implement dependency-aware context contracts, agent leases/heartbeats, independent review, or crash-safe replay of external side effects. GitHub Actions run #184 passed Ruff, all 217 Python unit tests (25 optional voice tests skipped because sounddevice is unavailable), and PowerShell parsing on Windows/Python 3.12. The user's local Windows environment has not yet been re-verified for this increment.
