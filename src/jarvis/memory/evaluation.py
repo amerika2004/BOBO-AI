@@ -123,9 +123,15 @@ class ReplayEvaluationPipeline:
             raise ValueError("candidate_text is required")
         if not cases or len(cases) > 500:
             raise ValueError("between 1 and 500 replay cases are required")
-        if not all(isinstance(case, ReplayCase) and case.case_id.strip()
-                   for case in cases):
-            raise ValueError("invalid replay case")
+        if not all(
+            isinstance(case, ReplayCase)
+            and isinstance(case.case_id, str)
+            and bool(case.case_id.strip())
+            and isinstance(case.input_text, str)
+            and isinstance(case.expected_output, str)
+            for case in cases
+        ):
+            raise ValueError("replay cases require string IDs, inputs and expected outputs")
         ids = [case.case_id for case in cases]
         if len(set(ids)) != len(ids):
             raise ValueError("replay case IDs must be unique")
