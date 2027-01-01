@@ -30,7 +30,7 @@ class OllamaCandidateReviewer:
     def reviewer_id(self) -> str:
         reviewer = self.model_router.provider("reviewer")
         primary = self.model_router.primary
-        if reviewer.model == primary.model:
+        if reviewer.model.removesuffix(":latest") == primary.model.removesuffix(":latest"):
             raise RuntimeError("independent reviewer must use a model distinct from primary")
         return f"ollama-reviewer:{reviewer.model}"
 
@@ -48,7 +48,7 @@ class OllamaCandidateReviewer:
         try:
             reviewer = self.model_router.provider("reviewer")
             primary = self.model_router.primary
-            if reviewer.model == primary.model:
+            if reviewer.model.removesuffix(":latest") == primary.model.removesuffix(":latest"):
                 return False
             messages = [
                 {
