@@ -943,7 +943,7 @@ class CognitiveMemory:
                 dense_scores = cognitive_semantic_scores(
                     self, embedding_client, query, project=project,
                 )
-            except (OSError, ValueError, RuntimeError, sqlite3.Error):
+            except (OSError, ValueError, RuntimeError, sqlite3.Error, TypeError, AttributeError, KeyError):
                 dense_scores = {}
         if not terms and not dense_scores:
             return []
