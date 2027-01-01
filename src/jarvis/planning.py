@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import re
+import sqlite3
 import threading
 from dataclasses import asdict
 
@@ -293,7 +294,7 @@ def execute_plan(store, task_id, client, researcher, *, agent_id=None, lease_tok
                         store, task_id, agent_id, lease_token,
                         lease_seconds=lease_duration,
                     )
-                except (TypeError, ValueError, OSError, RuntimeError) as exc:
+                except (TypeError, ValueError, OSError, RuntimeError, sqlite3.Error) as exc:
                     heartbeat_errors.append(exc)
                     return
 
