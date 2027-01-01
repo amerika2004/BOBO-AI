@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import hashlib
 import json
 import os
 import secrets
@@ -14,7 +15,8 @@ from http.cookies import CookieError, SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
-from urllib.parse import parse_qs, unquote, urlsplit
+from urllib.parse import parse_qs, quote, unquote, urlsplit
+from urllib.request import url2pathname
 
 from jarvis import community, learning, planning, task_execution, vision
 from jarvis.accounts import AccountError, AccountStore
@@ -628,6 +630,66 @@ def make_handler(
                     # Fencing tokens are secrets: only expose lease status, never the token.
                     lease.pop("lease_token", None)
                     self._send_json(200, {"lease": lease})
+                return
+            if request.path.startswith("/tasks/") and "/artifacts/" in request.path and not request.query:
+                parts = request.path.split("/")
+                if len(parts) != 5 or parts[3] != "artifacts":
+                    self._send_json(404, {"error": "not_found"})
+                    return
+                task_id = unquote(parts[2])
+                try:
+                    artifact_id = int(parts[4])
+                    records = task_execution.get_task_artifacts(self.user_memory, task_id)
+                    record = next((item for item in records if item["id"] == artifact_id), None)
+                    if record is None:
+                        self._send_json(404, {"error": "artifact_not_found"})
+                        return
+                    artifact = record["artifact"]
+                    parsed = urlsplit(artifact.uri)
+                    if parsed.scheme != "file" or parsed.netloc:
+                        self._send_json(404, {"error": "artifact_not_available"})
+                        return
+                    artifact_path = Path(url2pathname(unquote(parsed.path))).resolve()
+                    artifact_root = (
+                        Path(self.user_memory.path).resolve().parent / "task_artifacts"
+                    ).resolve()
+                    artifact_path.relative_to(artifact_root)
+                    if not artifact_path.is_file():
+                        self._send_json(404, {"error": "artifact_not_found"})
+                        return
+                    content = artifact_path.read_bytes()
+                    if (
+                        len(content) != artifact.size_bytes
+                        or hashlib.sha256(content).hexdigest() != artifact.content_hash
+                    ):
+                        self._send_json(409, {"error": "artifact_integrity_failed"})
+                        return
+                except (ValueError, OSError):
+                    self._send_json(404, {"error": "artifact_not_found"})
+                    return
+                self.send_response(200)
+                self.send_header("Content-Type", artifact.media_type)
+                self.send_header("Content-Length", str(len(content)))
+                self.send_header(
+                    "Content-Disposition",
+                    "attachment; filename*=UTF-8''" + quote(artifact_path.name),
+                )
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(content)
+                return
+            if request.path.startswith("/tasks/") and request.path.endswith("/results"):
+                task_id = request.path[len("/tasks/"):-len("/results")]
+                try:
+                    items = task_execution.get_agent_results(self.user_memory, task_id)
+                except ValueError as exc:
+                    self._send_invalid(exc)
+                    return
+                self._send_json(200, {"items": [
+                    {"id": item["id"], "created_at": item["created_at"],
+                     "result": asdict(item["result"])}
+                    for item in items
+                ]})
                 return
             if request.path.startswith("/tasks/") and request.path.endswith("/evidence"):
                 task_id = request.path[len("/tasks/"):-len("/evidence")]
