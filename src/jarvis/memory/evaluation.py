@@ -10,6 +10,7 @@ import hashlib
 import json
 import sqlite3
 from collections.abc import Callable, Sequence
+from contextlib import closing
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -57,7 +58,7 @@ class ReplayEvaluationPipeline:
         self.owner_id = owner_id.strip()
         self.evaluator_version = evaluator_version.strip()
         self.database.parent.mkdir(parents=True, exist_ok=True)
-        with self._connect() as db:
+        with closing(self._connect()) as db, db:
             db.execute("""
                 CREATE TABLE IF NOT EXISTS cognitive_evaluations (
                     artifact_id TEXT PRIMARY KEY,
