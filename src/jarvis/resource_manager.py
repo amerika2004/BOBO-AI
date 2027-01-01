@@ -5,11 +5,11 @@ from __future__ import annotations
 import subprocess
 import threading
 import time
-from itertools import count
+from collections.abc import Iterator
 from contextlib import contextmanager
+from itertools import count
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
-from typing import Iterator
 
 import psutil
 
