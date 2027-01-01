@@ -116,6 +116,28 @@ class CognitiveMemoryTests(unittest.TestCase):
             provenance=provenance, occurred_at="2027-01-02T00:00:00Z",
         ))
 
+    def test_candidate_forget_blocks_when_other_records_depend_on_it(self):
+        self.memory.create_candidate(
+            "source-candidate", kind="semantic_fact", title="Source",
+            content="Source knowledge.", provenance={"source": "test"},
+        )
+        self.memory.create_candidate(
+            "dependent-candidate", kind="procedure", title="Derived procedure",
+            content="Use source knowledge.",
+            provenance={"derived_from_candidate": "source-candidate"},
+        )
+        with self.assertRaises(CognitiveMemoryError):
+            self.memory.forget_candidate(
+                "source-candidate", reason="Remove source candidate",
+            )
+        self.memory.forget_candidate(
+            "dependent-candidate", reason="Remove dependent candidate",
+        )
+        result = self.memory.forget_candidate(
+            "source-candidate", reason="Remove source candidate",
+        )
+        self.assertEqual(result["state"], "forgotten")
+
     def test_candidate_forget_removes_pending_dialogue_suggestion_source(self):
         store = MemoryStore(self.path, owner_id="alice")
         suggestions._initialize(store)
