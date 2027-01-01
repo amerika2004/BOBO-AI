@@ -695,12 +695,16 @@ class WindowsTools:
         """Atomically create a new allowed source/document file without overwriting."""
         details = self.validate_new_text_file(path, content)
         target = Path(details["path"])
+        created = False
         try:
             with target.open("x", encoding="utf-8", newline="") as stream:
+                created = True
                 stream.write(content)
         except FileExistsError as exc:
             raise WindowsToolError("The file already exists; it was not changed") from exc
         except OSError as exc:
+            if created:
+                target.unlink(missing_ok=True)
             raise WindowsToolError(f"Could not create project file: {exc}") from exc
         return {"path": str(target), "size_bytes": details["new_size_bytes"]}
 
