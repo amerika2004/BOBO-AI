@@ -993,6 +993,44 @@ class CognitiveMemory:
                 raise CognitiveMemoryError(
                     "cannot forget candidate because provenance is invalid"
                 ) from exc
+            dependent_candidates = db.execute(
+                "SELECT id,provenance_json FROM cognitive_candidates "
+                "WHERE owner_id=? AND id<>?",
+                (self.owner_id, candidate_id),
+            ).fetchall()
+            dependent_episodes = db.execute(
+                "SELECT id,payload_json,provenance_json FROM cognitive_episodes "
+                "WHERE owner_id=?",
+                (self.owner_id,),
+            ).fetchall()
+            dependencies = 0
+            for dependent in dependent_candidates:
+                try:
+                    dependent_provenance = json.loads(dependent["provenance_json"])
+                except (TypeError, json.JSONDecodeError) as exc:
+                    raise CognitiveMemoryError(
+                        "cannot verify candidate dependencies because provenance is invalid"
+                    ) from exc
+                if _contains_reference(dependent_provenance, candidate_id):
+                    dependencies += 1
+            for dependent in dependent_episodes:
+                try:
+                    payload = json.loads(dependent["payload_json"])
+                    dependent_provenance = json.loads(dependent["provenance_json"])
+                except (TypeError, json.JSONDecodeError) as exc:
+                    raise CognitiveMemoryError(
+                        "cannot verify candidate dependencies because episode data is invalid"
+                    ) from exc
+                if (
+                    _contains_reference(payload, candidate_id)
+                    or _contains_reference(dependent_provenance, candidate_id)
+                ):
+                    dependencies += 1
+            if dependencies:
+                raise CognitiveMemoryError(
+                    f"candidate is referenced by {dependencies} records; "
+                    "forget dependent records first"
+                )
             tombstones = _tombstone_fingerprints("candidate", candidate_id, provenance)
             for fingerprint in tombstones:
                 db.execute(
