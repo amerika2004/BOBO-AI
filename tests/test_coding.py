@@ -114,6 +114,13 @@ class CodingTests(unittest.TestCase):
         self.assertIn("инструментами", coding.CODING_PROMPT)
         self.assertNotIn("доступен только предоставленный контекст", coding.CODING_PROMPT)
 
+    def test_coding_prompt_defines_engineering_verification_cycle(self):
+        for phrase in (
+            "критерии готовности", "пошаговый план", "первопричину",
+            "проверь diff", "не объявляй задачу завершённой",
+        ):
+            self.assertIn(phrase, coding.CODING_PROMPT)
+
     def test_coding_prompt_requires_task_focused_answers(self):
         self.assertIn("Не начинай ответ с приветствия", coding.CODING_PROMPT)
         self.assertIn("не проси пользователя повторить", coding.CODING_PROMPT)
