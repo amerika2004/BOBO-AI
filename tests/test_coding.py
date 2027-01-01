@@ -156,6 +156,59 @@ class CodingTests(unittest.TestCase):
         ], "en")
         self.assertEqual(notice, "")
 
+    def test_bounded_repair_is_only_offered_for_actionable_failures(self):
+        events = [
+            {
+                "tool": "git_diff", "status": "completed",
+                "result": {"diff": "diff --git a/a.py b/a.py\n+++ b/a.py\n+value = 1\n", "truncated": False},
+            },
+            {
+                "tool": "run_project_check", "status": "completed",
+                "result": {
+                    "check": "unittest", "status": "failed", "return_code": 1,
+                    "stdout": "AssertionError", "stderr": "",
+                },
+            },
+            {
+                "tool": "independent_review", "status": "completed",
+                "result": {"status": "passed", "decision": "approve", "findings": []},
+            },
+        ]
+        self.assertTrue(coding.should_attempt_repair(events))
+        self.assertFalse(coding.should_attempt_repair([]))
+
+    def test_repair_prompt_includes_redacted_check_and_review_findings(self):
+        events = [
+            {
+                "tool": "git_diff", "status": "completed",
+                "result": {"diff": "diff --git a/a.py b/a.py\n+++ b/a.py\n+API_KEY=repair-secret\n", "truncated": False},
+            },
+            {
+                "tool": "run_project_check", "status": "completed",
+                "result": {
+                    "check": "unittest", "status": "failed", "return_code": 1,
+                    "stdout": "AssertionError", "stderr": "",
+                },
+            },
+            {
+                "tool": "independent_review", "status": "failed",
+                "result": {
+                    "status": "blocked", "decision": "block",
+                    "summary": "Найдена гонка состояний.",
+                    "findings": [{
+                        "severity": "major", "file": "a.py",
+                        "reason": "Обновление не атомарно.",
+                    }],
+                },
+            },
+        ]
+        prompt = coding.build_repair_prompt(events, "ru")
+        self.assertIn("одна автоматическая попытка", prompt)
+        self.assertIn("unittest", prompt)
+        self.assertIn("Обновление не атомарно", prompt)
+        self.assertNotIn("repair-secret", prompt)
+        self.assertIn("[REDACTED]", prompt)
+
     def test_options_validate(self):
         self.assertEqual(coding.validate({"enabled": True, "plugins": ["language_docs"]}),
                          (True, ["language_docs"]))
