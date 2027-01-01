@@ -1,7 +1,7 @@
 import json
 import unittest
 
-from jarvis.task_contracts import AgentResult, TaskPlan, TaskStep
+from jarvis.task_contracts import AgentContext, AgentResult, TaskPlan, TaskStep
 
 
 class TaskContractTests(unittest.TestCase):
@@ -131,7 +131,6 @@ class TaskContractTests(unittest.TestCase):
             },
             "dependencies": [result.to_dict()],
         }
-        from jarvis.task_contracts import AgentContext
         parsed = AgentContext.from_dict(context)
         self.assertEqual(AgentContext.from_dict(parsed.to_dict()), parsed)
         context["dependencies"] = []
