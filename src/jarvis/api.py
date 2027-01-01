@@ -581,6 +581,7 @@ def make_handler(
                     )
                     items = cognitive.retrieve_promoted(
                         search_text, limit=limit, project=project,
+                        embedding_client=getattr(self, "client", None),
                     )
                     for item in items:
                         item["provenance"] = json.loads(item.pop("provenance_json"))
