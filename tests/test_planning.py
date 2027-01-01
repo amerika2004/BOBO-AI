@@ -1,3 +1,4 @@
+import hashlib
 import json
 import tempfile
 import unittest
@@ -35,6 +36,9 @@ class PlanningTests(unittest.TestCase):
             )
             self.assertTrue(all(record["result"].status == "success"
                                 for record in agent_results))
+            artifacts = task_execution.get_task_artifacts(store, task_id)
+            self.assertEqual(len(artifacts), 2)
+            self.assertTrue(all(record["artifact"].content_hash for record in artifacts))
 
     def test_legacy_persisted_plan_keeps_sequential_handoffs(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -132,6 +136,16 @@ class PlanningTests(unittest.TestCase):
             self.assertEqual(len(records), 1)
             self.assertEqual(records[0]["result"].evidence, ("https://example.com/source",))
             self.assertIn("Source A", records[0]["result"].summary)
+            evidence = task_execution.get_task_evidence(store, task.id)
+            self.assertEqual(len(evidence), 1)
+            self.assertEqual(evidence[0]["evidence"].uri, "https://example.com/source")
+            self.assertEqual(
+                evidence[0]["evidence"].content_hash,
+                hashlib.sha256(b"Evidence").hexdigest(),
+            )
+            artifacts = task_execution.get_task_artifacts(store, task.id)
+            self.assertEqual(len(artifacts), 1)
+            self.assertIn("Source A", Path(artifacts[0]["artifact"].uri.removeprefix("file://")).name or "Source A")
 
     def test_plan_steps_are_persisted_with_schema_version(self):
         with tempfile.TemporaryDirectory() as directory:
