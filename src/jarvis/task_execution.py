@@ -227,11 +227,17 @@ def _evidence_record(row):
     }
 
 
-def _artifact_record(row):
+def _artifact_record(row, store):
     artifact = TaskArtifact.from_dict(_verified_payload(row, "artifact"))
     parsed = urlsplit(artifact.uri)
     if parsed.scheme == "file":
-        artifact_path = Path(url2pathname(unquote(parsed.path)))
+        if parsed.netloc:
+            raise ValueError("Task artifact file URI must be local")
+        artifact_root = (
+            Path(store.path).expanduser().resolve().parent / "task_artifacts"
+        ).resolve()
+        artifact_path = Path(url2pathname(unquote(parsed.path))).resolve()
+        artifact_path.relative_to(artifact_root)
         if not artifact_path.is_file():
             raise ValueError("Task artifact file is missing")
         payload = artifact_path.read_bytes()
@@ -248,12 +254,12 @@ def _insert_task_evidence(db, evidence):
     return _evidence_record(row)
 
 
-def _insert_task_artifact(db, artifact):
+def _insert_task_artifact(db, artifact, store):
     if not isinstance(artifact, TaskArtifact):
         raise TypeError("artifact records must be TaskArtifact")
     validated = TaskArtifact.from_dict(artifact.to_dict())
     row = _typed_task_record(db, "task_artifacts", validated)
-    return _artifact_record(row)
+    return _artifact_record(row, store)
 
 
 def record_task_evidence(store, evidence):
@@ -287,7 +293,7 @@ def record_task_artifact(store, artifact):
         raise ValueError("Task not found")
     with store._session() as db:
         _initialize(db)
-        return _insert_task_artifact(db, validated)
+        return _insert_task_artifact(db, validated, store)
 
 
 def get_task_artifacts(store, task_id, *, step_position=None):
@@ -300,7 +306,7 @@ def get_task_artifacts(store, task_id, *, step_position=None):
         rows = db.execute(
             "SELECT * FROM task_artifacts WHERE task_id=? ORDER BY id", (task_id,)
         ).fetchall()
-    records = [_artifact_record(row) for row in rows]
+    records = [_artifact_record(row, store) for row in rows]
     if step_position is not None:
         records = [item for item in records if item["artifact"].step_position == step_position]
     return records
@@ -785,7 +791,7 @@ def run_next(
                 for evidence in evidence_records:
                     _insert_task_evidence(db, evidence)
                 for artifact in artifact_records:
-                    _insert_task_artifact(db, artifact)
+                    _insert_task_artifact(db, artifact, store)
             changed = db.execute(
                 "UPDATE task_steps SET status='completed', result=? "
                 "WHERE task_id=? AND position=? AND status='running'",
