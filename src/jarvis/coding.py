@@ -12,7 +12,7 @@ BUILTINS = {
     "project_context": {"title": "Файлы проекта", "description": "Подставляет фрагменты выбранного проекта для разработчика."},
     "web_research": {"title": "Поиск в интернете", "description": "Отправляет до 500 символов запроса поисковому провайдеру."},
 }
-DEFAULT_PLUGINS = ["language_docs"]
+DEFAULT_PLUGINS = ["language_docs", "project_context"]
 
 
 def catalog():
@@ -163,7 +163,7 @@ def context(query, plugins, *, project_root=None, project=None, data_dir=None, r
                 if location:
                     key = hashlib.sha256(str(location).encode()).hexdigest()[:16]
                     index = Path(data_dir) / f"coding_project_{key}.sqlite3"
-                    sections.append(source_context(location, index, query, budget=3000))
+                    sections.append(source_context(location, index, query, budget=3000, refresh_async=True))
             elif plugin == "web_research" and researcher is not None:
                 results = researcher.search(query[:500], limit=3)
                 sections.append("\nПубличные результаты поиска\n" + "\n".join(
