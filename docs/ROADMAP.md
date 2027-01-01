@@ -1,7 +1,7 @@
 # Дорожная карта BoboAI
 
 Обновлено: 1 января 2027 г.  
-Основание: локальная проверка пользователя на 283ca92 (Ruff + 190 unit-тестов). GitHub Actions run #162 подтвердил typed contracts; новый durable TaskPlan persistence increment ожидает CI. Локальный Windows-прогон новой ревизии не заявляется.
+Основание: локальная проверка пользователя на 283ca92 (Ruff + 190 unit-тестов). GitHub Actions run #162 подтвердил typed contracts; durable TaskPlan persistence прошёл GitHub Actions run #169: Ruff, 210 unit-тестов (25 optional voice tests skipped) и PowerShell parsing. Локальный Windows-прогон новой ревизии не заявляется.
 
 Статус реализации и доказательства находятся в STATUS.md. Целевая архитектура автономного инженера описана в BOBOAI_AUTONOMOUS_ENGINEERING_BLUEPRINT.md.
 
@@ -98,4 +98,4 @@ TaskStep, TaskPlan и AgentResult реализованы как immutable datacl
 
 ### Durable TaskPlan persistence — 2027-01-01
 
-Новый `task_execution.set_plan` валидирует TaskPlan и в одной SQLite-транзакции сохраняет JSON envelope в `task_plans` вместе с упорядоченными шагами в `task_steps`. `get_plan` повторно валидирует payload и версию. Старые задачи с шагами без plan envelope продолжают читаться без миграции. Этот increment ожидает CI.
+Новый `task_execution.set_plan` валидирует TaskPlan и в одной SQLite-транзакции сохраняет JSON envelope в `task_plans` вместе с упорядоченными шагами в `task_steps`. `get_plan` повторно валидирует payload и версию. Старые задачи с шагами без plan envelope продолжают читаться без миграции. GitHub Actions run #169 подтвердил Ruff, 210 unit-тестов (25 optional voice tests skipped) и PowerShell parsing на Windows/Python 3.12.
