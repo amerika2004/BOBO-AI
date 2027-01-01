@@ -42,7 +42,7 @@
     try {
       const data = await api('/preferences', values);
       preferences = {...defaults, ...data}; apply();
-      $('preferences-status').textContent = 'Личные настройки сохранены.';
+      $('preferences-status').textContent = window.boboLanguage?.t('settings_saved') || 'Личные настройки сохранены.';
     } catch (error) { $('preferences-status').textContent = error.message; }
   };
   async function load() {
