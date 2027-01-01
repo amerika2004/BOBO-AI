@@ -145,4 +145,4 @@
 - URL исследовательских источников сохраняются в evidence, summary строится из результата шага.
 - AgentResult и переход шага в completed фиксируются атомарно; ошибка записи откатывает транзакцию и блокирует шаг для явного разрешения.
 - Добавлены тесты интеграции planner, source evidence, атомарности и отказа при неуспешной проверке.
-- Ветка feature/agent-result-execution-integration; CI ещё ожидается.
+- GitHub Actions run #184: Ruff, 217 unit-тестов (25 optional voice tests skipped) и PowerShell parsing прошли на Windows/Python 3.12.
