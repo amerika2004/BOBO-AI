@@ -76,6 +76,37 @@ class TaskExecutionTests(unittest.TestCase):
         self.assertIn(first.id, context)
         self.assertIn("не повторяй побочные действия вслепую", context)
 
+    def test_streaming_progress_is_checkpointed_before_task_completion(self):
+        task, _ = execution.begin_engineering_task(
+            self.store, "conversation-one", "Выполнить несколько инструментов"
+        )
+        event = {
+            "tool": "read_text_file",
+            "status": "completed",
+            "execution": "direct",
+            "result": {"content": "x" * 5000},
+        }
+        steps = execution.record_engineering_progress(
+            self.store, task.id, "Промежуточный ответ", [event]
+        )
+        saved = json.loads(steps[0]["result"])
+        self.assertEqual(steps[0]["status"], "running")
+        self.assertEqual(saved["reply"], "Промежуточный ответ")
+        self.assertEqual(saved["tool_events"][0]["tool"], "read_text_file")
+        self.assertLessEqual(len(saved["tool_events"][0]["result_summary"]), 600)
+
+        reopened = MemoryStore(self.path, owner_id="one")
+        recovered_steps = execution.get_steps(reopened, task.id)
+        self.assertEqual(json.loads(recovered_steps[0]["result"]), saved)
+
+    def test_progress_checkpoint_rejects_non_running_task(self):
+        task, _ = execution.begin_engineering_task(
+            self.store, "conversation-one", "Завершить задачу"
+        )
+        execution.finish_engineering_task(self.store, task.id, "Готово", [])
+        with self.assertRaises(ValueError):
+            execution.record_engineering_progress(self.store, task.id, "", [])
+
     def test_failed_engineering_task_requires_review(self):
         task, _ = execution.begin_engineering_task(
             self.store, "conversation-one", "Починить тест"
