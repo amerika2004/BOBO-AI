@@ -143,6 +143,6 @@
       research:'title_research',device:'title_device',learning:'title_learning',vision:'title_vision'};
     return t(keys[name] || name);
   }
-  window.boboLanguage = {apply, deviceLanguage, resolve, t, viewTitle};
+  window.boboLanguage = {apply, deviceLanguage, deviceLanguages, resolve, t, viewTitle};
   apply('device');
 })();
