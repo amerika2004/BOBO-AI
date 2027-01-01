@@ -1710,6 +1710,11 @@ def make_handler(
                             emit({"type": "tool", "event": value})
                         elif kind == "done":
                             reply, tool_events = value
+                        elif kind == "error":
+                            raise RuntimeError(
+                                value.get("error", "Coding tool loop failed")
+                                if isinstance(value, dict) else str(value)
+                            )
                     review_status = {
                         "ru": "Выполняю независимую проверку изменений",
                         "en": "Running independent code review",
@@ -1764,6 +1769,11 @@ def make_handler(
                                     emit({"type": "status", "text": value})
                                 elif kind == "done":
                                     repair_reply, repair_events = value
+                                elif kind == "error":
+                                    raise RuntimeError(
+                                        value.get("error", "Coding repair loop failed")
+                                        if isinstance(value, dict) else str(value)
+                                    )
                         except Exception:
                             tool_events.extend(repair_events)
                             raise
