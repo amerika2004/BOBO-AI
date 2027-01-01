@@ -168,6 +168,7 @@ class ModelRouterTests(unittest.TestCase):
         client_type.assert_called_once()
         self.assertEqual(client_type.call_args.kwargs["keep_alive"], -1)
 
+    @patch.dict("os.environ", {"JARVIS_REVIEWER_MODEL": ""})
     @patch("jarvis.model_router.OllamaClient")
     def test_status_matches_ollama_latest_tag_to_untagged_model(self, client_type):
         settings = Settings(model="qwen3:8b", embedding_model="bge-m3")
