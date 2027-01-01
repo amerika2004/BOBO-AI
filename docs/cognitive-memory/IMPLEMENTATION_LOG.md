@@ -283,3 +283,16 @@
 - Добавлены тесты на изменение active retrieval, owner isolation, terminal lifecycle protection, invalid intervals и audit-chain integrity.
 
 **Проверки:** CI run #618 проверяет head 00e31d49 (до RET-003); его результат ещё не завершён. Текущий head 8be1adea не имеет подтверждённого CI результата. Локальный Windows gate не запускался.
+
+
+## 2027-01-02 — GOV-001 — Explicit cognitive candidate forgetting
+
+**Статус:** реализация и regression tests добавлены; CI для актуального head ожидается.
+
+**Изменения:**
+- Добавлен forget_candidate(): owner-scoped hard delete candidate в одной транзакции.
+- Перед удалением очищаются все incoming/outgoing graph links текущего owner; candidate исчезает из candidate listing и retrieval.
+- Audit chain сохраняет только ID события, SHA-256 digest причины и число удалённых links; текст причины и candidate payload не копируются в новый audit event.
+- Добавлены tests на полное удаление связей, owner isolation, минимизацию audit details и целостность hash chain.
+
+**Ограничения:** cognitive candidate vectors/caches пока не существуют; после появления производных индексов forget propagation должна расшириться на них. Эпизоды, которые могут упоминать candidate ID в provenance, пока не редактируются автоматически; отдельная политика episode redaction нужна до полного forget cutover.
