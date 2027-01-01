@@ -1,0 +1,45 @@
+# Migration map: legacy memory to cognitive memory
+
+## Policy
+
+The target specification is normative. Existing runtime behavior is not preserved merely because it exists or has tests. Compatibility means controlled data conversion, not behavioral compatibility. Any migration must be idempotent, owner-scoped, restart-safe, observable, and reversible until an explicit cutover decision.
+
+## Legacy-to-target mapping
+
+| Legacy source | Target domain | Migration rule | Must not happen |
+|---|---|---|---|
+| `messages`, `conversation_records` | Episodic events | Convert only selected events with conversation/owner provenance; preserve original timestamps and source IDs | Treat every message as a durable fact or instruction |
+| `tool_actions`, task execution steps | Episodic events | Record tool name, status, safe summary, task/session links and outcome | Copy secrets/raw arguments into audit or memory |
+| `memories.kind=experience` | Episodic evidence | Preserve as historical experience with explicit legacy provenance | Promote experience directly to procedure |
+| `memories.kind=knowledge` | Semantic candidate | Import as candidate with source/confidence metadata; require validation before active promotion | Assume old confidence means verified truth |
+| `memories.kind=long_term` | Semantic candidate | Preserve user-origin/provenance and review status; resolve ambiguity before promotion | Infer missing provenance |
+| `memories.kind=project` | Project-scoped semantic candidate | Keep project boundary and link to project source index where possible | Mix source-code chunks with personal facts |
+| `learning_entries` | Learning candidates | Preserve source reference, evidence, observed time and review outcome; accepted entries are revalidated against current policy | Reuse old auto-accept as a promotion signal |
+| `memory_suggestions` | Unverified candidates | Preserve quote and source event; require review and evidence gate | Promote LLM extraction solely because quote matches |
+| `memory_vectors` | Derived index | Rebuild from canonical promoted records; invalidate on update/delete | Treat vectors as canonical records |
+| `memory_suggestions` / `learning_decisions` | Audit/history | Preserve decision metadata where lawful and useful; redact payloads | Treat legacy decision rows as tamper-evident audit |
+
+## Migration phases
+
+1. **Inventory and snapshot:** enumerate tables, row counts, schema versions, owners, indexes, foreign keys and derived stores. Produce a non-sensitive migration report.
+2. **Additive schema:** create versioned cognitive tables alongside legacy tables. No destructive DDL.
+3. **Dry run:** calculate per-owner counts and mapping outcomes; report unmapped/ambiguous rows without writing.
+4. **Idempotent import:** use stable source identifiers and unique constraints; record migration batch and source mapping.
+5. **Verification:** compare counts/checksums, validate owner boundaries, provenance completeness and referential integrity.
+6. **Shadow operation:** dual-write only where safe; compare legacy and cognitive retrieval without changing user-visible answers.
+7. **Cutover:** switch reads/writes by feature flag after acceptance tests; keep rollback path.
+8. **Retirement:** remove legacy workers and obsolete code/tests only after migrated data and production behavior are verified.
+
+## Rollback and safety
+
+- Back up the SQLite database before each migration batch; never overwrite the only copy.
+- Record migration version, batch ID, start/end state and per-owner results.
+- A failed batch must be safely retryable; no partial candidate promotion.
+- Do not delete legacy tables during initial rollout.
+- User-requested deletion must propagate to canonical records, links, vectors, caches and exports; audit records retain only the minimum non-sensitive tombstone needed to prove deletion.
+- Cross-owner references are rejected, not repaired by guessing.
+- Never infer trust from legacy status, repeated retrieval or model-generated confidence alone.
+
+## Current implementation boundary
+
+The first cognitive foundation module adds a separate owner-scoped schema for episodes, candidates, links and hash-chained audit events. It is not yet wired into API routes, legacy workers or user-facing retrieval. Existing data has not been migrated. No legacy tables or records have been modified.
