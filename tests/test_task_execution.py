@@ -205,6 +205,52 @@ class TaskExecutionTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "hash does not match"):
             execution.get_agent_results(self.store, task.id)
 
+    def test_agent_result_and_step_completion_are_atomic(self):
+        task = self.store.create_task("Atomic agent result")
+        execution.set_steps(self.store, task.id, ["write a summary"])
+        result = AgentResult.from_dict({
+            "schema_version": 1,
+            "task_id": task.id,
+            "agent_id": "writer",
+            "status": "success",
+            "summary": "Summary complete",
+        })
+        with self.store._session() as db:
+            db.execute(
+                "CREATE TRIGGER reject_agent_result BEFORE INSERT ON agent_results "
+                "BEGIN SELECT RAISE(ABORT, 'simulated result persistence failure'); END"
+            )
+        with self.assertRaises(sqlite3.IntegrityError):
+            execution.run_next(
+                self.store,
+                task.id,
+                lambda instruction: {"text": "Summary complete"},
+                lambda instruction, output: True,
+                agent_result_factory=lambda instruction, output: result,
+            )
+        self.assertEqual(execution.get_steps(self.store, task.id)[0]["status"], "blocked")
+        self.assertEqual(execution.get_agent_results(self.store, task.id), [])
+
+    def test_agent_result_is_not_created_when_step_verification_fails(self):
+        task = self.store.create_task("Unverified agent result")
+        execution.set_steps(self.store, task.id, ["write a summary"])
+        result = AgentResult.from_dict({
+            "schema_version": 1,
+            "task_id": task.id,
+            "agent_id": "writer",
+            "status": "success",
+            "summary": "Unverified",
+        })
+        with self.assertRaisesRegex(ValueError, "Step verification failed"):
+            execution.run_next(
+                self.store,
+                task.id,
+                lambda instruction: {"text": ""},
+                lambda instruction, output: False,
+                agent_result_factory=lambda instruction, output: result,
+            )
+        self.assertEqual(execution.get_agent_results(self.store, task.id), [])
+
     def test_resume_skips_completed_steps(self):
         calls = []
         def execute(step):
