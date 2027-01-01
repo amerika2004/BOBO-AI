@@ -1302,6 +1302,10 @@ def make_handler(
                             plugins, context_options, coding_registry, route,
                         )
                         return
+                    engineering_task, recovered_tasks = task_execution.begin_engineering_task(
+                        self.user_memory, conversation_id, payload["message"], payload.get("project")
+                    )
+                    messages[0]["content"] += task_execution.engineering_recovery_context(recovered_tasks)
                     try:
                         messages[0]["content"] += coding.context(payload["message"], plugins, **context_options)
                         reply, tool_events = run_tool_chat(
@@ -1310,8 +1314,19 @@ def make_handler(
                             conversation_id=conversation_id,
                         )
                     except OllamaError as exc:
+                        task_execution.finish_engineering_task(
+                            self.user_memory, engineering_task.id, str(exc), [], failed=True
+                        )
                         self._send_json(502, {"error": "coding_model_unavailable", "detail": str(exc)})
                         return
+                    except Exception as exc:
+                        task_execution.finish_engineering_task(
+                            self.user_memory, engineering_task.id, str(exc), [], failed=True
+                        )
+                        raise
+                    task_execution.finish_engineering_task(
+                        self.user_memory, engineering_task.id, reply, tool_events
+                    )
                     self.user_memory.add_message(conversation_id, "user", payload["message"])
                     self.user_memory.add_message(conversation_id, "assistant", reply or "Ответ пуст.")
                     actual_model = (
@@ -1392,6 +1407,10 @@ def make_handler(
             try:
                 from jarvis import coding
 
+                engineering_task, recovered_tasks = task_execution.begin_engineering_task(
+                    self.user_memory, conversation_id, message, context_options.get("project")
+                )
+                messages[0]["content"] += task_execution.engineering_recovery_context(recovered_tasks)
                 emit({"type": "status", "text": "Подбираю материалы для задачи"})
                 messages[0]["content"] += coding.context(message, plugins, **context_options)
                 emit({"type": "status", "text": f"Ожидаю ответ {client.settings.model}"})
@@ -1409,6 +1428,9 @@ def make_handler(
                         emit({"type": "tool", "event": value})
                     elif kind == "done":
                         reply, tool_events = value
+                task_execution.finish_engineering_task(
+                    self.user_memory, engineering_task.id, reply, tool_events
+                )
                 self.user_memory.add_message(conversation_id, "user", message)
                 self.user_memory.add_message(conversation_id, "assistant", reply or "Ответ пуст.")
                 actual_model = (
@@ -1419,6 +1441,10 @@ def make_handler(
                 emit({"type": "done", "reply": reply, "tool_events": tool_events,
                       "conversation_id": conversation_id, "model": actual_model, "routing": route})
             except OllamaError as exc:
+                if "engineering_task" in locals():
+                    task_execution.finish_engineering_task(
+                        self.user_memory, engineering_task.id, str(exc), [], failed=True
+                    )
                 try:
                     emit({"type": "error", "error": str(exc)})
                 except OSError:
