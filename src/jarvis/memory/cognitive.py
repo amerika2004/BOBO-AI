@@ -642,11 +642,13 @@ class CognitiveMemory:
                 {
                     "reason_digest": reason_digest, "links_deleted": links,
                     "tombstones_created": len(tombstones),
+                    "source_records_deleted": source_records_deleted,
                 }, now,
             )
         return {
             "deleted": True, "links_deleted": links,
             "tombstones_created": len(tombstones),
+            "source_records_deleted": source_records_deleted,
         }
 
     def link_episodes(self, source_id: str, target_id: str, *,
@@ -979,6 +981,25 @@ class CognitiveMemory:
                     "VALUES (?,'candidate',?,?,?)",
                     (self.owner_id, fingerprint, reason_digest, now),
                 )
+            legacy_owner = "" if self.owner_id == "default" else self.owner_id
+            source_records_deleted = 0
+            for provenance_key, table in (
+                ("learning_entry_id", "learning_entries"),
+                ("suggestion_id", "memory_suggestions"),
+            ):
+                source_id = provenance.get(provenance_key)
+                if source_id is None:
+                    continue
+                exists = db.execute(
+                    "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",
+                    (table,),
+                ).fetchone()
+                if exists is None:
+                    continue
+                source_records_deleted += db.execute(
+                    f"DELETE FROM {table} WHERE id=? AND owner=? AND status='pending'",
+                    (source_id, legacy_owner),
+                ).rowcount
             links = db.execute(
                 "DELETE FROM cognitive_links WHERE owner_id=? "
                 "AND (source_id=? OR target_id=?)",
