@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+from contextlib import closing
 import json
 import sqlite3
 import tempfile
@@ -112,9 +113,11 @@ class ReplayEvaluationTests(unittest.TestCase):
 
     def test_artifact_payload_tampering_is_detected(self):
         result, _ = self._evaluate()
-        with self.assertRaises(sqlite3.IntegrityError), sqlite3.connect(
-            self.database
-        ) as db:
+        with (
+            self.assertRaises(sqlite3.IntegrityError),
+            closing(sqlite3.connect(self.database)) as db,
+            db,
+        ):
             db.execute(
                 "UPDATE cognitive_evaluations SET artifact_json=? WHERE artifact_id=?",
                 ('{"tampered":true}', result.artifact_id),
@@ -137,7 +140,7 @@ class ReplayEvaluationTests(unittest.TestCase):
             "owner_id": "alice",
         }, sort_keys=True, separators=(",", ":"))
         artifact_hash = hashlib.sha256(payload.encode("utf-8")).hexdigest()
-        with sqlite3.connect(database) as db:
+        with closing(sqlite3.connect(database)) as db, db:
             db.execute("""
                 CREATE TABLE cognitive_evaluations (
                     artifact_id TEXT PRIMARY KEY,
@@ -166,7 +169,7 @@ class ReplayEvaluationTests(unittest.TestCase):
         self.assertFalse(pipeline.verify(
             artifact_hash, candidate_id="legacy", candidate_text=candidate_text,
         ))
-        with sqlite3.connect(database) as db:
+        with closing(sqlite3.connect(database)) as db, db:
             expiry = db.execute(
                 "SELECT expires_at FROM cognitive_evaluations WHERE artifact_id=?",
                 (artifact_hash,),
