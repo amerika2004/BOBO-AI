@@ -64,6 +64,7 @@ class TaskEvidenceApiTests(unittest.TestCase):
         user, cookie = self.register("Alice")
         store = MemoryStore(self.database, owner_id=user["id"])
         task = store.create_task("Research result")
+        task_execution.set_steps(store, task.id, ["research source"])
         evidence = TaskEvidence.from_dict({
             "schema_version": 1,
             "task_id": task.id,
