@@ -70,7 +70,7 @@
       const html = `<div class="code-card">
         <div class="code-toolbar">
           <span>${escape(block.lang || 'CODE')}</span>
-          <button type="button" class="copy-code">Копировать</button>
+          <button type="button" class="copy-code">${t('copy')}</button>
         </div>
         <pre><code class="language-${escape(block.lang.replace(/[^a-zA-Z0-9_+-]/g, ''))}">${escape(block.code)}</code></pre>
       </div>`;
@@ -115,7 +115,7 @@
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'message-copy message-reuse';
-    button.textContent = 'Изменить запрос';
+    button.textContent = t('edit_prompt');
     button.addEventListener('click', () => {
       input.value = String(content ?? '');
       input.focus();
@@ -128,14 +128,14 @@
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'message-copy';
-    button.textContent = 'Копировать';
+    button.textContent = t('copy');
     button.addEventListener('click', async () => {
       try {
         await navigator.clipboard.writeText(String(content ?? ''));
-        button.textContent = 'Скопировано';
-        setTimeout(() => button.textContent = 'Копировать', 1500);
+        button.textContent = t('copied');
+        setTimeout(() => button.textContent = t('copy'), 1500);
       } catch {
-        button.textContent = 'Ошибка копирования';
+        button.textContent = t('copy_error');
       }
     });
     actions.append(button);
@@ -145,7 +145,7 @@
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'message-copy message-retry';
-    button.textContent = 'Повторить ответ';
+    button.textContent = t('retry_answer');
     button.addEventListener('click', () => {
       const thread = current();
       const previous = thread?.messages?.[messageIndex - 1];
@@ -166,10 +166,10 @@
     if (code == null) return;
     try {
       await navigator.clipboard.writeText(code);
-      button.textContent = 'Скопировано';
-      setTimeout(() => button.textContent = 'Копировать', 1500);
+      button.textContent = t('copied');
+      setTimeout(() => button.textContent = t('copy'), 1500);
     } catch {
-      button.textContent = 'Ошибка';
+      button.textContent = t('error');
     }
   });
   const pendingHistory = new Set();
@@ -179,7 +179,7 @@
     const thread = current();
     if (thread && !Array.isArray(thread.messages)) {
       const loading = document.createElement('p');
-      loading.className = 'activity'; loading.textContent = 'Загружаю диалог…'; messagesEl.append(loading);
+      loading.className = 'activity'; loading.textContent = t('loading_conversation'); messagesEl.append(loading);
       if (!pendingHistory.has(thread.id)) {
         pendingHistory.add(thread.id);
         api('/conversations/' + encodeURIComponent(thread.conversationId)).then(detail => {
@@ -188,8 +188,8 @@
           if (current() === thread) render();
         }).catch(error => {
           if (error.status === 404) {
-            loading.textContent = 'Диалог отсутствует на сервере или недоступен текущему профилю.';
-            const remove = document.createElement('button'); remove.textContent = 'Убрать из списка';
+            loading.textContent = t('conversation_unavailable');
+            const remove = document.createElement('button'); remove.textContent = t('remove_from_list');
             remove.onclick = () => {
               threads = threads.filter(item => item !== thread);
               if (current() === thread) activeId = '';
@@ -197,8 +197,8 @@
             };
             loading.append(' ', remove); return;
           }
-          loading.textContent = 'Не удалось загрузить диалог: ' + error.message;
-          const retry = document.createElement('button'); retry.textContent = 'Повторить';
+          loading.textContent = t('conversation_load_error').replace('{error}', error.message);
+          const retry = document.createElement('button'); retry.textContent = t('retry');
           retry.onclick = () => render(); loading.append(' ', retry);
         }).finally(() => pendingHistory.delete(thread.id));
       }
@@ -206,12 +206,12 @@
     else if (thread) thread.messages.forEach((message, index) => addMessage(message.role, message.content, message.tools || [], index, message.durationMs, Boolean(message.pending)));
     else {
       const welcome = document.createElement('section'); welcome.className = 'welcome';
-      welcome.innerHTML = '<div class="welcome-mark">✦</div><h1>Чем помочь сегодня?</h1><p>Локальный помощник для работы, поиска и ваших проектов.</p><div class="feature-grid"></div>';
+      welcome.innerHTML = '<div class="welcome-mark">✦</div><h1>' + t('welcome_title') + '</h1><p>' + t('welcome_desc') + '</p><div class="feature-grid"></div>';
       const grid = welcome.querySelector('.feature-grid');
       for (const [icon, title, description, prompt] of [
-        ['◈','Разобрать задачу','План и следующие шаги','Помоги составить план задачи: '],
-        ['▦','Исследовать тему','Поиск и объяснение','Помоги исследовать тему: '],
-        ['✧','Работа с проектом','Идеи и решения','Помоги с проектом: ']
+        ['◈',t('plan_task_title'),t('plan_task_desc'),t('plan_task_prompt')],
+        ['▦',t('research_topic_title'),t('research_topic_desc'),t('research_topic_prompt')],
+        ['✧',t('project_work_title'),t('project_work_desc'),t('project_work_prompt')]
       ]) {
         const button = document.createElement('button'); button.type = 'button'; button.className = 'feature-card';
         const mark = document.createElement('b'); mark.className = 'suggestion-icon';
@@ -493,40 +493,40 @@
   document.querySelectorAll('.sidebar [data-view], .sidebar #new-chat, .sidebar #open-settings').forEach(button => button.addEventListener('click', closeSidebar));
   async function loadLearning() {
     const status = $('learning-status'), list = $('learning-items');
-    status.textContent = 'Загружаю…';
+    status.textContent = t('loading');
     try {
       const filter = $('learning-filter').value;
       const data = await api('/learning' + (filter ? '?status=' + encodeURIComponent(filter) : ''));
       list.replaceChildren();
-      status.textContent = data.items.length ? 'Записей: ' + data.items.length : 'Записей пока нет';
+      status.textContent = data.items.length ? t('memory_records_count').replace('{count}', data.items.length) : t('no_records');
       for (const item of data.items) {
         const card = document.createElement('article'); card.className = 'panel-item';
         const title = document.createElement('strong'); title.textContent = item.title;
         const meta = document.createElement('small'); meta.textContent =
-          (item.kind === 'knowledge' ? 'Знание' : 'Опыт') + ' · ' +
-          ({pending:'На проверке',accepted:'Принято',rejected:'Отклонено'})[item.status] +
+          (item.kind === 'knowledge' ? t('knowledge') : t('experience')) + ' · ' +
+          ({pending:t('pending_review'),accepted:t('accepted_status'),rejected:t('rejected_status')})[item.status] +
           ' · ' + item.observed_at;
         const content = document.createElement('p'); content.textContent = item.content;
         const evidence = document.createElement('details');
-        const summary = document.createElement('summary'); summary.textContent = 'Источник и свидетельство';
+        const summary = document.createElement('summary'); summary.textContent = t('source_evidence');
         const ref = document.createElement('p'); ref.textContent = item.source_type === 'task'
-          ? 'Задача ' + item.source_ref + ' · ' + item.source_title : item.source_ref;
+          ? t('task') + ' ' + item.source_ref + ' · ' + item.source_title : item.source_ref;
         const quote = document.createElement('blockquote'); quote.textContent = item.evidence;
         evidence.append(summary, ref, quote); card.append(title, meta, content, evidence);
         list.append(card);
       }
-    } catch (error) { status.textContent = 'Ошибка загрузки: ' + error.message; }
+    } catch (error) { status.textContent = t('loading_error').replace('{error}', error.message); }
   }
   $('learning-filter').onchange = loadLearning;
   $('learning-refresh').onclick = loadLearning;
   $('project-index-refresh').onclick = async () => {
     const button = $('project-index-refresh'), status = $('project-index-status');
-    button.disabled = true; status.textContent = 'Индексирую файлы…';
+    button.disabled = true; status.textContent = t('loading_project_index');
     try {
       const result = await api('/project/index/refresh', 'POST', {});
-      const base = 'Файлов: ' + result.files + ' · Фрагментов: ' + result.chunks;
+      const base = t('files_count').replace('{count}', result.files) + ' · ' + t('chunks_count').replace('{count}', result.chunks);
       const show = s => { status.textContent = base + ' · Векторы: ' + s.embedded + '/' + s.total +
-        (s.state === 'unavailable' ? ' · Модель эмбеддингов недоступна' : ''); };
+        (s.state === 'unavailable' ? ' · ' + t('embedding_model_unavailable') : ''); };
       show(result.semantic);
       for (let i=0; i<60 && ['indexing','pending'].includes(result.semantic.state); i++) {
         await new Promise(resolve => setTimeout(resolve, 2000));
@@ -537,24 +537,25 @@
     } catch (error) { status.textContent = error.message; }
     finally { button.disabled = false; }
   };
-  const memoryKinds = {long_term:'О пользователе', project:'Проект', knowledge:'Знание', experience:'Опыт'};
+  const memoryKinds = {long_term:t('about_user'), project:t('project'), knowledge:t('knowledge'), experience:t('experience')};
   let memoryRequest = 0;
   async function loadMemories(query = $('memory-search').value) {
     const request = ++memoryRequest;
     $('memory-error').textContent = '';
-    $('memory-count').textContent = 'Загрузка…';
+    $('memory-count').textContent = t('loading_records');
     try {
       const kind = $('memory-filter').value;
       const data = await api('/memory?q=' + encodeURIComponent(query) + '&limit=100' + (kind ? '&kind=' + encodeURIComponent(kind) : '') + ($('memory-archived').checked ? '&archived=1' : ''));
       if (request !== memoryRequest) return;
-      $('memory-count').textContent = data.items.length ? 'Показано записей: ' + data.items.length : 'Записей не найдено';
+      $('memory-count').textContent = data.items.length ? t('shown_records_count').replace('{count}', data.items.length) : t('no_records_found');
       $('memory-items').replaceChildren();
       for (const item of data.items) {
         const card = document.createElement('article'); card.className = 'panel-item';
         const title = document.createElement('strong'); title.textContent = item.title + ' · ' + (memoryKinds[item.kind] || item.kind);
         const content = document.createElement('p'); content.textContent = item.content;
-        const source = document.createElement('small'); source.textContent = 'Источник: ' + (item.source || 'не указан') + (item.project ? ' · Проект: ' + item.project : '') + ' · Обновлено: ' + new Date(item.updated_at).toLocaleString();
-        if (item.archived_at) source.textContent += ' · В архиве';
+        const source = document.createElement('small'); const locale = document.documentElement.lang || undefined;
+        source.textContent = t('source_label').replace('{source}', item.source || t('not_specified')) + (item.project ? ' · ' + t('project_label').replace('{project}', item.project) : '') + ' · ' + t('updated') + ': ' + new Date(item.updated_at).toLocaleString(locale);
+        if (item.archived_at) source.textContent += ' · ' + t('archived_label');
         card.append(title, content, source); $('memory-items').append(card);
       }
     } catch (error) { if (request === memoryRequest) { $('memory-count').textContent = ''; $('memory-error').textContent = error.message; } }
@@ -677,25 +678,25 @@
     try { await api('/tasks', 'POST', {title:$('task-title').value.trim(), description:$('task-description').value.trim(), project:$('task-project').value.trim() || null}); event.target.reset(); await loadTasks(); } catch (error) { $('task-error').textContent = error.message; }
   };
   $('research-form').onsubmit = async event => {
-    event.preventDefault(); $('research-error').textContent = 'Ищу источники и читаю доступные страницы…'; $('research-items').replaceChildren();
+    event.preventDefault(); $('research-error').textContent = t('research_searching'); $('research-items').replaceChildren();
     try {
       const data = await api('/research', 'POST', {query:$('research-query').value.trim()});
-      $('research-error').textContent = data.items.length ? `Найдено источников: ${data.items.length}. Прочитано страниц: ${data.pages.length}.` : 'Поиск не вернул источников.';
+      $('research-error').textContent = data.items.length ? t('research_sources_pages').replace('{items}', data.items.length).replace('{pages}', data.pages.length) : t('no_sources');
       for (const item of data.items) {
         const card = document.createElement('article'); card.className = 'panel-item';
         const title = document.createElement('strong'); title.textContent = item.title;
-        const snippet = document.createElement('p'); snippet.textContent = item.snippet || 'Поисковик не предоставил краткое описание.';
+        const snippet = document.createElement('p'); snippet.textContent = item.snippet || t('search_no_snippet');
         const link = document.createElement('a'); link.href = item.url; link.target = '_blank'; link.rel = 'noopener noreferrer'; link.textContent = item.url; link.style.color = '#9cc7ff';
         card.append(title, snippet, link); $('research-items').append(card);
       }
       for (const page of data.pages) {
         const card = document.createElement('article'); card.className = 'panel-item';
-        const title = document.createElement('strong'); title.textContent = `Прочитано: ${page.title}`;
+        const title = document.createElement('strong'); title.textContent = t('research_page_read').replace('{title}', page.title);
         const content = document.createElement('p'); content.textContent = page.content;
-        const time = document.createElement('small'); time.textContent = `Получено: ${page.retrieved_at}`;
+        const time = document.createElement('small'); time.textContent = t('retrieved_at').replace('{date}', page.retrieved_at);
         card.append(title, content, time); $('research-items').append(card);
       }
-    } catch (error) { $('research-error').textContent = `Поиск не удался: ${error.message}`; }
+    } catch (error) { $('research-error').textContent = t('research_failed').replace('{error}', error.message); }
   };
   $('open-settings').onclick = () => $('settings').showModal();
   $('close-settings').onclick = () => $('settings').close();
@@ -704,36 +705,36 @@
     const select = $('voice-device'); select.replaceChildren();
     try {
       const data = await api('/voice/devices');
-      for (const device of data.items) { const option = document.createElement('option'); option.value = device.index; option.textContent = `${device.index}: ${device.name}${device.default ? ' · системное по умолчанию' : ''}`; select.append(option); }
+      for (const device of data.items) { const option = document.createElement('option'); option.value = device.index; option.textContent = `${device.index}: ${device.name}${device.default ? ' · ' + t('system_default_option') : ''}`; select.append(option); }
       if (data.selected_index !== null && data.selected_index !== undefined) select.value = data.selected_index;
-      $('voice-device-note').textContent = data.items.length ? 'Выбор применяется после перезапуска голосового BoboAI' : 'Микрофоны не найдены';
-    } catch (error) { $('voice-device-note').textContent = `Устройства недоступны: ${error.message}`; }
+      $('voice-device-note').textContent = data.items.length ? t('voice_device_note') : t('no_microphones');
+    } catch (error) { $('voice-device-note').textContent = t('devices_unavailable').replace('{error}', error.message); }
   }
   $('open-settings').addEventListener('click', loadVoiceDevices);
   $('save-voice-device').onclick = async () => {
-    try { const result = await api('/voice/device', 'POST', {index:Number($('voice-device').value)}); $('voice-device-note').textContent = `Сохранено: ${result.index}: ${result.selected}. Применится после перезапуска голосового BoboAI.`; }
-    catch (error) { $('voice-device-note').textContent = `Не удалось сохранить: ${error.message}`; }
+    try { const result = await api('/voice/device', 'POST', {index:Number($('voice-device').value)}); $('voice-device-note').textContent = t('device_saved').replace('{index}', result.index).replace('{selected}', result.selected); }
+    catch (error) { $('voice-device-note').textContent = t('device_save_failed').replace('{error}', error.message); }
   };
   $('refresh-status').onclick = async () => {
-    $('system-output').textContent = 'Проверяю…';
+    $('system-output').textContent = t('checking');
     try {
       const [health, system, boboai] = await Promise.all([api('/health'), api('/tools/system/status'), api('/tools/health')]);
-      $('model-name').textContent = `${health.model || 'модель не определена'} · ${health.ollama ? 'Ollama доступна' : 'Ollama недоступна'}`;
+      $('model-name').textContent = `${health.model || t('model_unknown')} · ${health.ollama ? t('ollama_available') : t('ollama_unavailable_status')}`;
       $('system-output').textContent = JSON.stringify({computer: system, boboai}, null, 2);
-    } catch (error) { $('system-output').textContent = `Проверка не удалась: ${error.message}`; }
+    } catch (error) { $('system-output').textContent = t('check_failed').replace('{error}', error.message); }
   };
   $('refresh-audit').onclick = async () => {
-    $('audit-output').textContent = 'Загружаю журнал…';
+    $('audit-output').textContent = t('loading_audit');
     try {
       const data = await api('/audit?limit=30');
-      $('audit-output').textContent = data.items.length ? data.items.map(item => `${item.created_at} · ${item.tool_name} · ${item.status} · поля: ${item.argument_keys.join(', ') || 'нет'}${item.status === 'failed' ? ' · ' + item.summary : ''}`).join('\n') : 'Записей пока нет.';
-    } catch (error) { $('audit-output').textContent = `Журнал недоступен: ${error.message}`; }
+      $('audit-output').textContent = data.items.length ? data.items.map(item => `${item.created_at} · ${item.tool_name} · ${item.status} · поля: ${item.argument_keys.join(', ') || t('no')}${item.status === 'failed' ? ' · ' + item.summary : ''}`).join('\n') : t('no_audit_records');
+    } catch (error) { $('audit-output').textContent = t('audit_unavailable').replace('{error}', error.message); }
   };
   async function send() {
     const text = window.boboComposer?.message(input.value.trim()) ?? input.value.trim(); if (!text || busy) return;
     let thread = current();
     if (thread && !Array.isArray(thread.messages)) {
-      $('state').textContent = 'Дождитесь загрузки диалога.';
+      $('state').textContent = t('wait_conversation');
       return;
     }
     if (!thread) { thread = {id:newLocalId(), title:text.slice(0,52), project:projectInput.value.trim(), messages:[]}; threads.unshift(thread); activeId = thread.id; window.boboCoding?.adopt(thread); }
@@ -743,7 +744,7 @@
     const started = performance.now();
     const answer = {role:'assistant', content:'', tools:[], durationMs:0, pending:true}; thread.messages.push(answer);
     const answerIndex = thread.messages.length - 1;
-    render(); $('state').textContent = 'BoboAI обрабатывает запрос…';
+    render(); $('state').textContent = t('processing_request');
     window.boboVoice?.begin();
     const controller = new AbortController();
     window.boboCancelChat = () => controller.abort();
@@ -779,7 +780,7 @@
       if (!response.ok) {
         const data = await response.json();
         throw new Error(response.status === 404 && data.error === 'conversation_not_found'
-          ? 'Диалог больше недоступен на сервере. Создайте новый чат.'
+          ? t('conversation_unavailable')
           : data.detail || data.error || 'HTTP ' + response.status);
       }
       const reader = response.body.getReader(); const decoder = new TextDecoder(); let buffer = ''; let done = false;
@@ -791,7 +792,7 @@
           $('state').textContent = event.text;
           updateLog();
         }
-        if (event.type === 'token') { answer.stage = 'Получаю ответ'; window.boboVoice?.push(event.text); answer.content += event.text; $('state').textContent = 'BoboAI отвечает…'; refresh(); }
+        if (event.type === 'token') { answer.stage = t('receiving_response'); window.boboVoice?.push(event.text); answer.content += event.text; $('state').textContent = t('responding'); refresh(); }
         if (event.type === 'tool') { answer.tools.push(event.event); updateLog(); refresh(); }
         if (event.type === 'error') throw new Error(event.error);
         if (event.type === 'done') { window.boboVoice?.finish(); done = true; answer.content = event.reply || answer.content; answer.tools = event.tool_events || []; thread.conversationId = event.conversation_id; if (current() === thread) syncChatUrl(thread, true); }
@@ -804,10 +805,10 @@
         if (part.done) break;
       }
       if (buffer) consume(buffer);
-      if (!done) throw new Error('Ответ прерван');
+      if (!done) throw new Error(t('response_interrupted'));
     } catch (error) {
       window.boboVoice?.cancel();
-      if (error.name !== 'AbortError') answer.content += (answer.content ? '\n\n' : '') + 'Не получилось завершить запрос: ' + error.message;
+      if (error.name !== 'AbortError') answer.content += (answer.content ? '\n\n' : '') + t('operation_failed').replace('{error}', error.message);
     } finally {
       window.boboCancelChat = null;
       clearInterval(clock); answer.durationMs = performance.now() - started; answer.pending = false;
@@ -844,7 +845,7 @@
     try {
       await ensureAuth();
       if (location.hash.startsWith('#chat=')) await openChatFromUrl();
-      const [, data] = await Promise.all([loadRemoteHistory(), api('/health')]); $('connection').textContent = 'Локальная модель подключена'; $('model-name').textContent = data.model || 'модель не определена';
-    } catch (error) { $('connection').textContent = error.message === 'Подключение отменено.' ? 'Подключение не выполнено' : 'API недоступен'; }
+      const [, data] = await Promise.all([loadRemoteHistory(), api('/health')]); $('connection').textContent = t('local_model_connected'); $('model-name').textContent = data.model || 'модель не определена';
+    } catch (error) { $('connection').textContent = error.message === t('connection_cancelled') ? t('connection_failed') : t('api_unavailable'); }
   })();
 })();
