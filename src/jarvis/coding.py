@@ -135,8 +135,8 @@ def review_engineering_task(client_factory, request, reply, tool_events, languag
     ), None)
     if diff_event is None:
         return {
-            "tool": "independent_review", "status": "skipped",
-            "result": {"status": "skipped", "summary": messages["no_diff"]},
+            "tool": "independent_review", "status": "failed",
+            "result": {"status": "blocked", "summary": messages["diff_missing"]},
         }
     diff_result = diff_event.get("result")
     if diff_event.get("status") != "completed" or not isinstance(diff_result, dict):
@@ -150,11 +150,6 @@ def review_engineering_task(client_factory, request, reply, tool_events, languag
             "tool": "independent_review", "status": "failed",
             "result": {"status": "blocked", "summary": messages["diff_missing"]},
         }
-    if not diff_text.strip():
-        return {
-            "tool": "independent_review", "status": "skipped",
-            "result": {"status": "skipped", "summary": messages["no_diff"]},
-        }
     truncated = bool(diff_result.get("truncated"))
     if truncated or len(diff_text) > 16000:
         return {
@@ -163,6 +158,11 @@ def review_engineering_task(client_factory, request, reply, tool_events, languag
                 "status": "blocked",
                 "summary": messages["diff_truncated"],
             },
+        }
+    if not diff_text.strip():
+        return {
+            "tool": "independent_review", "status": "skipped",
+            "result": {"status": "skipped", "summary": messages["no_diff"]},
         }
     changed_paths = set()
     for match in re.finditer(r"(?m)^\+\+\+ b/(.+)$", diff_text):
