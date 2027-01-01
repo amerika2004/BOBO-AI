@@ -614,6 +614,20 @@ def make_handler(
                     return
                 self._send_json(200, {"items": [asdict(item) for item in items]})
                 return
+            if request.path.startswith("/tasks/") and request.path.endswith("/lease"):
+                task_id = request.path[len("/tasks/"):-len("/lease")]
+                try:
+                    lease = task_execution.get_task_lease(self.user_memory, task_id)
+                except ValueError as exc:
+                    self._send_invalid(exc)
+                    return
+                if lease is None:
+                    self._send_json(200, {"lease": None})
+                else:
+                    # Fencing tokens are secrets: only expose lease status, never the token.
+                    lease.pop("lease_token", None)
+                    self._send_json(200, {"lease": lease})
+                return
             if request.path.startswith("/tasks/") and request.path.endswith("/steps"):
                 task_id = request.path[len("/tasks/"):-len("/steps")]
                 try:
@@ -1183,6 +1197,68 @@ def make_handler(
                     return
                 self._send_json(201, {"item": asdict(task),
                                       "steps": task_execution.get_steps(self.user_memory, task.id)})
+                return
+            if request.path == "/tasks/recover-expired" and not request.query:
+                try:
+                    payload = self._read_json()
+                    if set(payload) - {"limit"}:
+                        raise ValueError("Only limit is supported")
+                    recovered = task_execution.recover_expired_leases(
+                        self.user_memory, limit=payload.get("limit", 100)
+                    )
+                except (TypeError, ValueError) as exc:
+                    self._send_invalid(exc)
+                    return
+                self._send_json(200, {"items": recovered})
+                return
+            if request.path.startswith("/tasks/") and request.path.endswith("/claim"):
+                task_id = request.path[len("/tasks/"):-len("/claim")]
+                try:
+                    payload = self._read_json()
+                    if set(payload) - {"agent_id", "lease_seconds"} or "agent_id" not in payload:
+                        raise ValueError("Expected agent_id and optional lease_seconds")
+                    lease = task_execution.claim_task(
+                        self.user_memory, task_id, payload["agent_id"],
+                        lease_seconds=payload.get("lease_seconds", 60),
+                    )
+                except (TypeError, ValueError) as exc:
+                    self._send_json(409, {"error": "task_claim_rejected", "detail": str(exc)})
+                    return
+                self._send_json(200, {"lease": lease})
+                return
+            if request.path.startswith("/tasks/") and request.path.endswith("/heartbeat"):
+                task_id = request.path[len("/tasks/"):-len("/heartbeat")]
+                try:
+                    payload = self._read_json()
+                    if set(payload) - {"agent_id", "lease_token", "lease_seconds"} or not {
+                        "agent_id", "lease_token"
+                    } <= set(payload):
+                        raise ValueError("Expected agent_id, lease_token and optional lease_seconds")
+                    lease = task_execution.heartbeat_task(
+                        self.user_memory, task_id, payload["agent_id"], payload["lease_token"],
+                        lease_seconds=payload.get("lease_seconds", 60),
+                    )
+                except (TypeError, ValueError) as exc:
+                    self._send_json(409, {"error": "heartbeat_rejected", "detail": str(exc)})
+                    return
+                self._send_json(200, {"lease": lease})
+                return
+            if request.path.startswith("/tasks/") and request.path.endswith("/release"):
+                task_id = request.path[len("/tasks/"):-len("/release")]
+                try:
+                    payload = self._read_json()
+                    if not {"agent_id", "lease_token"} <= set(payload) or set(payload) - {
+                        "agent_id", "lease_token", "status"
+                    }:
+                        raise ValueError("Expected agent_id, lease_token and optional status")
+                    released = task_execution.release_task(
+                        self.user_memory, task_id, payload["agent_id"], payload["lease_token"],
+                        status=payload.get("status", "blocked"),
+                    )
+                except (TypeError, ValueError) as exc:
+                    self._send_json(409, {"error": "release_rejected", "detail": str(exc)})
+                    return
+                self._send_json(200 if released else 409, {"released": released})
                 return
             if request.path.startswith("/tasks/") and request.path.endswith("/resolve"):
                 task_id = request.path[len("/tasks/"):-len("/resolve")]
