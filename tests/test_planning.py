@@ -1,3 +1,4 @@
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -34,6 +35,31 @@ class PlanningTests(unittest.TestCase):
             )
             self.assertTrue(all(record["result"].status == "success"
                                 for record in agent_results))
+
+    def test_agent_receives_only_declared_verified_dependencies(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = MemoryStore(Path(directory) / "tasks.sqlite3", owner_id="one")
+            task = store.create_task("Selective context")
+            plan = planning.TaskPlan.from_dict({
+                "schema_version": 1,
+                "goal": "Produce a final result",
+                "steps": [
+                    {"kind": "write", "instruction": "First independent result", "depends_on": []},
+                    {"kind": "write", "instruction": "Second independent result", "depends_on": []},
+                    {"kind": "write", "instruction": "Combine only first result", "depends_on": [0]},
+                ],
+            })
+            task_execution.set_plan(store, task.id, plan)
+            client = Mock()
+            client.chat.side_effect = ["FIRST_RESULT", "SECOND_RESULT", "FINAL_RESULT"]
+            planning.execute_plan(store, task.id, client, Mock())
+            third_context = client.chat.call_args_list[2].args[0][1]["content"]
+            self.assertIn("FIRST_RESULT", third_context)
+            self.assertNotIn("SECOND_RESULT", third_context)
+            self.assertEqual(
+                json.loads(third_context)["step"]["depends_on"],
+                [0],
+            )
 
     def test_research_step_persists_source_urls_as_agent_evidence(self):
         with tempfile.TemporaryDirectory() as directory:
