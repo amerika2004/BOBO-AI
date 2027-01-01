@@ -1,7 +1,7 @@
 # Дорожная карта BoboAI
 
 Обновлено: 1 января 2027 г.  
-Основание: локальная проверка пользователя на 283ca92 (Ruff + 190 unit-тестов). GitHub Actions run #162 подтвердил Ruff, 203 unit-теста и PowerShell parsing для typed task contracts; локальный Windows-прогон пользователя новой ревизии ещё не заявляется.
+Основание: локальная проверка пользователя на 283ca92 (Ruff + 190 unit-тестов). GitHub Actions run #162 подтвердил typed contracts; новый durable TaskPlan persistence increment ожидает CI. Локальный Windows-прогон новой ревизии не заявляется.
 
 Статус реализации и доказательства находятся в STATUS.md. Целевая архитектура автономного инженера описана в BOBOAI_AUTONOMOUS_ENGINEERING_BLUEPRINT.md.
 
@@ -15,11 +15,11 @@
 - Streaming checkpoint-и: tool events сохраняются в SQLite до отправки события клиенту.
 - Ограничение размера снимка и событий.
 - Сохраняемые шаги планировщика записываются с `schema_version: 1`; чтение legacy-строк сохранено.
-- Добавлены версионированные контракты TaskStep, TaskPlan и AgentResult с проверкой структуры, типов, статусов и ограничений размера.
+- Добавлены версионированные контракты TaskStep, TaskPlan и AgentResult с проверкой структуры, типов, статусов и ограничений размера.\n- Полный TaskPlan сохраняется в `task_plans`; `set_plan` атомарно записывает envelope и упорядоченные `task_steps`, `get_plan` проверяет версию; legacy step-only задачи поддерживаются.
 - Локально на 283ca92: Ruff и 190 unit-тестов прошли. Изменения versioned plan прошли GitHub Actions run #142; typed task contracts прошли run #162: Ruff, 203 Python unit-теста и PowerShell parsing.
 
 Осталось:
-1. Сохранять полный TaskPlan как отдельный durable envelope и подключить AgentResult к реальным handoff/persistence.
+1. Подключить AgentResult к реальным agent handoff/persistence; добавить зависимости шагов и evidence/artifact references.
 2. Реальные шаги плана отдельно от исходного пользовательского запроса.
 3. Завершение шага уже защищено условным переходом running → completed; resolve_step допускает ручное разрешение только blocked. Осталось ввести атомарные claim/lease/heartbeat и полный набор transition API.
 4. Evidence и артефакты каждого шага с привязкой к версии файлов.
@@ -93,3 +93,8 @@
 ### Инкремент typed contracts — 2027-01-01
 
 TaskStep, TaskPlan и AgentResult реализованы как immutable dataclasses с schema v1, строгой валидацией и JSON round-trip. Интеграция пока ограничена проверкой плана перед сохранением; SQLite по-прежнему хранит шаги отдельно, а агентный handoff ещё не использует AgentResult. Следующий шаг — durable envelope плана и привязка результата к task/step lifecycle.
+
+
+### Durable TaskPlan persistence — 2027-01-01
+
+Новый `task_execution.set_plan` валидирует TaskPlan и в одной SQLite-транзакции сохраняет JSON envelope в `task_plans` вместе с упорядоченными шагами в `task_steps`. `get_plan` повторно валидирует payload и версию. Старые задачи с шагами без plan envelope продолжают читаться без миграции. Этот increment ожидает CI.
