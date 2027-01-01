@@ -601,13 +601,15 @@
         heading.append(title, badge);
         const completed = steps.filter(step => step.status === 'completed').length;
         const progress = document.createElement('p'); progress.className = 'task-monitor-progress';
-        progress.textContent = `${t('task_steps')}: ${completed} из ${steps.length} ${t('task_completed')}`;
+        progress.textContent = t('task_progress')
+          .replace('{completed}', String(completed)).replace('{total}', String(steps.length));
         const leaseInfo = document.createElement('p'); leaseInfo.className = 'task-monitor-lease';
         if (lease?.expired) {
           leaseInfo.textContent = t('lease_expired');
         } else if (lease) {
-          const heartbeat = new Date(lease.heartbeat_at * 1000).toLocaleString();
-          const expires = new Date(lease.expires_at * 1000).toLocaleString();
+          const locale = document.documentElement.lang || undefined;
+          const heartbeat = new Date(lease.heartbeat_at * 1000).toLocaleString(locale);
+          const expires = new Date(lease.expires_at * 1000).toLocaleString(locale);
           leaseInfo.textContent = `${t('agent')}: ${lease.agent_id} · ${t('heartbeat')}: ${heartbeat} · ${t('expires')}: ${expires}`;
         } else {
           leaseInfo.textContent = t('lease_missing');
