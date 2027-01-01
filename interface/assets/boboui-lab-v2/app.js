@@ -556,6 +556,8 @@
         const score = Number(item.retrieval_score);
         meta.textContent = item.retrieval_reason + ' · score ' + (Number.isFinite(score) ? score.toFixed(3) : 'n/a')
           + (item.bm25_rank ? ' · BM25 rank ' + item.bm25_rank : '')
+          + (item.dense_similarity !== null && item.dense_similarity !== undefined
+            ? ' · dense cosine ' + item.dense_similarity : '')
           + ' · ' + item.kind + (item.project ? ' · ' + item.project : ' · global');
         const body = document.createElement('p'); body.textContent = item.content;
         const trace = document.createElement('small');
