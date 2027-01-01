@@ -177,6 +177,7 @@ class GitTools:
         return result, digest, False
 
     def diff(self, path: str, staged: bool = False) -> dict[str, Any]:
+        """Capture a complete snapshot; call after every engineering task, even if no changes are expected."""
         root = self._repository(path)
         executable = shutil.which("git") or "git"
         try:
