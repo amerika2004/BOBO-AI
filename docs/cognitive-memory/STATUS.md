@@ -10,7 +10,7 @@
 | Документационная структура и ТЗ | **ГОТОВО** | Пакет документации создан и связан из `docs/README.md` |
 | Этап 0: baseline-аудит памяти | **В ПРОЦЕССЕ** | Core, project index, часть UI, API routes и расширенный набор тестов просмотрены; полный lifecycle/security audit продолжается |
 | Этап 1: Memory Foundation | **В ПРОЦЕССЕ** | Episodes/candidates/links, owner scope, audit chain, promotion evidence; worker, owner-scoped read/reject API и базовая UI-панель с отклонением draft подключены |
-| Этап 2: Retrieval & Governance | **НЕ ГОТОВО** | Есть lexical+dense/RRF retrieval для memories и project chunks, но нет graph retrieval, полноценного trace и полного governance |
+| Этап 2: Retrieval & Governance | **В ПРОЦЕССЕ** | Добавлен изолированный sparse retrieval promoted candidates с one-hop graph expansion и trace; нет dense fusion, temporal validity, chat integration и полного governance |
 | Этап 3: Consolidation & Scaffold Learning | **В ПРОЦЕССЕ** | Фоновый worker переведён на capture/staging-only: автопринятие отключено; реальный replay/evaluator pipeline ещё не реализован |
 | Этап 4: Operations UI | **НЕ ГОТОВО** | Есть базовые Memory и Learning views; расширенные cognitive/observability panels отсутствуют в просмотренной разметке |
 | Этап 5: Sleep / Parameter Learning | **НЕ ГОТОВО** | Периодический consolidation worker есть; parameter-level learning не обнаружено |
@@ -27,6 +27,7 @@
 - Добавлена `MIGRATION_PLAN.md`: legacy-to-target mapping, dry-run, idempotent import, verification, shadow rollout, cutover и rollback policy.
 - Фоновый worker переработан: он больше не принимает web/task предложения и dialogue suggestions автоматически. Завершённые задачи записываются как идемпотентные episodes; source-backed knowledge и dialogue suggestions переносятся в draft candidates. Promotion из фонового цикла не выполняется.
 - Добавлены owner-scoped candidate links с DB trigger-проверкой, bounded candidate/episode listing и проверка конфликтов при повторной записи ID.
+- Добавлен `CognitiveMemory.retrieve_promoted()`: owner-filtered retrieval только по `state='promoted'`, sparse lexical scoring по title/content, deterministic tie-break, matched-term trace и ограниченный один-hop graph expansion по безопасным supporting/related relations. Draft/rejected/superseded и чужие owner records исключаются SQL-фильтром. Добавлены unit tests на scope, lifecycle, graph expansion и invalid input.
 - Добавлены `GET /cognitive-memory/episodes` и `GET /cognitive-memory/candidates`; оба используют профиль текущей сессии и bounded limit. В Learning UI добавлены списки черновиков и последних эпизодов с безопасным textContent-рендерингом и явное отклонение draft-кандидата. Старые learning/suggestion таблицы остаются staging/input источниками. Массовая миграция пользовательских данных ещё не выполнялась.
 
 ## Подтверждённые факты исходного кода
@@ -77,6 +78,6 @@
 
 ## Следующий этап
 
-Следующий этап: HTTP owner-scope regression tests и полноценные candidate lifecycle/review controls (promote остаётся закрыт до реального evaluator pipeline), затем атомарный suggestion review, provenance policy и retrieval trace. После этого — миграция legacy memories с dry-run/verification, deletion propagation и полноценный replay/evaluator pipeline. Старый автоматический accept уже отключён в рабочей ветке.
+Следующий этап: проверить новый retrieval на CI, затем добавить dense+sparse fusion и temporal validity с детерминированными тестами; после этого — evaluator/replay artifacts, forget propagation и HTTP/UI integration. Promotion остаётся закрыт для API до реального evaluator pipeline. После этого — миграция legacy memories с dry-run/verification, deletion propagation и полноценный replay/evaluator pipeline. Старый автоматический accept уже отключён в рабочей ветке.
 
-Локальный baseline до начала изменений был предоставлен пользователем: `run_jarvis.cmd --check` — Ruff PASS, 284 tests OK (25 skipped из-за optional dependencies). Новые изменения ещё не прошли локальный или CI gate; PASS не заявляется.
+Локальный baseline до начала изменений был предоставлен пользователем: `run_jarvis.cmd --check` — Ruff PASS, 284 tests OK (25 skipped из-за optional dependencies). На commit `71116cfd` GitHub Actions PR run #584 прошёл: JavaScript syntax, Ruff, Python unit tests и PowerShell parse — SUCCESS. Последующие retrieval changes пока ожидают отдельного CI gate; локальный Windows gate не запускался.
