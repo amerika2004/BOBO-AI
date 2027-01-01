@@ -673,6 +673,37 @@ class WindowsTools:
                 raise WindowsToolError("File is not readable UTF-8 or Windows-1251 text") from exc
         return {"path": str(file_path), "size_bytes": size, "content": content}
 
+    def validate_new_text_file(self, path: str, content: str) -> dict[str, str | int]:
+        """Validate a new source/document file without creating or overwriting it."""
+        if not isinstance(content, str):
+            raise WindowsToolError("content must be a string")
+        requested = Path(path).expanduser()
+        if requested.name in {"", ".", ".."} or requested.suffix.casefold() not in EDITABLE_TEXT_SUFFIXES:
+            raise WindowsToolError("This file extension or name is not supported for project file creation")
+        parent = self._resolve_allowed(str(requested.parent))
+        if not parent.is_dir():
+            raise WindowsToolError("The parent path is not a directory")
+        target = parent / requested.name
+        if target.exists():
+            raise WindowsToolError("The file already exists; it was not changed")
+        new_size = len(content.encode("utf-8"))
+        if new_size > MAX_TEXT_FILE_BYTES:
+            raise WindowsToolError(f"New files are limited to {MAX_TEXT_FILE_BYTES} bytes")
+        return {"path": str(target), "new_size_bytes": new_size}
+
+    def create_text_file(self, path: str, content: str) -> dict[str, str | int]:
+        """Atomically create a new allowed source/document file without overwriting."""
+        details = self.validate_new_text_file(path, content)
+        target = Path(details["path"])
+        try:
+            with target.open("x", encoding="utf-8", newline="") as stream:
+                stream.write(content)
+        except FileExistsError as exc:
+            raise WindowsToolError("The file already exists; it was not changed") from exc
+        except OSError as exc:
+            raise WindowsToolError(f"Could not create project file: {exc}") from exc
+        return {"path": str(target), "size_bytes": details["new_size_bytes"]}
+
     def create_text_draft(self, path: str, content: str) -> dict[str, str | int]:
         """Create a new Markdown/text draft without replacing any existing file."""
         if not isinstance(content, str):
