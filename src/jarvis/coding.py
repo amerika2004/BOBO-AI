@@ -283,7 +283,7 @@ def completion_gate_notice(tool_events, language="ru"):
     events = tool_events if isinstance(tool_events, list) else []
     checks = {}
     latest_review = None
-    has_diff = False
+    latest_diff = None
     missing_review = {
         "ru": "Независимая проверка изменений не выполнена.",
         "en": "Independent review was not performed.",
@@ -293,15 +293,22 @@ def completion_gate_notice(tool_events, language="ru"):
         if not isinstance(event, dict):
             continue
         result = event.get("result") if isinstance(event.get("result"), dict) else {}
-        if event.get("tool") == "git_diff":
-            if event.get("status") == "completed" and isinstance(result.get("diff"), str):
-                has_diff = has_diff or bool(result["diff"].strip())
+        if event.get("tool") == "git_diff" and event.get("status") != "deduplicated":
+            latest_diff = (event, result)
         elif event.get("tool") == "run_project_check":
             if event.get("status") != "deduplicated":
                 checks[str(result.get("check") or "unknown")] = (event, result)
         elif event.get("tool") == "independent_review" and event.get("status") != "skipped":
             latest_review = (event, result)
 
+    has_diff = False
+    if latest_diff is not None:
+        diff_event, diff_result = latest_diff
+        has_diff = (
+            diff_event.get("status") == "completed"
+            and isinstance(diff_result.get("diff"), str)
+            and bool(diff_result["diff"].strip())
+        )
     failed_checks = [
         result for event, result in checks.values()
         if (
