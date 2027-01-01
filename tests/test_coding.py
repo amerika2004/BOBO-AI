@@ -131,6 +131,10 @@ class CodingTests(unittest.TestCase):
     def test_completion_gate_notice_explains_failed_check_and_review(self):
         notice = coding.completion_gate_notice([
             {
+                "tool": "git_diff", "status": "completed",
+                "result": {"diff": "diff --git a/src/store.py b/src/store.py\\n+changed\\n", "truncated": False},
+            },
+            {
                 "tool": "run_project_check", "status": "completed",
                 "result": {"check": "ruff", "status": "failed", "return_code": 1},
             },
