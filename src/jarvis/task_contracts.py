@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass
 
 CONTRACT_SCHEMA_VERSION = 1
@@ -148,6 +149,150 @@ class TaskPlan:
 
     def to_json(self):
         return json.dumps(self.to_dict(), ensure_ascii=False, sort_keys=True)
+
+
+@dataclass(frozen=True, slots=True)
+class TaskEvidence:
+    """Versioned provenance record for a source used by one task step."""
+
+    task_id: str
+    agent_id: str
+    kind: str
+    uri: str
+    title: str = ""
+    content_hash: str | None = None
+    source_revision: str | None = None
+    step_position: int | None = None
+    line_start: int | None = None
+    line_end: int | None = None
+    schema_version: int = CONTRACT_SCHEMA_VERSION
+
+    @classmethod
+    def from_dict(cls, payload):
+        required = {"schema_version", "task_id", "agent_id", "kind", "uri"}
+        allowed = required | {
+            "title", "content_hash", "source_revision", "step_position",
+            "line_start", "line_end",
+        }
+        if not isinstance(payload, dict) or not required.issubset(payload) or not set(payload).issubset(allowed):
+            raise ValueError("Invalid task evidence structure")
+        version = payload["schema_version"]
+        if type(version) is not int or version != CONTRACT_SCHEMA_VERSION:
+            raise ValueError("Unsupported task evidence schema version")
+        kind = payload["kind"]
+        if not isinstance(kind, str) or kind not in {"url", "file", "command", "test", "note"}:
+            raise ValueError("Invalid task evidence kind")
+        content_hash = payload.get("content_hash")
+        if content_hash is not None and (
+            not isinstance(content_hash, str) or not re.fullmatch(r"[0-9a-f]{64}", content_hash)
+        ):
+            raise ValueError("content_hash must be a lowercase SHA-256 hex digest")
+        source_revision = payload.get("source_revision")
+        if source_revision is not None:
+            source_revision = _text(source_revision, "source_revision", maximum=128)
+        step_position = payload.get("step_position")
+        if step_position is not None and (type(step_position) is not int or step_position < 0):
+            raise ValueError("step_position must be a nonnegative integer")
+        line_start, line_end = payload.get("line_start"), payload.get("line_end")
+        for name, value in (("line_start", line_start), ("line_end", line_end)):
+            if value is not None and (type(value) is not int or value < 1):
+                raise ValueError(f"{name} must be a positive integer")
+        if (line_start is None) != (line_end is None) or (
+            line_start is not None and line_end < line_start
+        ):
+            raise ValueError("line range must contain ordered start and end values")
+        return cls(
+            task_id=_text(payload["task_id"], "task_id", maximum=128),
+            agent_id=_text(payload["agent_id"], "agent_id", maximum=128),
+            kind=kind,
+            uri=_text(payload["uri"], "uri", maximum=2000),
+            title=_text(payload.get("title", ""), "title", minimum=0, maximum=500),
+            content_hash=content_hash,
+            source_revision=source_revision,
+            step_position=step_position,
+            line_start=line_start,
+            line_end=line_end,
+            schema_version=version,
+        )
+
+    def to_dict(self):
+        return {
+            "schema_version": self.schema_version,
+            "task_id": self.task_id,
+            "agent_id": self.agent_id,
+            "kind": self.kind,
+            "uri": self.uri,
+            "title": self.title,
+            "content_hash": self.content_hash,
+            "source_revision": self.source_revision,
+            "step_position": self.step_position,
+            "line_start": self.line_start,
+            "line_end": self.line_end,
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class TaskArtifact:
+    """Immutable reference to a content-addressed artifact stored outside SQLite."""
+
+    task_id: str
+    agent_id: str
+    kind: str
+    uri: str
+    content_hash: str
+    size_bytes: int
+    media_type: str = "application/octet-stream"
+    step_position: int | None = None
+    schema_version: int = CONTRACT_SCHEMA_VERSION
+
+    @classmethod
+    def from_dict(cls, payload):
+        required = {
+            "schema_version", "task_id", "agent_id", "kind", "uri",
+            "content_hash", "size_bytes",
+        }
+        allowed = required | {"media_type", "step_position"}
+        if not isinstance(payload, dict) or not required.issubset(payload) or not set(payload).issubset(allowed):
+            raise ValueError("Invalid task artifact structure")
+        version = payload["schema_version"]
+        if type(version) is not int or version != CONTRACT_SCHEMA_VERSION:
+            raise ValueError("Unsupported task artifact schema version")
+        kind = payload["kind"]
+        if not isinstance(kind, str) or kind not in {"agent_output", "file", "diff", "test_report", "log"}:
+            raise ValueError("Invalid task artifact kind")
+        digest = payload["content_hash"]
+        if not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest):
+            raise ValueError("content_hash must be a lowercase SHA-256 hex digest")
+        size = payload["size_bytes"]
+        if type(size) is not int or not 0 <= size <= 50 * 1024 * 1024:
+            raise ValueError("size_bytes must be an integer between 0 and 50 MiB")
+        position = payload.get("step_position")
+        if position is not None and (type(position) is not int or position < 0):
+            raise ValueError("step_position must be a nonnegative integer")
+        return cls(
+            task_id=_text(payload["task_id"], "task_id", maximum=128),
+            agent_id=_text(payload["agent_id"], "agent_id", maximum=128),
+            kind=kind,
+            uri=_text(payload["uri"], "uri", maximum=2000),
+            content_hash=digest,
+            size_bytes=size,
+            media_type=_text(payload.get("media_type", "application/octet-stream"), "media_type", maximum=120),
+            step_position=position,
+            schema_version=version,
+        )
+
+    def to_dict(self):
+        return {
+            "schema_version": self.schema_version,
+            "task_id": self.task_id,
+            "agent_id": self.agent_id,
+            "kind": self.kind,
+            "uri": self.uri,
+            "content_hash": self.content_hash,
+            "size_bytes": self.size_bytes,
+            "media_type": self.media_type,
+            "step_position": self.step_position,
+        }
 
 
 @dataclass(frozen=True, slots=True)

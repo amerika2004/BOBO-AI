@@ -629,6 +629,42 @@ def make_handler(
                     lease.pop("lease_token", None)
                     self._send_json(200, {"lease": lease})
                 return
+            if request.path.startswith("/tasks/") and request.path.endswith("/evidence"):
+                task_id = request.path[len("/tasks/"):-len("/evidence")]
+                query = parse_qs(request.query)
+                try:
+                    position = query.get("step_position", [None])[0]
+                    items = task_execution.get_task_evidence(
+                        self.user_memory, task_id,
+                        step_position=int(position) if position is not None else None,
+                    )
+                except (ValueError, TypeError) as exc:
+                    self._send_invalid(exc)
+                    return
+                self._send_json(200, {"items": [
+                    {"id": item["id"], "created_at": item["created_at"],
+                     "evidence": asdict(item["evidence"])}
+                    for item in items
+                ]})
+                return
+            if request.path.startswith("/tasks/") and request.path.endswith("/artifacts"):
+                task_id = request.path[len("/tasks/"):-len("/artifacts")]
+                query = parse_qs(request.query)
+                try:
+                    position = query.get("step_position", [None])[0]
+                    items = task_execution.get_task_artifacts(
+                        self.user_memory, task_id,
+                        step_position=int(position) if position is not None else None,
+                    )
+                except (ValueError, TypeError) as exc:
+                    self._send_invalid(exc)
+                    return
+                self._send_json(200, {"items": [
+                    {"id": item["id"], "created_at": item["created_at"],
+                     "artifact": asdict(item["artifact"])}
+                    for item in items
+                ]})
+                return
             if request.path.startswith("/tasks/") and request.path.endswith("/steps"):
                 task_id = request.path[len("/tasks/"):-len("/steps")]
                 try:
