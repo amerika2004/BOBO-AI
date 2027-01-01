@@ -239,14 +239,9 @@ class CognitiveMemory:
             raise CognitiveMemoryError("episode id is required")
         if not isinstance(event_type, str) or not event_type.strip():
             raise CognitiveMemoryError("event_type is required")
-        if not isinstance(occurred_at, str) or not occurred_at.strip():
+        normalized_occurred_at = _normalize_validity(occurred_at, "occurred_at")
+        if normalized_occurred_at is None:
             raise CognitiveMemoryError("occurred_at is required")
-        try:
-            event_time = datetime.fromisoformat(occurred_at)
-        except ValueError as exc:
-            raise CognitiveMemoryError("occurred_at must be an ISO-8601 timestamp") from exc
-        if event_time.tzinfo is None or event_time.utcoffset() is None:
-            raise CognitiveMemoryError("occurred_at must include a timezone offset")
         if (not isinstance(trust, (int, float)) or isinstance(trust, bool)
                 or not math.isfinite(trust) or not 0 <= trust <= 1):
             raise CognitiveMemoryError("trust must be a finite number between 0 and 1")
@@ -262,7 +257,7 @@ class CognitiveMemory:
                 "occurred_at,payload_json,outcome,provenance_json,trust,created_at) "
                 "VALUES (?,?,?,?,?,?,?,?,?,?,?)",
                 (episode_id, self.owner_id, session_id, task_id, event_type,
-                 occurred_at, self._json(payload), outcome, self._json(provenance), trust, now),
+                 normalized_occurred_at, self._json(payload), outcome, self._json(provenance), trust, now),
             )
             if cursor.rowcount:
                 self._audit(db, "episode.recorded", episode_id,
@@ -274,7 +269,7 @@ class CognitiveMemory:
                     (episode_id,),
                 ).fetchone()
                 expected = (
-                    self.owner_id, session_id, task_id, event_type, occurred_at,
+                    self.owner_id, session_id, task_id, event_type, normalized_occurred_at,
                     self._json(payload), outcome, self._json(provenance), trust,
                 )
                 actual = tuple(row[key] for key in (
