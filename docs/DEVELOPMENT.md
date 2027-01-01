@@ -64,13 +64,18 @@ HTTP API в предыдущей зафиксированной конфигур
 
 ```powershell
 Set-Location -LiteralPath 'D:\myLLM'
-$env:PYTHONPATH = 'D:\myLLM\src'
-.\.venv\Scripts\ruff.exe check src tests
-.\.venv\Scripts\python.exe -m unittest discover -s tests -q
-.\run_jarvis.cmd
+.\run_jarvis.cmd --check
 ```
 
-Если корневой launcher отличается от `scripts\run_jarvis.cmd`, сначала сравнить их содержимое и определить фактически используемый entry point. Не запускать второй экземпляр API/launcher, если сервер уже работает.
+Для отдельных проверок используйте `run_jarvis.cmd --ruff` и
+`run_jarvis.cmd --tests`. Для состояния процессов и зависимостей:
+`run_jarvis.cmd --status`. Для проверки coding-модели:
+`run_jarvis.cmd --check-coding`.
+
+Единственная публичная точка запуска — корневой `run_jarvis.cmd`.
+Его реализация находится в `scripts\run_jarvis_impl.cmd`; запускать внутренний
+файл напрямую не нужно. Не запускайте второй экземпляр API/launcher, если сервер
+уже работает.
 
 ## Секреты и данные
 
