@@ -1,9 +1,10 @@
 """Persist progress for explicitly supplied, verifiable task steps."""
 
+import hashlib
 import json
 import uuid
 
-from jarvis.task_contracts import TaskPlan
+from jarvis.task_contracts import AgentResult, TaskPlan
 
 _PROCESS_INSTANCE = uuid.uuid4().hex
 
@@ -15,6 +16,12 @@ def _initialize(db):
     db.execute("""CREATE TABLE IF NOT EXISTS task_plans (
         task_id TEXT PRIMARY KEY NOT NULL, schema_version INTEGER NOT NULL,
         payload TEXT NOT NULL)""")
+    db.execute("""CREATE TABLE IF NOT EXISTS agent_results (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, task_id TEXT NOT NULL,
+        agent_id TEXT NOT NULL, schema_version INTEGER NOT NULL,
+        payload TEXT NOT NULL, payload_hash TEXT NOT NULL,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE(task_id, agent_id, payload_hash))""")
 
 
 def set_steps(store, task_id, instructions):
@@ -79,6 +86,80 @@ def get_plan(store, task_id):
     if row["schema_version"] != plan.schema_version:
         raise ValueError("Stored task plan version does not match its envelope")
     return plan
+
+
+def _agent_result_record(row):
+    payload = row["payload"]
+    result = AgentResult.from_json(payload)
+    if (
+        row["schema_version"] != result.schema_version
+        or row["task_id"] != result.task_id
+        or row["agent_id"] != result.agent_id
+    ):
+        raise ValueError("Stored agent result metadata does not match its envelope")
+    expected_hash = hashlib.sha256(payload.encode("utf-8")).hexdigest()
+    if row["payload_hash"] != expected_hash:
+        raise ValueError("Stored agent result hash does not match its payload")
+    return {
+        "id": int(row["id"]),
+        "created_at": row["created_at"],
+        "result": result,
+    }
+
+
+def record_agent_result(store, result):
+    """Persist a bounded agent result idempotently for an owned task."""
+    if not isinstance(result, AgentResult):
+        raise TypeError("result must be an AgentResult")
+    validated = AgentResult.from_dict(result.to_dict())
+    if store.get_task(validated.task_id) is None:
+        raise ValueError("Task not found")
+    payload = validated.to_json()
+    payload_hash = hashlib.sha256(payload.encode("utf-8")).hexdigest()
+    with store._session() as db:
+        _initialize(db)
+        db.execute(
+            "INSERT OR IGNORE INTO agent_results "
+            "(task_id, agent_id, schema_version, payload, payload_hash) "
+            "VALUES (?, ?, ?, ?, ?)",
+            (
+                validated.task_id,
+                validated.agent_id,
+                validated.schema_version,
+                payload,
+                payload_hash,
+            ),
+        )
+        row = db.execute(
+            "SELECT * FROM agent_results WHERE task_id=? AND agent_id=? AND payload_hash=?",
+            (validated.task_id, validated.agent_id, payload_hash),
+        ).fetchone()
+    if row is None:
+        raise RuntimeError("Agent result could not be persisted")
+    return _agent_result_record(row)
+
+
+def get_agent_results(store, task_id, agent_id=None):
+    """Read validated agent result records for one owned task."""
+    if store.get_task(task_id) is None:
+        raise ValueError("Task not found")
+    if agent_id is not None and (
+        not isinstance(agent_id, str) or not agent_id.strip()
+    ):
+        raise ValueError("agent_id must be a nonempty string")
+    with store._session() as db:
+        _initialize(db)
+        if agent_id is None:
+            rows = db.execute(
+                "SELECT * FROM agent_results WHERE task_id=? ORDER BY id",
+                (task_id,),
+            ).fetchall()
+        else:
+            rows = db.execute(
+                "SELECT * FROM agent_results WHERE task_id=? AND agent_id=? ORDER BY id",
+                (task_id, agent_id.strip()),
+            ).fetchall()
+    return [_agent_result_record(row) for row in rows]
 
 
 def get_steps(store, task_id):
