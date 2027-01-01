@@ -94,6 +94,31 @@ def consolidate(store: MemoryStore) -> None:
                 previous_step_id, episode_id, relation="followed_by",
             )
 
+    for action in store.list_tool_actions(limit=500):
+        action_id = action["id"]
+        summary = action.get("summary") or ""
+        cognitive.record_episode(
+            _stable_id(cognitive.owner_id, "tool", action_id),
+            event_type=f"tool.{action['status']}",
+            payload={
+                "tool_name": action["tool_name"],
+                "status": action["status"],
+                "argument_keys": action["argument_keys"],
+                "summary_hash": hashlib.sha256(
+                    summary.encode("utf-8")
+                ).hexdigest() if summary else None,
+            },
+            provenance={
+                "source_type": "tool_action",
+                "source_id": str(action_id),
+                "conversation_id": action["conversation_id"],
+            },
+            occurred_at=action["created_at"],
+            session_id=action["conversation_id"],
+            outcome=action["status"],
+            trust=0.65,
+        )
+
     existing = {item["id"] for item in cognitive.list_candidates(limit=500)}
     active_memories = list(store.iter_memories())
     for entry in learning.list_entries(store, "pending", limit=500):
@@ -148,7 +173,8 @@ def run_cycle(path) -> None:
     with base._session() as db:
         owners = {row[0] for row in db.execute(
             "SELECT owner_id FROM tasks UNION SELECT owner FROM learning_entries "
-            "UNION SELECT owner FROM memory_suggestions"
+            "UNION SELECT owner FROM memory_suggestions "
+            "UNION SELECT owner_id FROM tool_actions"
         )}
     for owner in owners:
         consolidate(MemoryStore(path, owner_id=owner or None))
