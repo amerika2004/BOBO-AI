@@ -262,10 +262,20 @@ def _insert_task_artifact(db, artifact, store):
     return _artifact_record(row, store)
 
 
+def _require_task_step_position(store, task_id, step_position):
+    if step_position is None:
+        return
+    if type(step_position) is not int or step_position < 0:
+        raise ValueError("step_position must be a nonnegative integer")
+    if not any(item["position"] == step_position for item in get_steps(store, task_id)):
+        raise ValueError("Task step not found")
+
+
 def record_task_evidence(store, evidence):
     validated = TaskEvidence.from_dict(evidence.to_dict()) if isinstance(evidence, TaskEvidence) else TaskEvidence.from_dict(evidence)
     if store.get_task(validated.task_id) is None:
         raise ValueError("Task not found")
+    _require_task_step_position(store, validated.task_id, validated.step_position)
     with store._session() as db:
         _initialize(db)
         return _insert_task_evidence(db, validated)
@@ -291,6 +301,7 @@ def record_task_artifact(store, artifact):
     validated = TaskArtifact.from_dict(artifact.to_dict()) if isinstance(artifact, TaskArtifact) else TaskArtifact.from_dict(artifact)
     if store.get_task(validated.task_id) is None:
         raise ValueError("Task not found")
+    _require_task_step_position(store, validated.task_id, validated.step_position)
     with store._session() as db:
         _initialize(db)
         return _insert_task_artifact(db, validated, store)
@@ -323,6 +334,7 @@ def prepare_task_artifact(
         raise ValueError("agent_id must contain 1 to 128 characters")
     if type(step_position) is not int or step_position < 0:
         raise ValueError("step_position must be a nonnegative integer")
+    _require_task_step_position(store, task_id, step_position)
     if not isinstance(kind, str) or kind not in {"agent_output", "file", "diff", "test_report", "log"}:
         raise ValueError("Invalid task artifact kind")
     if not isinstance(media_type, str) or not media_type.strip() or len(media_type) > 120:
