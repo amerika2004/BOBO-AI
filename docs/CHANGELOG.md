@@ -192,6 +192,23 @@
 - Engineering coding lifecycle теперь тоже использует task lease: checkpoints и finish fenced точным agent/token; активные задачи другого процесса не прерываются; model/tool loop поддерживает heartbeat keeper.
 
 
+## 2027-01-01 — Device locale negotiation hardening
+
+- Устройство передаёт упорядоченный список navigator.languages; backend выбирает первую поддерживаемую локаль (RU/EN/KA), а не только первый язык браузера.
+- Сохранена совместимость со старым device_language; ручная настройка профиля имеет приоритет над всеми locale hints.
+- Персональные инструкции обращения и приветствий теперь формируются на языке выбранного профиля.
+- Прогресс Task Monitor и даты heartbeat форматируются на текущей локали.
+- Добавлены regression tests на fallback списка локалей, приоритет профиля и локализованный account context.
+
+
+## 2027-01-01 — Expanded per-profile localization
+
+- Расширен RU/EN/KA перевод основных страниц, настроек, auth, динамических статусов, Task Monitor, Composer, Coding Mode, Vision, Device, Community и журнала действий.
+- При смене языка открытые динамические представления обновляют подписи и состояния.
+- Web speech recognition передаёт выбранный язык профиля в Whisper (RU/EN/KA).
+- XTTS использует RU/EN; для грузинского выбранного языка веб-интерфейс использует браузерный SpeechSynthesis fallback, если он доступен.
+- Настройки остаются owner-scoped в SQLite и восстанавливаются после повторного входа даже при очистке site data.
+
 ## 2027-01-01 — Task Evidence / Artifact lifecycle (ветка feat/task-evidence-artifacts-current)
 
 - Связаны typed evidence/artifact records с фактическим завершением plan steps.
@@ -199,7 +216,7 @@
 - Metadata evidence/artifact/AgentResult записывается атомарно с completed state шага.
 - API предоставляет owner-scoped evidence/artifact/result history и проверенную загрузку artifacts из task_artifacts root.
 - UI задач показывает шаги, agent summaries, источники, SHA-256 и скачивание результатов.
-- Добавлены regression tests на persistence, ownership, integrity, atomicity и HTTP API; CI этой ветки ожидается.
+- Добавлены regression tests на persistence, ownership, integrity, atomicity и HTTP API; GitHub Actions run #478 passed: JavaScript syntax, Ruff, 277 unit tests (25 optional voice tests skipped) and PowerShell parsing.
 
 
 Дополнительно:
@@ -216,3 +233,17 @@
 - По умолчанию используется primary model отдельным вызовом; optional `JARVIS_REVIEWER_MODEL`/timeout задают независимый route.
 - Reviewer работает под Task Lease Heartbeat и общим ResourceManager; отчёт сохраняется как review_report и отображается в UI.
 - Секреты редактируются до отправки diff/check outputs reviewer-модели.
+
+### Git diff completeness hardening — 2027-01-01
+
+- Default Git review now compares the complete working tree to HEAD, including staged and unstaged tracked changes.
+- Non-ignored untracked UTF-8 text files are included with SHA-256 hashes.
+- Binary, oversized, unreadable, symlink/escaping and over-limit untracked paths force a truncated/incomplete result; the reviewer cannot approve it.
+- Staged-only diff reports incomplete status when untracked files exist.
+
+
+### Mandatory engineering diff snapshot — 2027-01-01
+
+- Engineering finish теперь требует успешный полный `git_diff` даже для read-only/no-change задач.
+- Empty complete diff допускает завершение без reviewer pass; missing, failed или truncated diff блокирует задачу.
+- Coding Mode prompt и tool description явно требуют финальный snapshot tracked/untracked изменений.

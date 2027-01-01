@@ -20,12 +20,21 @@ LANGUAGE_NAMES = {
 
 
 def resolve_language(preferences, device_language=None):
-    """Resolve an account language preference against the current browser locale."""
+    """Resolve an account preference against ordered browser/device locales.
+
+    A list follows navigator.languages order. A single string remains supported
+    for older clients. Unsupported leading locales must not hide a supported
+    fallback later in the device's preferred-language list.
+    """
     selected = preferences.get("language", "device")
     if selected != "device":
         return selected
-    if isinstance(device_language, str):
-        base = device_language.strip().replace("_", "-").split("-", 1)[0].lower()
+
+    candidates = device_language if isinstance(device_language, (list, tuple)) else [device_language]
+    for candidate in candidates[:10]:
+        if not isinstance(candidate, str) or len(candidate) > 35:
+            continue
+        base = candidate.strip().replace("_", "-").split("-", 1)[0].lower()
         if base in LANGUAGE_NAMES:
             return base
     return "en"
@@ -40,6 +49,29 @@ def language_instruction(language):
     if language == "ka":
         return "უპასუხე ქართულ ენაზე. მომხმარებელს მიმართე ბუნებრივად და თავაზიანად."
     return "Respond in English. Address the user naturally and respectfully."
+
+
+def user_context_instruction(language, user_name, role):
+    """Add account-specific context using the same language as the conversation."""
+    if language not in LANGUAGE_NAMES:
+        raise ValueError("Неподдерживаемый язык ответа")
+    if language == "ru":
+        return (
+            f"Текущий пользователь: {user_name}; уровень доступа: {role}. "
+            "Обращайся по имени естественно, только когда это уместно; не повторяй имя "
+            "в каждом сообщении. Приветствия, уточнения и обращения формулируй на русском."
+        )
+    if language == "ka":
+        return (
+            f"მიმდინარე მომხმარებელი: {user_name}; წვდომის დონე: {role}. "
+            "სახელით მიმართე ბუნებრივად, მხოლოდ საჭიროების შემთხვევაში; სახელი ყოველ "
+            "შეტყობინებაში არ გაიმეორო. მისალმება, დაზუსტება და მიმართვა ქართულად ჩამოაყალიბე."
+        )
+    return (
+        f"Current user: {user_name}; access level: {role}. "
+        "Use the user's name naturally only when appropriate; do not repeat it in every reply. "
+        "Write greetings, clarifications and forms of address in English."
+    )
 
 
 

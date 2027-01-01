@@ -979,11 +979,16 @@ def make_handler(
                         length = int(self.headers.get("Content-Length", "0"))
                         if not 44 < length <= 1_920_044:
                             raise ValueError("Недопустимый размер записи")
-                        text = web_service.transcribe(self.rfile.read(length))
+                        text = web_service.transcribe(
+                            self.rfile.read(length), self.headers.get("X-Bobo-Language", "ru")
+                        )
                         self._send_json(200, {"text": text})
                     else:
                         payload = self._read_json()
-                        audio = web_service.synthesize(payload.get("text"))
+                        audio = web_service.synthesize(
+                            payload.get("text"),
+                            payload.get("language", self.headers.get("X-Bobo-Language", "ru")),
+                        )
                         self.send_response(200)
                         self.send_header("Content-Type", "audio/wav")
                         self.send_header("Content-Length", str(len(audio)))
@@ -1463,16 +1468,14 @@ def make_handler(
                 context_payload["history"] = self.user_memory.get_messages(conversation_id, limit=20)
                 profile_preferences = community.preferences(self.user_memory)
                 response_language = community.resolve_language(
-                    profile_preferences, payload.get("device_language")
+                    profile_preferences,
+                    payload.get("device_languages") or payload.get("device_language"),
                 )
                 messages = conversation_messages(
                     context_payload, settings, response_language=response_language
                 )
-                messages[0]["content"] += (
-                    f" Текущий пользователь: {self.jarvis_user['name']}; "
-                    f"уровень доступа: {self.jarvis_user['role']}. "
-                    "Обращайся к пользователю по имени, если это уместно. "
-                    "Соблюдай выбранный язык также в приветствиях, уточнениях и обращениях."
+                messages[0]["content"] += " " + community.user_context_instruction(
+                    response_language, self.jarvis_user["name"], self.jarvis_user["role"]
                 )
             except (TypeError, ValueError, UnicodeDecodeError, json.JSONDecodeError) as exc:
                 self._send_invalid(exc)

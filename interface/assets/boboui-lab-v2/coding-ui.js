@@ -15,20 +15,20 @@
   }
   function updateToggle() {
     toggle.setAttribute('aria-pressed', String(options.enabled));
-    toggle.textContent = options.enabled ? '⌘ Код · вкл.' : '⌘ Код';
+    toggle.textContent = t(options.enabled ? 'coding_toggle_enabled' : 'coding_toggle');
   }
   updateToggle();
   async function load() {
-    status.textContent = t('checking_model'); list.replaceChildren(); save.disabled = true;
+    status.textContent = t('coding_model_checking'); list.replaceChildren(); save.disabled = true;
     try {
       const response = await fetch('/coding/catalog');
-      if (!response.ok) throw new Error('Не удалось загрузить каталог.');
+      if (!response.ok) throw new Error(t('coding_catalog_error'));
       const data = await response.json(); catalog = data.plugins;
       status.textContent = data.model + ' · ' + (data.installed === true ? t('model_installed') :
-        data.installed === false ? t('model_missing') + ' ' + data.model : t('ollama_unavailable'));
+        data.installed === false ? t('model_not_installed').replace('{model}', data.model) : t('ollama_unavailable'));
       if (data.reviewer_model) {
         const reviewerState = data.reviewer_installed === true ? t('model_installed') :
-          data.reviewer_installed === false ? t('model_missing') : t('ollama_unavailable');
+          data.reviewer_installed === false ? t('model_not_installed').replace('{model}', data.reviewer_model) : t('ollama_unavailable');
         status.textContent += ' · ' + t('reviewer_model') + ': ' + data.reviewer_model + ' (' + reviewerState + ')';
       }
       if (!data.docs_ready) status.textContent += ' · ' + t('docs_not_installed');
@@ -47,6 +47,10 @@
     } catch (error) { status.textContent = error.message; }
   }
   toggle.addEventListener('click', () => { options = readOptions(); dialog.showModal(); load(); });
+  document.addEventListener('boboai:language-changed', () => {
+    updateToggle();
+    if (dialog.open) load();
+  });
   byId('coding-close').addEventListener('click', () => dialog.close());
   save.addEventListener('click', () => {
     options = {

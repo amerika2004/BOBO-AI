@@ -135,8 +135,8 @@ def review_engineering_task(client_factory, request, reply, tool_events, languag
     ), None)
     if diff_event is None:
         return {
-            "tool": "independent_review", "status": "skipped",
-            "result": {"status": "skipped", "summary": messages["no_diff"]},
+            "tool": "independent_review", "status": "failed",
+            "result": {"status": "blocked", "summary": messages["diff_missing"]},
         }
     diff_result = diff_event.get("result")
     if diff_event.get("status") != "completed" or not isinstance(diff_result, dict):
@@ -150,11 +150,6 @@ def review_engineering_task(client_factory, request, reply, tool_events, languag
             "tool": "independent_review", "status": "failed",
             "result": {"status": "blocked", "summary": messages["diff_missing"]},
         }
-    if not diff_text.strip():
-        return {
-            "tool": "independent_review", "status": "skipped",
-            "result": {"status": "skipped", "summary": messages["no_diff"]},
-        }
     truncated = bool(diff_result.get("truncated"))
     if truncated or len(diff_text) > 16000:
         return {
@@ -163,6 +158,11 @@ def review_engineering_task(client_factory, request, reply, tool_events, languag
                 "status": "blocked",
                 "summary": messages["diff_truncated"],
             },
+        }
+    if not diff_text.strip():
+        return {
+            "tool": "independent_review", "status": "skipped",
+            "result": {"status": "skipped", "summary": messages["no_diff"]},
         }
     changed_paths = set()
     for match in re.finditer(r"(?m)^\+\+\+ b/(.+)$", diff_text):
@@ -290,6 +290,16 @@ def completion_gate_notice(tool_events, language="ru"):
         "en": "Independent review was not performed.",
         "ka": "ცვლილებების დამოუკიდებელი შემოწმება არ ჩატარებულა.",
     }.get(language, "Independent review was not performed.")
+    missing_diff = {
+        "ru": "Полный Git diff не получен; невозможно подтвердить отсутствие изменений.",
+        "en": "A complete Git diff was not captured; the absence of changes cannot be verified.",
+        "ka": "სრული Git diff არ დაფიქსირებულა; ცვლილებების არარსებობა ვერ დასტურდება.",
+    }.get(language, "A complete Git diff was not captured.")
+    truncated_diff = {
+        "ru": "Git diff неполный или обрезан; независимое одобрение невозможно.",
+        "en": "The Git diff is incomplete or truncated; approval is withheld.",
+        "ka": "Git diff არასრულია ან შეკვეცილია; დამტკიცება შეჩერებულია.",
+    }.get(language, "The Git diff is incomplete or truncated.")
     for event in events:
         if not isinstance(event, dict):
             continue
@@ -321,6 +331,19 @@ def completion_gate_notice(tool_events, language="ru"):
     if has_diff and not checks:
         failed_checks.append({"check": "verification", "status": "not run", "return_code": None})
     failed_reviews = []
+    if latest_diff is None:
+        failed_reviews.append({"summary": missing_diff})
+    else:
+        diff_event, diff_result = latest_diff
+        if (
+            diff_event.get("status") != "completed"
+            or not isinstance(diff_result.get("diff"), str)
+        ):
+            failed_reviews.append({"summary": missing_diff})
+        elif diff_result.get("truncated"):
+            failed_reviews.append({"summary": truncated_diff})
+        elif has_diff and latest_review is None:
+            failed_reviews.append({"summary": missing_review})
     if latest_review is not None:
         event, result = latest_review
         if (
@@ -329,8 +352,6 @@ def completion_gate_notice(tool_events, language="ru"):
             or result.get("decision") != "approve"
         ):
             failed_reviews.append(result)
-    elif has_diff:
-        failed_reviews.append({"summary": missing_review})
     if not failed_checks and not failed_reviews:
         return ""
     labels = {
@@ -613,7 +634,9 @@ CODING_PROMPT = (
     "(4) подготовь минимальные согласованные изменения через безопасные файловые инструменты; "
     "(5) после подтверждения изменений запусти релевантные проверки, затем полный набор проверок проекта, если это уместно; "
     "(6) при ошибках изучи полный вывод, найди первопричину, подготовь исправление и повтори затронутые проверки; "
-    "(7) перед завершением проверь diff и соответствие исходным критериям. "
+    "(7) перед завершением обязательно вызови git_diff для полного snapshot всех tracked и untracked изменений, даже если ничего не менял; "
+    "успешный пустой diff подтверждает отсутствие изменений, а отсутствующий или truncated diff блокирует завершение; "
+    "затем проверь diff и соответствие исходным критериям. "
     "Не пропускай исследование и тесты ради быстрого ответа, но не запускай одинаковую успешную проверку без причины. "
     "Если изменение ожидает подтверждения пользователя, остановись на подготовленном diff и явно укажи, что ещё не применено и не проверено. "
     "Если проверка невозможна, перечисли конкретную блокировку и не объявляй задачу завершённой."

@@ -1,5 +1,13 @@
 (() => {
   const $ = id => document.getElementById(id);
+  const t = key => window.boboLanguage?.t(key) || key;
+  $('profile-name').textContent = t('local_profile');
+  $('account-label').textContent = t('account');
+  $('model-name').textContent = t('checking_connection');
+  $('project-index-status').textContent = t('project_index_desc');
+  $('system-output').textContent = t('refresh_status_prompt');
+  $('audit-output').textContent = t('audit_empty');
+  $('voice-device-note').textContent = t('voice_device_note');
   const messagesEl = $('messages'), threadsEl = $('threads'), input = $('input');
   const storageKey = 'jarvis.chat.threads.v1';
   const projectInput = $('chat-project');
@@ -19,11 +27,11 @@
     threadsEl.replaceChildren();
     for (const thread of threads) {
       const row = document.createElement('div'); row.className = 'thread-row';
-      const b = document.createElement('button'); b.className = 'thread' + (thread.id === activeId ? ' active' : ''); b.textContent = thread.title || 'Новый чат'; b.title = thread.project ? 'Проект: ' + thread.project : 'Общий контекст'; b.onclick = () => { activeId = thread.id; persist(); showView('chat'); closeSidebar(); syncChatUrl(thread); render(); };
+      const b = document.createElement('button'); b.className = 'thread' + (thread.id === activeId ? ' active' : ''); b.textContent = thread.title || t('new_chat'); b.title = thread.project ? 'Проект: ' + thread.project : 'Общий контекст'; b.onclick = () => { activeId = thread.id; persist(); showView('chat'); closeSidebar(); syncChatUrl(thread); render(); };
       const remove = document.createElement('button'); remove.className = 'thread-delete'; remove.textContent = '×'; remove.title = 'Удалить чат'; remove.setAttribute('aria-label', 'Удалить чат');
       remove.onclick = async event => {
         event.stopPropagation();
-        if (!confirm(`Удалить чат «${thread.title || 'Новый чат'}» и его сообщения?`)) return;
+        if (!confirm(`Удалить чат «${thread.title || t('new_chat')}» и его сообщения?`)) return;
         try {
           if (thread.conversationId) {
             try { await api('/conversations/' + encodeURIComponent(thread.conversationId), 'DELETE'); }
@@ -32,7 +40,7 @@
           threads = threads.filter(item => item.id !== thread.id);
           if (activeId === thread.id) activeId = threads[0]?.id || '';
           persist(); syncChatUrl(current(), true); render();
-        } catch (error) { $('state').textContent = `Не удалось удалить чат: ${error.message}`; }
+        } catch (error) { $('state').textContent = t('chat_delete_failed').replace('{error}', error.message); }
       };
       row.append(b, remove); threadsEl.append(row);
     }
@@ -70,7 +78,7 @@
       const html = `<div class="code-card">
         <div class="code-toolbar">
           <span>${escape(block.lang || 'CODE')}</span>
-          <button type="button" class="copy-code">Копировать</button>
+          <button type="button" class="copy-code">${t('copy')}</button>
         </div>
         <pre><code class="language-${escape(block.lang.replace(/[^a-zA-Z0-9_+-]/g, ''))}">${escape(block.code)}</code></pre>
       </div>`;
@@ -115,7 +123,7 @@
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'message-copy message-reuse';
-    button.textContent = 'Изменить запрос';
+    button.textContent = t('edit_prompt');
     button.addEventListener('click', () => {
       input.value = String(content ?? '');
       input.focus();
@@ -128,14 +136,14 @@
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'message-copy';
-    button.textContent = 'Копировать';
+    button.textContent = t('copy');
     button.addEventListener('click', async () => {
       try {
         await navigator.clipboard.writeText(String(content ?? ''));
-        button.textContent = 'Скопировано';
-        setTimeout(() => button.textContent = 'Копировать', 1500);
+        button.textContent = t('copied');
+        setTimeout(() => button.textContent = t('copy'), 1500);
       } catch {
-        button.textContent = 'Ошибка копирования';
+        button.textContent = t('copy_error');
       }
     });
     actions.append(button);
@@ -145,7 +153,7 @@
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'message-copy message-retry';
-    button.textContent = 'Повторить ответ';
+    button.textContent = t('retry_answer');
     button.addEventListener('click', () => {
       const thread = current();
       const previous = thread?.messages?.[messageIndex - 1];
@@ -166,10 +174,10 @@
     if (code == null) return;
     try {
       await navigator.clipboard.writeText(code);
-      button.textContent = 'Скопировано';
-      setTimeout(() => button.textContent = 'Копировать', 1500);
+      button.textContent = t('copied');
+      setTimeout(() => button.textContent = t('copy'), 1500);
     } catch {
-      button.textContent = 'Ошибка';
+      button.textContent = t('error');
     }
   });
   const pendingHistory = new Set();
@@ -179,7 +187,7 @@
     const thread = current();
     if (thread && !Array.isArray(thread.messages)) {
       const loading = document.createElement('p');
-      loading.className = 'activity'; loading.textContent = 'Загружаю диалог…'; messagesEl.append(loading);
+      loading.className = 'activity'; loading.textContent = t('loading_conversation'); messagesEl.append(loading);
       if (!pendingHistory.has(thread.id)) {
         pendingHistory.add(thread.id);
         api('/conversations/' + encodeURIComponent(thread.conversationId)).then(detail => {
@@ -188,8 +196,8 @@
           if (current() === thread) render();
         }).catch(error => {
           if (error.status === 404) {
-            loading.textContent = 'Диалог отсутствует на сервере или недоступен текущему профилю.';
-            const remove = document.createElement('button'); remove.textContent = 'Убрать из списка';
+            loading.textContent = t('conversation_unavailable');
+            const remove = document.createElement('button'); remove.textContent = t('remove_from_list');
             remove.onclick = () => {
               threads = threads.filter(item => item !== thread);
               if (current() === thread) activeId = '';
@@ -197,8 +205,8 @@
             };
             loading.append(' ', remove); return;
           }
-          loading.textContent = 'Не удалось загрузить диалог: ' + error.message;
-          const retry = document.createElement('button'); retry.textContent = 'Повторить';
+          loading.textContent = t('conversation_load_error').replace('{error}', error.message);
+          const retry = document.createElement('button'); retry.textContent = t('retry');
           retry.onclick = () => render(); loading.append(' ', retry);
         }).finally(() => pendingHistory.delete(thread.id));
       }
@@ -206,12 +214,12 @@
     else if (thread) thread.messages.forEach((message, index) => addMessage(message.role, message.content, message.tools || [], index, message.durationMs, Boolean(message.pending)));
     else {
       const welcome = document.createElement('section'); welcome.className = 'welcome';
-      welcome.innerHTML = '<div class="welcome-mark">✦</div><h1>Чем помочь сегодня?</h1><p>Локальный помощник для работы, поиска и ваших проектов.</p><div class="feature-grid"></div>';
+      welcome.innerHTML = '<div class="welcome-mark">✦</div><h1>' + t('welcome_title') + '</h1><p>' + t('welcome_desc') + '</p><div class="feature-grid"></div>';
       const grid = welcome.querySelector('.feature-grid');
       for (const [icon, title, description, prompt] of [
-        ['◈','Разобрать задачу','План и следующие шаги','Помоги составить план задачи: '],
-        ['▦','Исследовать тему','Поиск и объяснение','Помоги исследовать тему: '],
-        ['✧','Работа с проектом','Идеи и решения','Помоги с проектом: ']
+        ['◈',t('plan_task_title'),t('plan_task_desc'),t('plan_task_prompt')],
+        ['▦',t('research_topic_title'),t('research_topic_desc'),t('research_topic_prompt')],
+        ['✧',t('project_work_title'),t('project_work_desc'),t('project_work_prompt')]
       ]) {
         const button = document.createElement('button'); button.type = 'button'; button.className = 'feature-card';
         const mark = document.createElement('b'); mark.className = 'suggestion-icon';
@@ -248,7 +256,7 @@
       window.boboComposer.addFollowups(actions);
     }
     const author = document.createElement('div'); author.className = 'message-author';
-    author.textContent = role === 'user' ? 'Вы' : 'BoboAI';
+    author.textContent = role === 'user' ? t('you') : 'BoboAI';
     row.append(avatar, author);
     if (role === 'assistant') {
       const log = window.boboWorkLog?.create((current()?.id || 'chat') + ':' + messageIndex, tools, durationMs, pending);
@@ -259,35 +267,35 @@
     for (const toolEvent of tools) {
       const action = toolEvent.result;
       if (action?.confirmed || action?.cancelled) {
-        const completed = document.createElement('div'); completed.className = 'activity'; completed.textContent = action.confirmed ? `Подтверждено: ${action.path}` : `Отменено: ${action.path}`; messagesEl.append(completed); continue;
+        const completed = document.createElement('div'); completed.className = 'activity'; completed.textContent = action.confirmed ? t('action_confirmed').replace('{path}', action.path) : t('action_cancelled').replace('{path}', action.path); messagesEl.append(completed); continue;
       }
       if (!action?.confirmation_required) continue;
       const card = document.createElement('section'); card.className = 'pending-card';
       const creating = action.operation === 'create';
-      const heading = document.createElement('strong'); heading.textContent = creating ? 'Подготовлено создание файла' : 'Подготовлено изменение файла';
+      const heading = document.createElement('strong'); heading.textContent = creating ? t('prepared_create') : t('prepared_edit');
       const path = document.createElement('div'); path.textContent = action.path;
-      const preview = document.createElement('pre'); preview.className = 'pending-preview'; preview.textContent = 'Загружаю подготовленный текст…';
+      const preview = document.createElement('pre'); preview.className = 'pending-preview'; preview.textContent = t('loading_prepared_text');
       const controls = document.createElement('div'); controls.className = 'item-actions';
-      const confirmButton = document.createElement('button'); confirmButton.textContent = 'Подтвердить и записать';
-      const cancelButton = document.createElement('button'); cancelButton.textContent = 'Отмена';
-      const outcome = document.createElement('small'); outcome.textContent = 'Запись произойдёт только после подтверждения.';
+      const confirmButton = document.createElement('button'); confirmButton.textContent = t('confirm_write');
+      const cancelButton = document.createElement('button'); cancelButton.textContent = t('cancel');
+      const outcome = document.createElement('small'); outcome.textContent = t('write_after_confirmation');
       const activeThread = current();
       confirmButton.onclick = async () => {
         confirmButton.disabled = cancelButton.disabled = true;
         try {
           await api('/tools/files/confirm-edit', 'POST', {token:action.token, confirmed:true});
-          action.confirmation_required = false; action.confirmed = true; outcome.textContent = creating ? 'Файл создан.' : 'Файл изменён.'; persist(); render();
-        } catch (error) { confirmButton.disabled = cancelButton.disabled = false; outcome.textContent = `Не получилось: ${error.message}`; }
+          action.confirmation_required = false; action.confirmed = true; outcome.textContent = creating ? t('file_created') : t('file_updated'); persist(); render();
+        } catch (error) { confirmButton.disabled = cancelButton.disabled = false; outcome.textContent = t('operation_failed').replace('{error}', error.message); }
       };
       cancelButton.onclick = async () => {
         confirmButton.disabled = cancelButton.disabled = true;
         try {
           await api('/tools/files/confirm-edit', 'POST', {token:action.token, confirmed:false});
-          action.confirmation_required = false; action.cancelled = true; outcome.textContent = 'Изменение отменено.'; persist(); render();
-        } catch (error) { confirmButton.disabled = cancelButton.disabled = false; outcome.textContent = `Не получилось: ${error.message}`; }
+          action.confirmation_required = false; action.cancelled = true; outcome.textContent = t('edit_cancelled'); persist(); render();
+        } catch (error) { confirmButton.disabled = cancelButton.disabled = false; outcome.textContent = t('operation_failed').replace('{error}', error.message); }
       };
       controls.append(confirmButton, cancelButton); card.append(heading, path, preview, controls, outcome); messagesEl.append(card);
-      api('/tools/files/pending-edit/' + encodeURIComponent(action.token)).then(data => { preview.textContent = data.content; }).catch(error => { preview.textContent = `Предложение больше недоступно: ${error.message}`; confirmButton.disabled = cancelButton.disabled = true; });
+      api('/tools/files/pending-edit/' + encodeURIComponent(action.token)).then(data => { preview.textContent = data.content; }).catch(error => { preview.textContent = t('proposal_unavailable').replace('{error}', error.message); confirmButton.disabled = cancelButton.disabled = true; });
       if (!activeThread) { confirmButton.disabled = cancelButton.disabled = true; }
     }
   }
@@ -319,7 +327,7 @@
       if (generation !== routeGeneration) return;
       let thread = threads.find(item => item.conversationId === id);
       if (!thread) {
-        thread = {id, conversationId:id, title:'Диалог', messages:detail.messages || []};
+        thread = {id, conversationId:id, title:t('conversation'), messages:detail.messages || []};
         threads.unshift(thread);
       } else thread.messages = mergeChatMessages(detail.messages, thread.messages);
       activeId = thread.id; persist(); showView('chat'); render();
@@ -327,8 +335,8 @@
       if (generation !== routeGeneration) return;
       showView('chat'); activeId = ''; persist(); render();
       $('state').textContent = error.status === 404
-        ? 'Диалог по ссылке отсутствует или недоступен текущему профилю.'
-        : 'Не удалось открыть ссылку на диалог: ' + error.message;
+        ? t('shared_link_unavailable')
+        : t('shared_link_open_error').replace('{error}', error.message);
     }
   }
   window.addEventListener('hashchange', () => {
@@ -346,15 +354,26 @@
     const registering = mode === 'register';
     $('login-form').hidden = registering;
     $('register-form').hidden = !registering;
-    $('auth-title').textContent = registering ? 'Создание учётной записи' : 'Вход в BoboAI';
-    $('auth-intro').textContent = registering
-      ? 'Создайте профиль. Код разработчика можно указать отдельно.'
-      : 'Введите имя пользователя и PIN, созданный при регистрации.';
+    $('auth-title').textContent = t(registering ? 'register_title' : 'login_title');
+    $('auth-intro').textContent = t(registering ? 'register_intro' : 'login_intro');
     $('auth-switch').hidden = registrationRequired;
-    $('auth-switch').textContent = registering ? 'У меня уже есть учётная запись' : 'Создать учётную запись';
+    $('auth-switch').textContent = t(registering ? 'switch_to_login' : 'create_account');
     $('auth-error').textContent = '';
     if (!$('auth-dialog').open) $('auth-dialog').showModal();
   }
+  document.addEventListener('boboai:language-changed', () => {
+    if (currentUser) {
+      $('account-role').textContent = t(
+        currentUser.role === 'developer' ? 'account_role_developer' : 'account_role_user'
+      );
+    }
+    if ($('auth-dialog').open) {
+      const registering = !$('register-form').hidden;
+      $('auth-title').textContent = t(registering ? 'register_title' : 'login_title');
+      $('auth-intro').textContent = t(registering ? 'register_intro' : 'login_intro');
+      $('auth-switch').textContent = t(registering ? 'switch_to_login' : 'create_account');
+    }
+  });
   async function ensureAuth() {
     if (currentUser) return;
     if (!authPromise) authPromise = (async () => {
@@ -374,15 +393,15 @@
     $('user-label').textContent = user.name;
     $('profile-name').textContent = user.name;
     $('account-label').textContent = user.name;
-    $('account-role').textContent = user.role === 'developer' ? 'Разработчик · полный доступ' : 'Пользователь';
+    $('account-role').textContent = t(user.role === 'developer' ? 'account_role_developer' : 'account_role_user');
     $('developer-upgrade').hidden = user.role === 'developer';
   }
   async function submitAuth(event, route, fields) {
-    event.preventDefault(); $('auth-error').textContent = 'Проверяю данные…';
+    event.preventDefault(); $('auth-error').textContent = t('checking_credentials');
     try {
       const response = await fetch(route, {method:'POST', credentials:'same-origin', headers:{'Content-Type':'application/json'}, body:JSON.stringify(fields)});
       const data = await response.json();
-      if (!response.ok || !data.authenticated) throw new Error(data.detail || 'Не удалось войти.');
+      if (!response.ok || !data.authenticated) throw new Error(data.detail || t('auth_failed'));
       setCurrentUser(data.user); $('auth-dialog').close(); $('login-form').reset(); $('register-form').reset();
       authWaiter?.(); authWaiter = null;
     } catch (error) { $('auth-error').textContent = error.message; }
@@ -411,11 +430,11 @@
     try { await fetch('/auth/logout', {method:'POST', credentials:'same-origin'}); } finally { location.reload(); }
   };
   $('activate-developer').onclick = async () => {
-    $('developer-upgrade-note').textContent = 'Проверяю код…';
+    $('developer-upgrade-note').textContent = t('developer_code_checking');
     try {
       const data = await api('/auth/developer', 'POST', {code:$('developer-upgrade-code').value});
       setCurrentUser(data.user); $('developer-upgrade-code').value = '';
-      $('developer-upgrade-note').textContent = 'Профиль разработчика включён.';
+      $('developer-upgrade-note').textContent = t('developer_profile_enabled');
     } catch (error) { $('developer-upgrade-note').textContent = error.message; }
   };
   function showView(name) {
@@ -430,7 +449,7 @@
     $('new-chat').hidden = false;
     $('threads').hidden = name !== 'chat';
     $('chat-project').hidden = $('chat-project').previousElementSibling.hidden = name !== 'chat';
-    $('view-title').textContent = window.boboLanguage?.viewTitle(name) || ({chat:'Чат', memory:'Память', shared:'Общие знания', tasks:'Задачи', research:'Исследование', device:'Устройство', learning:'Обучение', vision:'Зрение'})[name] || name;
+    $('view-title').textContent = window.boboLanguage?.viewTitle(name) || name;
     if (name === 'memory') { loadMemories(); }
     if (taskMonitorTimer) { clearInterval(taskMonitorTimer); taskMonitorTimer = null; }
     if (name === 'tasks') {
@@ -444,11 +463,16 @@
     if (name === 'shared') window.boboCommunity?.load();
     window.boboDevice?.view(name);
   }
-  document.addEventListener('bobo-language-changed', () => {
-    const activeView = document.querySelector('.view:not([hidden])');
-    const name = activeView?.id.replace(/-view$/, '');
-    if (name) $('view-title').textContent = window.boboLanguage?.viewTitle(name) || name;
-    if (name === 'tasks') loadTasks();
+  document.addEventListener('boboai:language-changed', () => {
+    if (!busy && !$('chat-view').hidden) render();
+    if (!$('memory-view').hidden) loadMemories();
+    if (!$('tasks-view').hidden) { loadTasks(); loadTaskMonitor(); }
+    if (!$('learning-view').hidden) loadLearning();
+    if ($('settings').open) loadVoiceDevices();
+    if (!$('project-index-status').dataset.loaded) $('project-index-status').textContent = t('project_index_desc');
+    if (!$('system-output').dataset.loaded) $('system-output').textContent = t('refresh_status_prompt');
+    if (!$('audit-output').dataset.loaded) $('audit-output').textContent = t('audit_empty');
+  $('voice-device-note').textContent = t('voice_device_note');
   });
   document.querySelectorAll('[data-view]').forEach(button => button.onclick = () => showView(button.dataset.view));
   $('top-profile').onclick = () => $('open-settings').click();
@@ -472,7 +496,7 @@
   new MutationObserver(() => {
     const enabled = $('voice-toggle').getAttribute('aria-pressed') === 'true';
     document.querySelector('.voice-disclosure summary').classList.toggle('enabled', enabled);
-    document.querySelector('.voice-disclosure summary').setAttribute('aria-label', enabled ? 'Голосовой режим включён' : 'Голосовой режим');
+    document.querySelector('.voice-disclosure summary').setAttribute('aria-label', enabled ? t('voice_mode_enabled') : t('voice_mode'));
   }).observe($('voice-toggle'), {attributes:true, attributeFilter:['aria-pressed']});
   document.addEventListener('keydown', event => {
     if (!document.body.classList.contains('sidebar-open')) return;
@@ -488,40 +512,41 @@
   document.querySelectorAll('.sidebar [data-view], .sidebar #new-chat, .sidebar #open-settings').forEach(button => button.addEventListener('click', closeSidebar));
   async function loadLearning() {
     const status = $('learning-status'), list = $('learning-items');
-    status.textContent = 'Загружаю…';
+    status.textContent = t('loading');
     try {
       const filter = $('learning-filter').value;
       const data = await api('/learning' + (filter ? '?status=' + encodeURIComponent(filter) : ''));
       list.replaceChildren();
-      status.textContent = data.items.length ? 'Записей: ' + data.items.length : 'Записей пока нет';
+      status.textContent = data.items.length ? t('memory_records_count').replace('{count}', data.items.length) : t('no_records');
       for (const item of data.items) {
         const card = document.createElement('article'); card.className = 'panel-item';
         const title = document.createElement('strong'); title.textContent = item.title;
         const meta = document.createElement('small'); meta.textContent =
-          (item.kind === 'knowledge' ? 'Знание' : 'Опыт') + ' · ' +
-          ({pending:'На проверке',accepted:'Принято',rejected:'Отклонено'})[item.status] +
+          (item.kind === 'knowledge' ? t('knowledge') : t('experience')) + ' · ' +
+          ({pending:t('pending_review'),accepted:t('accepted_status'),rejected:t('rejected_status')})[item.status] +
           ' · ' + item.observed_at;
         const content = document.createElement('p'); content.textContent = item.content;
         const evidence = document.createElement('details');
-        const summary = document.createElement('summary'); summary.textContent = 'Источник и свидетельство';
+        const summary = document.createElement('summary'); summary.textContent = t('source_evidence');
         const ref = document.createElement('p'); ref.textContent = item.source_type === 'task'
-          ? 'Задача ' + item.source_ref + ' · ' + item.source_title : item.source_ref;
+          ? t('task') + ' ' + item.source_ref + ' · ' + item.source_title : item.source_ref;
         const quote = document.createElement('blockquote'); quote.textContent = item.evidence;
         evidence.append(summary, ref, quote); card.append(title, meta, content, evidence);
         list.append(card);
       }
-    } catch (error) { status.textContent = 'Ошибка загрузки: ' + error.message; }
+    } catch (error) { status.textContent = t('loading_error').replace('{error}', error.message); }
   }
   $('learning-filter').onchange = loadLearning;
   $('learning-refresh').onclick = loadLearning;
   $('project-index-refresh').onclick = async () => {
+    $('project-index-status').dataset.loaded = 'true';
     const button = $('project-index-refresh'), status = $('project-index-status');
-    button.disabled = true; status.textContent = 'Индексирую файлы…';
+    button.disabled = true; status.textContent = t('loading_project_index');
     try {
       const result = await api('/project/index/refresh', 'POST', {});
-      const base = 'Файлов: ' + result.files + ' · Фрагментов: ' + result.chunks;
-      const show = s => { status.textContent = base + ' · Векторы: ' + s.embedded + '/' + s.total +
-        (s.state === 'unavailable' ? ' · Модель эмбеддингов недоступна' : ''); };
+      const base = t('files_count').replace('{count}', result.files) + ' · ' + t('chunks_count').replace('{count}', result.chunks);
+      const show = s => { status.textContent = base + ' · ' + t('vector_progress').replace('{embedded}', s.embedded).replace('{total}', s.total) +
+        (s.state === 'unavailable' ? ' · ' + t('embedding_model_unavailable') : ''); };
       show(result.semantic);
       for (let i=0; i<60 && ['indexing','pending'].includes(result.semantic.state); i++) {
         await new Promise(resolve => setTimeout(resolve, 2000));
@@ -532,24 +557,25 @@
     } catch (error) { status.textContent = error.message; }
     finally { button.disabled = false; }
   };
-  const memoryKinds = {long_term:'О пользователе', project:'Проект', knowledge:'Знание', experience:'Опыт'};
+  const memoryKinds = {long_term:t('about_user'), project:t('project'), knowledge:t('knowledge'), experience:t('experience')};
   let memoryRequest = 0;
   async function loadMemories(query = $('memory-search').value) {
     const request = ++memoryRequest;
     $('memory-error').textContent = '';
-    $('memory-count').textContent = 'Загрузка…';
+    $('memory-count').textContent = t('loading_records');
     try {
       const kind = $('memory-filter').value;
       const data = await api('/memory?q=' + encodeURIComponent(query) + '&limit=100' + (kind ? '&kind=' + encodeURIComponent(kind) : '') + ($('memory-archived').checked ? '&archived=1' : ''));
       if (request !== memoryRequest) return;
-      $('memory-count').textContent = data.items.length ? 'Показано записей: ' + data.items.length : 'Записей не найдено';
+      $('memory-count').textContent = data.items.length ? t('shown_records_count').replace('{count}', data.items.length) : t('no_records_found');
       $('memory-items').replaceChildren();
       for (const item of data.items) {
         const card = document.createElement('article'); card.className = 'panel-item';
         const title = document.createElement('strong'); title.textContent = item.title + ' · ' + (memoryKinds[item.kind] || item.kind);
         const content = document.createElement('p'); content.textContent = item.content;
-        const source = document.createElement('small'); source.textContent = 'Источник: ' + (item.source || 'не указан') + (item.project ? ' · Проект: ' + item.project : '') + ' · Обновлено: ' + new Date(item.updated_at).toLocaleString();
-        if (item.archived_at) source.textContent += ' · В архиве';
+        const source = document.createElement('small'); const locale = document.documentElement.lang || undefined;
+        source.textContent = t('source_label').replace('{source}', item.source || t('not_specified')) + (item.project ? ' · ' + t('project_label').replace('{project}', item.project) : '') + ' · ' + t('updated') + ': ' + new Date(item.updated_at).toLocaleString(locale);
+        if (item.archived_at) source.textContent += ' · ' + t('archived_label');
         card.append(title, content, source); $('memory-items').append(card);
       }
     } catch (error) { if (request === memoryRequest) { $('memory-count').textContent = ''; $('memory-error').textContent = error.message; } }
@@ -563,12 +589,27 @@
       for (const item of data.items) {
         const card = document.createElement('article'); card.className = 'panel-item';
         const title = document.createElement('strong'); title.textContent = item.title;
-        const description = document.createElement('p'); description.textContent = item.description || 'Без описания';
-        const source = document.createElement('small'); source.textContent = `Статус: ${item.status}${item.project ? ' · Проект: ' + item.project : ''}`;
+        const description = document.createElement('p'); description.textContent = item.description || t('no_description');
+        const source = document.createElement('small');
+        const taskStatus = ({pending:t('step_pending'), running:t('task_running'), blocked:t('task_blocked'), completed:t('task_completed')})[item.status] || item.status;
+        source.textContent = `${t('task_status')}: ${taskStatus}${item.project ? ' · ' + t('project') + ': ' + item.project : ''}`;
         const actions = document.createElement('div'); actions.className = 'item-actions';
-        const status = document.createElement('button'); status.textContent = item.status === 'completed' ? 'Вернуть в ожидание' : 'Отметить выполненной'; status.onclick = async () => { try { await api('/tasks/' + encodeURIComponent(item.id), 'PATCH', {status:item.status === 'completed' ? 'pending' : 'completed'}); await loadTasks(); } catch (error) { $('task-error').textContent = error.message; } };
-        const remove = document.createElement('button'); remove.textContent = 'Удалить'; remove.onclick = async () => { if (!confirm(`Удалить задачу «${item.title}»?`)) return; try { await api('/tasks/' + encodeURIComponent(item.id), 'DELETE'); await loadTasks(); } catch (error) { $('task-error').textContent = error.message; } };
-        const t = key => window.boboLanguage?.t(key) || key;
+        const status = document.createElement('button');
+        status.textContent = item.status === 'completed' ? t('return_pending') : t('mark_completed');
+        status.onclick = async () => {
+          try {
+            await api('/tasks/' + encodeURIComponent(item.id), 'PATCH',
+              {status:item.status === 'completed' ? 'pending' : 'completed'});
+            await loadTasks();
+          } catch (error) { $('task-error').textContent = error.message; }
+        };
+        const remove = document.createElement('button'); remove.textContent = t('delete');
+        remove.onclick = async () => {
+          const prompt = t('confirm_delete_task').replace('{title}', item.title);
+          if (!confirm(prompt)) return;
+          try { await api('/tasks/' + encodeURIComponent(item.id), 'DELETE'); await loadTasks(); }
+          catch (error) { $('task-error').textContent = error.message; }
+        };
         const detailPanel = document.createElement('details'); detailPanel.className = 'create-disclosure task-evidence-details';
         const detailTitle = document.createElement('summary'); detailTitle.textContent = t('task_evidence_title');
         const detailContent = document.createElement('div'); detailContent.className = 'task-evidence-content';
@@ -645,7 +686,7 @@
                 const list = document.createElement('ul');
                 for (const entry of artifacts) {
                   const row = document.createElement('li'), link = document.createElement('a');
-                  link.href = base + '/artifacts/' + entry.id;
+                  link.href = base + '/artifacts/' + encodeURIComponent(entry.id);
                   link.textContent = t(entry.artifact.kind === 'test_report' ? 'task_test_report' : entry.artifact.kind === 'review_report' ? 'task_review_report' : entry.artifact.kind === 'diff' ? 'task_diff' : 'task_download') + ' (' + entry.artifact.size_bytes + ' ' + t('bytes') + ')';
                   row.append(link); list.append(row);
                 }
@@ -673,7 +714,7 @@
   async function loadTaskMonitor() {
     const request = ++taskMonitorRequest;
     const statusNode = $('task-monitor-status'), itemsNode = $('task-monitor-items');
-    const t = key => window.boboLanguage?.t(key) || key;
+
     statusNode.textContent = t('task_monitor_loading');
     try {
       const data = await api('/tasks?limit=100');
@@ -704,13 +745,15 @@
         heading.append(title, badge);
         const completed = steps.filter(step => step.status === 'completed').length;
         const progress = document.createElement('p'); progress.className = 'task-monitor-progress';
-        progress.textContent = `${t('task_steps')}: ${completed} из ${steps.length} ${t('task_completed')}`;
+        progress.textContent = t('task_progress')
+          .replace('{completed}', String(completed)).replace('{total}', String(steps.length));
         const leaseInfo = document.createElement('p'); leaseInfo.className = 'task-monitor-lease';
         if (lease?.expired) {
           leaseInfo.textContent = t('lease_expired');
         } else if (lease) {
-          const heartbeat = new Date(lease.heartbeat_at * 1000).toLocaleString();
-          const expires = new Date(lease.expires_at * 1000).toLocaleString();
+          const locale = document.documentElement.lang || undefined;
+          const heartbeat = new Date(lease.heartbeat_at * 1000).toLocaleString(locale);
+          const expires = new Date(lease.expires_at * 1000).toLocaleString(locale);
           leaseInfo.textContent = `${t('agent')}: ${lease.agent_id} · ${t('heartbeat')}: ${heartbeat} · ${t('expires')}: ${expires}`;
         } else {
           leaseInfo.textContent = t('lease_missing');
@@ -728,7 +771,7 @@
             const kind = stepDetails && typeof stepDetails.kind === 'string' ? stepDetails.kind : '';
             const text = stepDetails && typeof stepDetails.instruction === 'string'
               ? stepDetails.instruction : step.instruction;
-            instruction.textContent = (kind ? kind + ': ' : '') + text;
+            instruction.textContent = (kind ? t('kind_' + kind) + ': ' : '') + text;
             row.append(state, instruction); list.append(row);
           }
           card.append(list);
@@ -739,10 +782,11 @@
         }
         itemsNode.append(card);
       }
-      statusNode.textContent = `${t('updated')}: ${new Date().toLocaleTimeString()} · ${t('auto_refresh')}`;
+      const locale = document.documentElement.lang || undefined;
+      statusNode.textContent = `${t('updated')}: ${new Date().toLocaleTimeString(locale)} · ${t('auto_refresh')}`;
     } catch (error) {
       if (request !== taskMonitorRequest) return;
-      statusNode.textContent = 'Не удалось получить состояние задач: ' + error.message;
+      statusNode.textContent = t('task_monitor_error') + ': ' + error.message;
     }
   }
   $('task-monitor-refresh').onclick = () => loadTaskMonitor();
@@ -751,25 +795,25 @@
     try { await api('/tasks', 'POST', {title:$('task-title').value.trim(), description:$('task-description').value.trim(), project:$('task-project').value.trim() || null}); event.target.reset(); await loadTasks(); } catch (error) { $('task-error').textContent = error.message; }
   };
   $('research-form').onsubmit = async event => {
-    event.preventDefault(); $('research-error').textContent = 'Ищу источники и читаю доступные страницы…'; $('research-items').replaceChildren();
+    event.preventDefault(); $('research-error').textContent = t('research_searching'); $('research-items').replaceChildren();
     try {
       const data = await api('/research', 'POST', {query:$('research-query').value.trim()});
-      $('research-error').textContent = data.items.length ? `Найдено источников: ${data.items.length}. Прочитано страниц: ${data.pages.length}.` : 'Поиск не вернул источников.';
+      $('research-error').textContent = data.items.length ? t('research_sources_pages').replace('{items}', data.items.length).replace('{pages}', data.pages.length) : t('no_sources');
       for (const item of data.items) {
         const card = document.createElement('article'); card.className = 'panel-item';
         const title = document.createElement('strong'); title.textContent = item.title;
-        const snippet = document.createElement('p'); snippet.textContent = item.snippet || 'Поисковик не предоставил краткое описание.';
+        const snippet = document.createElement('p'); snippet.textContent = item.snippet || t('search_no_snippet');
         const link = document.createElement('a'); link.href = item.url; link.target = '_blank'; link.rel = 'noopener noreferrer'; link.textContent = item.url; link.style.color = '#9cc7ff';
         card.append(title, snippet, link); $('research-items').append(card);
       }
       for (const page of data.pages) {
         const card = document.createElement('article'); card.className = 'panel-item';
-        const title = document.createElement('strong'); title.textContent = `Прочитано: ${page.title}`;
+        const title = document.createElement('strong'); title.textContent = t('research_page_read').replace('{title}', page.title);
         const content = document.createElement('p'); content.textContent = page.content;
-        const time = document.createElement('small'); time.textContent = `Получено: ${page.retrieved_at}`;
+        const time = document.createElement('small'); time.textContent = t('retrieved_at').replace('{date}', page.retrieved_at);
         card.append(title, content, time); $('research-items').append(card);
       }
-    } catch (error) { $('research-error').textContent = `Поиск не удался: ${error.message}`; }
+    } catch (error) { $('research-error').textContent = t('research_failed').replace('{error}', error.message); }
   };
   $('open-settings').onclick = () => $('settings').showModal();
   $('close-settings').onclick = () => $('settings').close();
@@ -778,36 +822,38 @@
     const select = $('voice-device'); select.replaceChildren();
     try {
       const data = await api('/voice/devices');
-      for (const device of data.items) { const option = document.createElement('option'); option.value = device.index; option.textContent = `${device.index}: ${device.name}${device.default ? ' · системное по умолчанию' : ''}`; select.append(option); }
+      for (const device of data.items) { const option = document.createElement('option'); option.value = device.index; option.textContent = `${device.index}: ${device.name}${device.default ? ' · ' + t('system_default_option') : ''}`; select.append(option); }
       if (data.selected_index !== null && data.selected_index !== undefined) select.value = data.selected_index;
-      $('voice-device-note').textContent = data.items.length ? 'Выбор применяется после перезапуска голосового BoboAI' : 'Микрофоны не найдены';
-    } catch (error) { $('voice-device-note').textContent = `Устройства недоступны: ${error.message}`; }
+      $('voice-device-note').textContent = data.items.length ? t('voice_device_note') : t('no_microphones');
+    } catch (error) { $('voice-device-note').textContent = t('devices_unavailable').replace('{error}', error.message); }
   }
   $('open-settings').addEventListener('click', loadVoiceDevices);
   $('save-voice-device').onclick = async () => {
-    try { const result = await api('/voice/device', 'POST', {index:Number($('voice-device').value)}); $('voice-device-note').textContent = `Сохранено: ${result.index}: ${result.selected}. Применится после перезапуска голосового BoboAI.`; }
-    catch (error) { $('voice-device-note').textContent = `Не удалось сохранить: ${error.message}`; }
+    try { const result = await api('/voice/device', 'POST', {index:Number($('voice-device').value)}); $('voice-device-note').textContent = t('device_saved').replace('{index}', result.index).replace('{selected}', result.selected); }
+    catch (error) { $('voice-device-note').textContent = t('device_save_failed').replace('{error}', error.message); }
   };
   $('refresh-status').onclick = async () => {
-    $('system-output').textContent = 'Проверяю…';
+    $('system-output').dataset.loaded = 'true';
+    $('system-output').textContent = t('checking');
     try {
       const [health, system, boboai] = await Promise.all([api('/health'), api('/tools/system/status'), api('/tools/health')]);
-      $('model-name').textContent = `${health.model || 'модель не определена'} · ${health.ollama ? 'Ollama доступна' : 'Ollama недоступна'}`;
+      $('model-name').textContent = `${health.model || t('model_unknown')} · ${health.ollama ? t('ollama_available') : t('ollama_unavailable_status')}`;
       $('system-output').textContent = JSON.stringify({computer: system, boboai}, null, 2);
-    } catch (error) { $('system-output').textContent = `Проверка не удалась: ${error.message}`; }
+    } catch (error) { $('system-output').textContent = t('check_failed').replace('{error}', error.message); }
   };
   $('refresh-audit').onclick = async () => {
-    $('audit-output').textContent = 'Загружаю журнал…';
+    $('audit-output').dataset.loaded = 'true';
+    $('audit-output').textContent = t('loading_audit');
     try {
       const data = await api('/audit?limit=30');
-      $('audit-output').textContent = data.items.length ? data.items.map(item => `${item.created_at} · ${item.tool_name} · ${item.status} · поля: ${item.argument_keys.join(', ') || 'нет'}${item.status === 'failed' ? ' · ' + item.summary : ''}`).join('\n') : 'Записей пока нет.';
-    } catch (error) { $('audit-output').textContent = `Журнал недоступен: ${error.message}`; }
+      $('audit-output').textContent = data.items.length ? data.items.map(item => `${item.created_at} · ${item.tool_name} · ${item.status} · поля: ${item.argument_keys.join(', ') || t('no')}${item.status === 'failed' ? ' · ' + item.summary : ''}`).join('\n') : t('no_audit_records');
+    } catch (error) { $('audit-output').textContent = t('audit_unavailable').replace('{error}', error.message); }
   };
   async function send() {
     const text = window.boboComposer?.message(input.value.trim()) ?? input.value.trim(); if (!text || busy) return;
     let thread = current();
     if (thread && !Array.isArray(thread.messages)) {
-      $('state').textContent = 'Дождитесь загрузки диалога.';
+      $('state').textContent = t('wait_conversation');
       return;
     }
     if (!thread) { thread = {id:newLocalId(), title:text.slice(0,52), project:projectInput.value.trim(), messages:[]}; threads.unshift(thread); activeId = thread.id; window.boboCoding?.adopt(thread); }
@@ -817,7 +863,7 @@
     const started = performance.now();
     const answer = {role:'assistant', content:'', tools:[], durationMs:0, pending:true}; thread.messages.push(answer);
     const answerIndex = thread.messages.length - 1;
-    render(); $('state').textContent = 'BoboAI обрабатывает запрос…';
+    render(); $('state').textContent = t('processing_request');
     window.boboVoice?.begin();
     const controller = new AbortController();
     window.boboCancelChat = () => controller.abort();
@@ -848,11 +894,12 @@
         signal:controller.signal, headers:{'Content-Type':'application/json', 'Accept':'application/x-ndjson'},
         body:JSON.stringify({message:text, conversation_id:thread.conversationId || undefined,
           project:thread.project || undefined, coding:window.boboCoding?.options(thread),
-          device_language:window.boboLanguage?.deviceLanguage() || navigator.language || 'en'})});
+          device_language:window.boboLanguage?.deviceLanguage() || navigator.language || 'en',
+          device_languages:window.boboLanguage?.deviceLanguages?.() || navigator.languages || [navigator.language || 'en']})});
       if (!response.ok) {
         const data = await response.json();
         throw new Error(response.status === 404 && data.error === 'conversation_not_found'
-          ? 'Диалог больше недоступен на сервере. Создайте новый чат.'
+          ? t('conversation_unavailable')
           : data.detail || data.error || 'HTTP ' + response.status);
       }
       const reader = response.body.getReader(); const decoder = new TextDecoder(); let buffer = ''; let done = false;
@@ -864,7 +911,7 @@
           $('state').textContent = event.text;
           updateLog();
         }
-        if (event.type === 'token') { answer.stage = 'Получаю ответ'; window.boboVoice?.push(event.text); answer.content += event.text; $('state').textContent = 'BoboAI отвечает…'; refresh(); }
+        if (event.type === 'token') { answer.stage = t('receiving_response'); window.boboVoice?.push(event.text); answer.content += event.text; $('state').textContent = t('responding'); refresh(); }
         if (event.type === 'tool') { answer.tools.push(event.event); updateLog(); refresh(); }
         if (event.type === 'error') throw new Error(event.error);
         if (event.type === 'done') { window.boboVoice?.finish(); done = true; answer.content = event.reply || answer.content; answer.tools = event.tool_events || []; thread.conversationId = event.conversation_id; if (current() === thread) syncChatUrl(thread, true); }
@@ -877,10 +924,10 @@
         if (part.done) break;
       }
       if (buffer) consume(buffer);
-      if (!done) throw new Error('Ответ прерван');
+      if (!done) throw new Error(t('response_interrupted'));
     } catch (error) {
       window.boboVoice?.cancel();
-      if (error.name !== 'AbortError') answer.content += (answer.content ? '\n\n' : '') + 'Не получилось завершить запрос: ' + error.message;
+      if (error.name !== 'AbortError') answer.content += (answer.content ? '\n\n' : '') + t('operation_failed').replace('{error}', error.message);
     } finally {
       window.boboCancelChat = null;
       clearInterval(clock); answer.durationMs = performance.now() - started; answer.pending = false;
@@ -903,10 +950,10 @@
       for (const item of data.items || []) {
         const existing = threads.find(thread => thread.conversationId === item.id);
         if (existing) {
-          if (existing.title === 'Диалог' && item.title) existing.title = item.title;
+          if ((existing.title === 'Диалог' || existing.title === t('conversation')) && item.title) existing.title = item.title;
           continue;
         }
-        threads.push({id:item.id, conversationId:item.id, title:item.title || 'Новый чат', updatedAt:item.updated_at || '', messages:null});
+        threads.push({id:item.id, conversationId:item.id, title:item.title || t('new_chat'), updatedAt:item.updated_at || '', messages:null});
       }
       threads.sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''));
       if (!current() && threads.length && !location.hash.startsWith('#chat=')) activeId = threads[0].id;
@@ -917,7 +964,7 @@
     try {
       await ensureAuth();
       if (location.hash.startsWith('#chat=')) await openChatFromUrl();
-      const [, data] = await Promise.all([loadRemoteHistory(), api('/health')]); $('connection').textContent = 'Локальная модель подключена'; $('model-name').textContent = data.model || 'модель не определена';
-    } catch (error) { $('connection').textContent = error.message === 'Подключение отменено.' ? 'Подключение не выполнено' : 'API недоступен'; }
+      const [, data] = await Promise.all([loadRemoteHistory(), api('/health')]); $('connection').textContent = t('local_model_connected'); $('model-name').textContent = data.model || t('model_unknown');
+    } catch (error) { $('connection').textContent = error.message === 'Подключение отменено.' ? t('connection_failed') : t('api_unavailable'); }
   })();
 })();

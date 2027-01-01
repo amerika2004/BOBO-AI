@@ -1,15 +1,18 @@
 /* Composer actions and explicit, text-only attachments. */
 (() => {
   const $ = id => document.getElementById(id);
+  const t = key => window.boboLanguage?.t(key) || key;
   const menu = $('composer-options'), toggle = $('composer-add-button'), input = $('input');
   const tray = $('composer-attachments'), notice = $('composer-notice');
   const voice = document.querySelector('.voice-disclosure');
   let mode = null, files = [], reading = false;
-  const modes = {
-    plan:{label:'Планирование', instruction:'Составь пошаговый план решения. Укажи зависимости и критерии завершения.'},
-    goal:{label:'Цель', instruction:'Помоги сформулировать цель, критерии успеха и ближайшие шаги.'},
-    brief:{label:'Краткий ответ', instruction:'Ответь кратко, сохранив главное.'}
-  };
+  function modes() {
+    return {
+      plan:{label:t('planning'), instruction:t('planning_instruction')},
+      goal:{label:t('goal'), instruction:t('goal_instruction')},
+      brief:{label:t('brief_answer'), instruction:t('brief_instruction')}
+    };
+  }
   const modeMark = '\n\n--- BoboAI: способ работы ---\n';
   const fileMark = '\n\n--- BoboAI: вложения ---\n';
   function close(focus = false) {
@@ -26,10 +29,10 @@
       const item = document.createElement('span'); item.className = 'composer-chip';
       const text = document.createElement('span'); text.textContent = label;
       const button = document.createElement('button'); button.type = 'button'; button.textContent = '×';
-      button.setAttribute('aria-label','Убрать ' + label); button.onclick = () => { remove(); draw(); };
+      button.setAttribute('aria-label',t('remove_item').replace('{label}', label)); button.onclick = () => { remove(); draw(); };
       item.append(text,button); tray.append(item);
     }
-    if (mode) chip(modes[mode].label, () => { mode = null; });
+    if (mode) chip(modes()[mode].label, () => { mode = null; draw(); });
     files.forEach((file,index) => chip(file.name, () => { files.splice(index,1); }));
     tray.hidden = !mode && !files.length;
   }
@@ -51,7 +54,7 @@
     const action = button.dataset.composerAction;
     close();
     if (action === 'files' || action === 'folder') { $(action === 'files' ? 'composer-files' : 'composer-folder').click(); return; }
-    if (modes[action]) { mode = mode === action ? null : action; draw(); input.focus(); return; }
+    if (modes()[action]) { mode = mode === action ? null : action; draw(); input.focus(); return; }
     const nav = document.querySelector('.nav-button[data-view="' + action + '"]');
     if (nav) nav.click();
   });
@@ -71,12 +74,12 @@
   });
   function addFollowups(actions) {
     const details = document.createElement('details'); details.className = 'followup-menu';
-    const summary = document.createElement('summary'); summary.textContent = 'Продолжить';
+    const summary = document.createElement('summary'); summary.textContent = t('continue');
     const list = document.createElement('div');
     for (const [label, prompt] of [
-      ['Подробнее','Объясни предыдущий ответ подробнее.'],
-      ['Пример','Покажи пример к предыдущему ответу.'],
-      ['Другие варианты','Предложи альтернативы предыдущему решению и сравни их.']
+      [t('more_details'),t('explain_previous')],
+      [t('example'),t('show_example')],
+      [t('alternatives'),t('suggest_alternatives')]
     ]) {
       const button = document.createElement('button'); button.type = 'button'; button.textContent = label;
       button.onclick = () => {
@@ -90,7 +93,7 @@
   const allowed = /\.(txt|md|rst|csv|json|ya?ml|toml|xml|html|css|js|jsx|ts|tsx|py|c|cpp|h|rs|go|java|cs|ini|cfg|log|sh|ps1|sql|vue|svelte)$/i;
   async function attach(list) {
     if (reading) return;
-    reading = true; notify('Читаю файлы…');
+    reading = true; notify(t('read_files'));
     let skipped = 0, truncated = 0;
     try {
       for (const file of list) {
@@ -106,8 +109,8 @@
         } catch { skipped++; }
       }
       draw();
-      notify([skipped ? 'Пропущено файлов: ' + skipped + '. Лимит — 6 файлов до 128 КБ и 6 000 символов текста.' : '',
-        truncated ? 'Сокращено файлов из-за лимита вложений: ' + truncated + '.' : ''].filter(Boolean).join(' '));
+      notify([skipped ? t('files_skipped').replace('{count}', skipped) + '. ' + t('file_limit') : '',
+        truncated ? t('files_truncated').replace('{count}', truncated) : ''].filter(Boolean).join(' '));
     } finally { reading = false; }
   }
   for (const id of ['composer-files','composer-folder']) {
@@ -116,13 +119,13 @@
     });
   }
   function message(text) {
-    if (reading) { notify('Дождитесь чтения файлов.'); return ''; }
+    if (reading) { notify(t('wait_files')); return ''; }
     if (!text && !files.length) return '';
-    let result = text || 'Проанализируй приложенные файлы.';
-    if (mode) result += modeMark + modes[mode].label + '\n' + modes[mode].instruction;
-    if (files.length) result += fileMark + files.map(file => 'Файл: ' + file.name + '\n' + file.text).join('\n\n');
+    let result = text || t('analyze_files');
+    if (mode) { const selected = modes()[mode]; result += modeMark + selected.label + '\n' + selected.instruction; }
+    if (files.length) result += fileMark + files.map(file => t('file_label').replace('{name}', file.name) + '\n' + file.text).join('\n\n');
     if (result.length > 8000) {
-      notify('Сообщение вместе с вложениями превышает 8 000 символов. Сократите текст или уберите вложения.');
+      notify(t('attachment_limit'));
       return '';
     }
     return result;
@@ -139,10 +142,11 @@
     }
     if (fileIndex >= 0) {
       const details = document.createElement('details'); details.className = 'message-files';
-      const summary = document.createElement('summary'); summary.textContent = 'Приложенные файлы';
+      const summary = document.createElement('summary'); summary.textContent = t('attachments');
       const pre = document.createElement('pre'); pre.textContent = raw.slice(fileIndex + fileMark.length);
       details.append(summary,pre); root.append(details);
     }
   }
+  document.addEventListener('boboai:language-changed', draw);
   window.boboComposer = {message,reset,renderMessage,addFollowups};
 })();

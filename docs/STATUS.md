@@ -148,7 +148,7 @@ TaskStep теперь содержит depends_on — ограниченный �
 
 ## Индивидуальные языковые настройки — 2027-01-01 (ветка feat/task-monitor-ui)
 
-Добавлена настройка языка профиля device/ru/en/ka, хранящаяся в существующем SQLite profile_preferences по owner_id. Режим device определяет язык через navigator.languages/navigator.language; клиент передаёт locale в /chat, сервер разрешает язык по сохранённому выбору профиля и добавляет инструкцию в системный prompt. Ручной выбор имеет приоритет над языком устройства. Добавлены начальные UI-каталоги RU/EN/KA и настройки в профиле. Настройки переживают очистку браузерного кеша, поскольку источник истины — серверная SQLite, а не localStorage. Добавлены regression tests на индивидуальность профилей, разрешение device locale, сохранение выбранного языка после повторного открытия SQLite store и восстановление языка через свежий HTTP GET /preferences без localStorage. Остаются API/browser E2E после очистки site data и локализация voice/TTS; последние UI-изменения проходят CI.
+Добавлена настройка языка профиля device/ru/en/ka, хранящаяся в существующем SQLite profile_preferences по owner_id. Режим device определяет язык через navigator.languages/navigator.language; клиент передаёт locale в /chat, сервер разрешает язык по сохранённому выбору профиля и добавляет инструкцию в системный prompt. Ручной выбор имеет приоритет над языком устройства. Добавлены начальные UI-каталоги RU/EN/KA и настройки в профиле. Настройки переживают очистку браузерного кеша, поскольку источник истины — серверная SQLite, а не localStorage. Полный перевод всех динамических сообщений интерфейса и voice/TTS пока требует отдельной проверки/доработки; CI для этой ревизии ожидается.
 
 ## Task Lease / Heartbeat — 2027-01-01 (реализация в ветке)
 
@@ -167,13 +167,31 @@ TaskStep теперь содержит depends_on — ограниченный �
 Дополнительно подключён тот же lease/fencing к инженерному coding lifecycle: begin_engineering_task захватывает lease; streaming checkpoints и finish требуют точный agent/token; старые running tasks без lease блокируются для review, а активные lease другого процесса не прерываются. Для non-stream и streaming coding chat запущен keepalive heartbeat на время модели/tool loop; tool checkpoints также продлевают аренду.
 
 
-## Task Evidence / Artifact lifecycle — 2027-01-01 (ветка feat/task-evidence-artifacts-current)
+## Language preference hardening — 2027-01-01 (ветка fix/device-language-negotiation)
 
-Добавлены typed TaskEvidence/TaskArtifact contracts schema v1, owner-scoped SQLite metadata и SHA-256 payload integrity. Research steps сохраняют URL/title/content hash; результаты research/analyze/write сохраняются как immutable content-addressed Markdown artifacts. Metadata AgentResult/evidence/artifact фиксируются одной транзакцией с завершением шага. API предоставляет owner-scoped metadata для evidence/artifacts/results и integrity-checked download из выделенного task_artifacts root. UI раздела задач показывает шаги, summaries, источники, hashes и ссылки скачивания. Добавлены тесты persistence/idempotency/ownership/corruption/atomic rollback и HTTP API. CI этой ветки ожидает запуска. Реальные modified project files/diffs и exact test command outputs пока не представлены как отдельные artifact records.
+Уточнено определение языка устройства: клиент передаёт упорядоченный список navigator.languages, сервер проверяет до 10 локалей и выбирает первую поддерживаемую (ru/en/ka), не переходя преждевременно на English из-за неподдерживаемого первого языка. Сохранена совместимость со старым одиночным device_language; пустой список использует legacy значение. Ручной выбор профиля всегда имеет приоритет. Контекст пользователя, приветствия и формы обращения добавляются в system prompt на том же языке, что и ответ. Прогресс Task Monitor и даты heartbeat форматируются на выбранной локали.
 
-Дополнительно для coding lifecycle: run_project_check теперь возвращает точную команду и duration_ms; finish_engineering_task сохраняет полный stdout/stderr отчёт как test_report и Git diff как diff artifact, а изменённые файлы получают repo:// evidence с SHA-256 соответствующей diff-секции. Любой непустой Git diff требует успешный run_project_check и approve независимого reviewer; отсутствие любого из этих подтверждений, failed/timeout check, malformed/truncated diff или blocker/major finding блокирует задачу. Перед сохранением artifacts и tool checkpoints применяется redaction common credentials/bearer/private-key. UI показывает ответ агента, инструментальные checkpoints, отчёты и diff downloads.
+Настройка уже хранится в owner-scoped SQLite profile_preferences и переживает очистку кеша после повторного входа. PR #10 с Task Monitor и базовой индивидуальной локализацией смержен; GitHub Actions run #273 прошёл. Эта ветка закрывает fallback локалей и язык персонального обращения; её CI ещё ожидается. Ручной browser E2E на локальном экземпляре не заявляется.
 
 
-### Independent engineering reviewer — реализация в той же ветке
+### Дополнение: локализация интерфейса и web voice
 
-Добавлен отдельный reviewer pass после coding tool loop. Он получает полный неусечённый Git diff, исходный запрос, ответ автора и результаты project checks; diff/check context ограничен по размеру и redacted до отправки. По умолчанию reviewer использует primary model отдельным вызовом; при необходимости задаётся отдельная `JARVIS_REVIEWER_MODEL` и `JARVIS_REVIEWER_TIMEOUT`. Структурированный approve/block и findings сохраняются как review_report. Truncated/missing diff, ошибка/невалидный ответ reviewer и blocker/major finding блокируют задачу; skipped применяется только если Git diff не предоставлен. Reviewer работает под Task Lease Heartbeat и через общий ResourceManager.
+Основные статические разделы интерфейса и динамические состояния чата, памяти, задач, исследований, устройств, Coding Mode, Composer, Vision, Community и журнала действий переведены на RU/EN/KA. Изменение языка обновляет открытые динамические представления. Web STT теперь получает язык профиля (ru/en/ka); XTTS синтезирует ru/en, а для ka используется браузерный SpeechSynthesis, если он доступен. Если в браузере нет голоса для выбранного языка, показывается локализованная ошибка. Это не меняет отдельный локальный desktop voice manager.
+
+## Task Evidence / Artifact lifecycle — 2027-01-01
+
+Добавлены typed TaskEvidence/TaskArtifact contracts schema v1, owner-scoped SQLite metadata и SHA-256 payload integrity. Research steps сохраняют URL/title/content hash; результаты research/analyze/write сохраняются как immutable content-addressed Markdown artifacts. Metadata AgentResult/evidence/artifact фиксируются одной транзакцией с завершением шага. API предоставляет owner-scoped metadata для evidence/artifacts/results и integrity-checked download из выделенного task_artifacts root. UI задач показывает шаги, agent summaries, источники, hashes и скачивание результатов.
+
+Engineering coding сохраняет полные project check reports (точная команда, exit code, duration, stdout/stderr) и Git diff artifacts. Git diff теперь включает HEAD revision и SHA-256 содержимого изменённых staged/working-tree файлов; если file hash недоступен, сохраняется hash diff-секции. Неуспешные/timeout проверки блокируют задачу. Перед сохранением артефактов и checkpoints выполняется redaction credentials/bearer/private-key. MIME type проверяется перед выдачей HTTP Content-Type, а agent_id evidence/artifact обязан совпадать с владельцем активной lease.
+
+Добавлен независимый reviewer pass: полный Git diff, user request, author summary и project check outputs; reviewer возвращает строгий JSON approve/block с findings. Любой непустой diff требует успешный project check и approve reviewer; malformed response, provider failure, truncated diff и major/blocker finding блокируют задачу. Отчёт сохраняется как review_report.
+
+GitHub Actions run #478 прошёл: JavaScript syntax, Ruff, 277 unit tests (25 optional voice tests skipped) и PowerShell parsing. Локальный Windows/browser E2E пользователя ещё не выполнялся.
+
+
+### Git diff completeness hardening — 2027-01-01
+
+Engineering review diff now compares the full working tree against HEAD (staged + unstaged), includes non-ignored untracked UTF-8 text files and records SHA-256 content hashes. Binary, oversized, unreadable, symlink/escaping, invalid-path or over-limit untracked changes mark the diff truncated so the independent reviewer fails closed. Explicit staged-only mode also reports an incomplete diff when untracked files are present. GitHub Actions run #479 passed the combined evidence/localization branch (280 tests, 25 optional voice tests skipped); run #483 validates this additional hardening.
+
+
+Engineering completion now requires a successful complete `git_diff` snapshot even when the task is read-only or no changes are expected. An empty non-truncated diff is accepted as proof of no modifications; missing, failed or truncated snapshots block completion. The Coding Mode prompt explicitly requires this final snapshot.

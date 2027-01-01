@@ -27,6 +27,17 @@ class TaskExecutionTests(unittest.TestCase):
     def tearDown(self):
         self.temp.cleanup()
 
+    def test_engineering_gate_requires_a_complete_diff_snapshot(self):
+        self.assertTrue(execution._engineering_checks_failed([]))
+        self.assertTrue(execution._engineering_checks_failed([{
+            "tool": "git_diff", "status": "completed",
+            "result": {"diff": "", "truncated": True},
+        }]))
+        self.assertFalse(execution._engineering_checks_failed([{
+            "tool": "git_diff", "status": "completed",
+            "result": {"diff": "", "truncated": False},
+        }]))
+
     def test_set_plan_persists_envelope_and_ordered_steps(self):
         task = self.store.create_task("Persist a plan")
         plan = TaskPlan.from_dict({
@@ -529,16 +540,22 @@ class TaskExecutionTests(unittest.TestCase):
         self.assertEqual(execution.get_steps(self.store, task.id)[0]["status"], "running")
 
         steps = execution.finish_engineering_task(
-            self.store, task.id, "Готово", [{
-                "tool": "run_project_check", "status": "completed",
-                "result": {
-                    "check": "ruff", "status": "passed", "return_code": 0,
-                    "command": "python -m ruff check src tests",
-                    "path": "D:/myLLM", "duration_ms": 123,
-                    "timeout_seconds": 180, "stdout": "All checks passed",
-                    "stderr": "",
+            self.store, task.id, "Готово", [
+                {
+                    "tool": "git_diff", "status": "completed",
+                    "result": {"diff": "", "truncated": False},
                 },
-            }],
+                {
+                    "tool": "run_project_check", "status": "completed",
+                    "result": {
+                        "check": "ruff", "status": "passed", "return_code": 0,
+                        "command": "python -m ruff check src tests",
+                        "path": "D:/myLLM", "duration_ms": 123,
+                        "timeout_seconds": 180, "stdout": "All checks passed",
+                        "stderr": "",
+                    },
+                },
+            ],
             agent_id=lease["agent_id"], lease_token=lease["lease_token"],
         )
         self.assertEqual(steps[0]["status"], "completed")

@@ -17,6 +17,8 @@ _STT_LOCK = threading.Lock()
 _MODELS = {"stt": None, "tts": None}
 _STATE = {"stt": "cold", "tts": "cold"}
 _ERRORS = {}
+STT_LANGUAGES = frozenset({'ru', 'en', 'ka'})
+TTS_LANGUAGES = frozenset({'ru', 'en'})
 
 
 def status():
@@ -65,7 +67,9 @@ def warmup():
     threading.Thread(target=load, daemon=True).start()
 
 
-def transcribe(data):
+def transcribe(data, language='ru'):
+    if not isinstance(language, str) or language not in STT_LANGUAGES:
+        raise ValueError('unsupported_speech_language')
     import numpy as np
     try:
         with wave.open(io.BytesIO(data), "rb") as wav:
@@ -79,20 +83,22 @@ def transcribe(data):
     with _STT_LOCK:
         model = _load("stt")
         segments, _ = model.transcribe(
-            samples, language="ru", beam_size=3, vad_filter=True,
+            samples, language=language, beam_size=3, vad_filter=True,
             vad_parameters={"min_silence_duration_ms": 700, "speech_pad_ms": 300},
             condition_on_previous_text=False)
         return " ".join(segment.text.strip() for segment in segments).strip()
 
 
-def synthesize(text):
+def synthesize(text, language='ru'):
+    if not isinstance(language, str) or language not in TTS_LANGUAGES:
+        raise ValueError('tts_language_unsupported')
     if not isinstance(text, str) or not text.strip() or len(text) > 600:
         raise ValueError("Текст озвучки должен содержать до 600 символов")
     import soundfile as sf
     with _TTS_LOCK:
         model = _load("tts")
         audio = model.tts(text=prepare_text(text), speaker=os.getenv("JARVIS_TTS_SPEAKER", "Viktor Eka"),
-                          language="ru", split_sentences=True)
+                          language=language, split_sentences=True)
         out = io.BytesIO()
         rate = model.synthesizer.output_sample_rate
         sf.write(out, finish_audio(audio, rate), rate, format="WAV", subtype="PCM_16")
