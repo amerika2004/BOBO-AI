@@ -1035,10 +1035,8 @@ def record_engineering_progress(
 def _engineering_checks_failed(tool_events):
     events = tool_events if isinstance(tool_events, list) else []
     has_diff = False
-    check_seen = False
-    failed = False
-    review_seen = False
-    review_passed = False
+    checks = {}
+    latest_review = None
     for event in events:
         if not isinstance(event, dict):
             continue
@@ -1049,28 +1047,31 @@ def _engineering_checks_failed(tool_events):
         elif event.get("tool") == "run_project_check":
             if event.get("status") == "deduplicated":
                 continue
-            check_seen = True
-            if (
-                event.get("status") != "completed"
-                or result.get("status") != "passed"
-                or result.get("return_code") != 0
-            ):
-                failed = True
-        elif event.get("tool") == "independent_review":
-            if event.get("status") == "skipped":
-                continue
-            review_seen = True
-            if (
-                event.get("status") == "completed"
-                and result.get("status") == "passed"
-                and result.get("decision") == "approve"
-            ):
-                review_passed = True
-            else:
-                failed = True
-    if has_diff and (not check_seen or not review_seen or not review_passed):
+            check_name = str(result.get("check") or "unknown")
+            checks[check_name] = (event, result)
+        elif event.get("tool") == "independent_review" and event.get("status") != "skipped":
+            latest_review = (event, result)
+
+    if any(
+        event.get("status") != "completed"
+        or result.get("status") != "passed"
+        or result.get("return_code") != 0
+        for event, result in checks.values()
+    ):
         return True
-    return failed
+    if has_diff and not checks:
+        return True
+    if latest_review is not None:
+        event, result = latest_review
+        if (
+            event.get("status") != "completed"
+            or result.get("status") != "passed"
+            or result.get("decision") != "approve"
+        ):
+            return True
+    elif has_diff:
+        return True
+    return False
 
 
 def _persist_engineering_diff_evidence(
