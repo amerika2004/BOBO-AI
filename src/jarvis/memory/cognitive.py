@@ -40,7 +40,7 @@ def _tombstone_fingerprints(
         references.append((source_type, str(source_id)))
     return [
         hashlib.sha256(
-            f"{record_type}\\0{namespace}\\0{source_id}".encode("utf-8")
+            f"{record_type}\\0{namespace}\\0{source_id}".encode()
         ).hexdigest()
         for namespace, source_id in dict.fromkeys(references)
     ]
