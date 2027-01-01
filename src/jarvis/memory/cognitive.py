@@ -284,8 +284,8 @@ class CognitiveMemory:
         if not isinstance(evidence, PromotionEvidence):
             raise CognitiveMemoryError("promotion evidence has an invalid type")
         refs = evidence.evidence_refs
-        if (not evidence.replay_passed or not evidence.regression_passed
-                or not evidence.independent_review_passed
+        if (evidence.replay_passed is not True or evidence.regression_passed is not True
+                or evidence.independent_review_passed is not True
                 or not isinstance(refs, tuple) or not refs
                 or any(not isinstance(ref, str) or not ref.strip() for ref in refs)
                 or len(set(refs)) != len(refs)
