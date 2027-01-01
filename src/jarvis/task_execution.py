@@ -1090,16 +1090,16 @@ def _engineering_checks_failed(tool_events):
         elif event.get("tool") == "independent_review" and event.get("status") != "skipped":
             latest_review = (event, result)
 
-    if latest_diff is not None:
-        diff_event, diff_result = latest_diff
-        if (
-            diff_event.get("status") != "completed"
-            or not isinstance(diff_result.get("diff"), str)
-        ):
-            return True
-        has_diff = bool(diff_result["diff"].strip())
-    else:
-        has_diff = False
+    if latest_diff is None:
+        return True
+    diff_event, diff_result = latest_diff
+    if (
+        diff_event.get("status") != "completed"
+        or not isinstance(diff_result.get("diff"), str)
+        or diff_result.get("truncated")
+    ):
+        return True
+    has_diff = bool(diff_result["diff"].strip())
     if any(
         event.get("status") != "completed"
         or result.get("status") != "passed"
