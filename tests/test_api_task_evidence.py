@@ -8,7 +8,7 @@ from unittest.mock import Mock
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-from jarvis import task_execution
+from jarvis import community, task_execution
 from jarvis.api import make_handler
 from jarvis.config import Settings
 from jarvis.memory import MemoryStore
@@ -55,10 +55,33 @@ class TaskEvidenceApiTests(unittest.TestCase):
         with urlopen(request, timeout=5) as response:
             return json.loads(response.read().decode("utf-8"))
 
+    def post_json(self, path, payload, cookie):
+        request = Request(
+            self.base_url + path,
+            data=json.dumps(payload).encode("utf-8"),
+            headers={"Cookie": cookie, "Content-Type": "application/json"},
+        )
+        with urlopen(request, timeout=5) as response:
+            return json.loads(response.read().decode("utf-8"))
+
     def get_bytes(self, path, cookie):
         request = Request(self.base_url + path, headers={"Cookie": cookie})
         with urlopen(request, timeout=5) as response:
             return response.read(), response.headers
+
+    def test_profile_language_preference_survives_fresh_api_reads(self):
+        user, cookie = self.register("LanguageUser")
+        self.assertEqual(self.get_json("/preferences", cookie)["language"], "device")
+        saved = self.post_json("/preferences", {"language": "ka"}, cookie)
+        self.assertEqual(saved["language"], "ka")
+
+        # A fresh HTTP read has no browser localStorage and must restore the server value.
+        self.assertEqual(self.get_json("/preferences", cookie)["language"], "ka")
+        reopened = MemoryStore(self.database, owner_id=user["id"])
+        self.assertEqual(community.preferences(reopened)["language"], "ka")
+
+        _, other_cookie = self.register("OtherLanguageUser")
+        self.assertEqual(self.get_json("/preferences", other_cookie)["language"], "device")
 
     def test_evidence_and_artifact_routes_are_owner_scoped(self):
         user, cookie = self.register("Alice")
