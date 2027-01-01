@@ -1411,12 +1411,16 @@ def make_handler(
                     engineering_lease_token = engineering_lease["lease_token"]
                     messages[0]["content"] += task_execution.engineering_recovery_context(recovered_tasks)
                     try:
-                        messages[0]["content"] += coding.context(payload["message"], plugins, **context_options)
-                        reply, tool_events = run_tool_chat(
-                            coding_client, messages, coding_registry,
-                            max_rounds=coding.CODING_TOOL_ROUNDS,
-                            conversation_id=conversation_id,
-                        )
+                        with task_execution.TaskLeaseHeartbeat(
+                            self.user_memory, engineering_task.id, engineering_agent_id,
+                            engineering_lease_token, lease_seconds=300,
+                        ):
+                            messages[0]["content"] += coding.context(payload["message"], plugins, **context_options)
+                            reply, tool_events = run_tool_chat(
+                                coding_client, messages, coding_registry,
+                                max_rounds=coding.CODING_TOOL_ROUNDS,
+                                conversation_id=conversation_id,
+                            )
                     except OllamaError as exc:
                         task_execution.finish_engineering_task(
                             self.user_memory, engineering_task.id, str(exc), [], failed=True,
@@ -1526,27 +1530,31 @@ def make_handler(
                 engineering_agent_id = engineering_lease["agent_id"]
                 engineering_lease_token = engineering_lease["lease_token"]
                 messages[0]["content"] += task_execution.engineering_recovery_context(recovered_tasks)
-                emit({"type": "status", "text": "Подбираю материалы для задачи"})
-                messages[0]["content"] += coding.context(message, plugins, **context_options)
-                emit({"type": "status", "text": f"Ожидаю ответ {client.settings.model}"})
                 reply, tool_events = "", []
-                for kind, value in run_tool_chat_stream(
-                    client, messages, registry,
-                    conversation_id=conversation_id,
-                    max_rounds=coding.CODING_TOOL_ROUNDS,
+                with task_execution.TaskLeaseHeartbeat(
+                    self.user_memory, engineering_task.id, engineering_agent_id,
+                    engineering_lease_token, lease_seconds=300,
                 ):
-                    if kind == "token":
-                        reply += value
-                        emit({"type": "token", "text": value})
-                    elif kind == "tool":
-                        tool_events.append(value)
-                        task_execution.record_engineering_progress(
-                            self.user_memory, engineering_task.id, reply, tool_events,
-                            agent_id=engineering_agent_id, lease_token=engineering_lease_token,
-                        )
-                        emit({"type": "tool", "event": value})
-                    elif kind == "done":
-                        reply, tool_events = value
+                    emit({"type": "status", "text": "Подбираю материалы для задачи"})
+                    messages[0]["content"] += coding.context(message, plugins, **context_options)
+                    emit({"type": "status", "text": f"Ожидаю ответ {client.settings.model}"})
+                    for kind, value in run_tool_chat_stream(
+                        client, messages, registry,
+                        conversation_id=conversation_id,
+                        max_rounds=coding.CODING_TOOL_ROUNDS,
+                    ):
+                        if kind == "token":
+                            reply += value
+                            emit({"type": "token", "text": value})
+                        elif kind == "tool":
+                            tool_events.append(value)
+                            task_execution.record_engineering_progress(
+                                self.user_memory, engineering_task.id, reply, tool_events,
+                                agent_id=engineering_agent_id, lease_token=engineering_lease_token,
+                            )
+                            emit({"type": "tool", "event": value})
+                        elif kind == "done":
+                            reply, tool_events = value
                 task_execution.finish_engineering_task(
                     self.user_memory, engineering_task.id, reply, tool_events,
                     agent_id=engineering_agent_id, lease_token=engineering_lease_token,
