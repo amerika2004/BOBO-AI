@@ -12,7 +12,7 @@ from jarvis.api import make_handler
 from jarvis.config import Settings
 from jarvis.memory import MemoryStore
 from jarvis import task_execution
-from jarvis.task_contracts import TaskEvidence
+from jarvis.task_contracts import AgentResult, TaskEvidence
 
 
 class TaskEvidenceApiTests(unittest.TestCase):
@@ -75,6 +75,11 @@ class TaskEvidenceApiTests(unittest.TestCase):
             "step_position": 0,
         })
         task_execution.record_task_evidence(store, evidence)
+        result = AgentResult.from_dict({
+            "schema_version": 1, "task_id": task.id, "agent_id": "researcher",
+            "status": "success", "summary": "Source checked", "step_position": 0,
+        })
+        task_execution.record_agent_result(store, result)
         artifact = task_execution.prepare_task_artifact(
             store, task.id, "writer", 0, "Verified result",
         )
@@ -82,6 +87,8 @@ class TaskEvidenceApiTests(unittest.TestCase):
 
         evidence_data = self.get_json(f"/tasks/{task.id}/evidence", cookie)
         artifact_data = self.get_json(f"/tasks/{task.id}/artifacts", cookie)
+        results_data = self.get_json(f"/tasks/{task.id}/results", cookie)
+        self.assertEqual(results_data["items"][0]["result"]["summary"], "Source checked")
         self.assertEqual(evidence_data["items"][0]["evidence"]["uri"], evidence.uri)
         self.assertEqual(artifact_data["items"][0]["artifact"]["content_hash"], artifact.content_hash)
         artifact_id = artifact_data["items"][0]["id"]
@@ -100,6 +107,13 @@ class TaskEvidenceApiTests(unittest.TestCase):
             urlopen(request, timeout=5)
         self.assertEqual(caught.exception.code, 400)
         self.assertIn("Task not found", caught.exception.read().decode("utf-8"))
+        artifact_request = Request(
+            self.base_url + f"/tasks/{task.id}/artifacts/{artifact_id}",
+            headers={"Cookie": other_cookie},
+        )
+        with self.assertRaises(HTTPError) as artifact_caught:
+            urlopen(artifact_request, timeout=5)
+        self.assertEqual(artifact_caught.exception.code, 404)
 
 
 if __name__ == "__main__":
