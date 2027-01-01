@@ -4,6 +4,7 @@ import hashlib
 import json
 import math
 import time
+import threading
 import uuid
 
 from jarvis.task_contracts import AgentResult, TaskPlan
@@ -413,6 +414,55 @@ def release_task(store, task_id, agent_id, lease_token, *, status="blocked", now
             (task_id, store.owner_id, agent_id.strip(), lease_token),
         )
     return True
+
+
+
+class TaskLeaseHeartbeat:
+    """Maintain a task lease during a long synchronous agent operation."""
+
+    def __init__(self, store, task_id, agent_id, lease_token, *, lease_seconds=300):
+        self.store = store
+        self.task_id = task_id
+        self.agent_id, self.lease_seconds = _validate_lease_request(agent_id, lease_seconds)
+        if not isinstance(lease_token, str) or not lease_token:
+            raise ValueError("lease_token is required")
+        self.lease_token = lease_token
+        self._stop = threading.Event()
+        self._thread = None
+        self._error = None
+        self._interval = max(0.25, min(self.lease_seconds / 3, 20.0))
+
+    def __enter__(self):
+        self._thread = threading.Thread(
+            target=self._run, name="boboai-task-heartbeat", daemon=True
+        )
+        self._thread.start()
+        return self
+
+    def _run(self):
+        while not self._stop.wait(self._interval):
+            try:
+                heartbeat_task(
+                    self.store, self.task_id, self.agent_id, self.lease_token,
+                    lease_seconds=self.lease_seconds,
+                )
+            except (TypeError, ValueError, OSError, RuntimeError, sqlite3.Error) as exc:
+                self._error = exc
+                return
+
+    def check(self):
+        if self._error is not None:
+            raise ValueError(
+                "Task heartbeat failed; execution ownership is no longer trusted"
+            ) from self._error
+
+    def __exit__(self, exc_type, exc_value, traceback):
+        self._stop.set()
+        if self._thread is not None:
+            self._thread.join(timeout=2)
+        if exc_type is None:
+            self.check()
+        return False
 
 
 def recover_expired_leases(store, *, now=None, limit=100):
