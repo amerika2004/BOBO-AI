@@ -1461,7 +1461,8 @@ def make_handler(
                 if "engineering_task" in locals():
                     try:
                         task_execution.finish_engineering_task(
-                            self.user_memory, engineering_task.id, str(exc), [], failed=True
+                            self.user_memory, engineering_task.id, str(exc),
+                            locals().get("tool_events", []), failed=True
                         )
                     except (ValueError, RuntimeError):
                         pass
