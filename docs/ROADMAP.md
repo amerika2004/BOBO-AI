@@ -1,7 +1,7 @@
 # Дорожная карта BoboAI
 
 Обновлено: 1 января 2027 г.  
-Основание: локальная проверка пользователя на 283ca92 (Ruff + 190 unit-тестов). Последующие изменения schema v1 и typed task contracts требуют отдельного CI-прогона; локальная проверка новой ревизии не заявляется.
+Основание: локальная проверка пользователя на 283ca92 (Ruff + 190 unit-тестов). GitHub Actions run #162 подтвердил Ruff, 203 unit-теста и PowerShell parsing для typed task contracts; локальный Windows-прогон пользователя новой ревизии ещё не заявляется.
 
 Статус реализации и доказательства находятся в STATUS.md. Целевая архитектура автономного инженера описана в BOBOAI_AUTONOMOUS_ENGINEERING_BLUEPRINT.md.
 
@@ -16,7 +16,7 @@
 - Ограничение размера снимка и событий.
 - Сохраняемые шаги планировщика записываются с `schema_version: 1`; чтение legacy-строк сохранено.
 - Добавлены версионированные контракты TaskStep, TaskPlan и AgentResult с проверкой структуры, типов, статусов и ограничений размера.
-- Локально на 283ca92: Ruff и 190 unit-тестов прошли. Изменения versioned plan прошли GitHub Actions run #142: Ruff, Python unit tests и PowerShell parsing.
+- Локально на 283ca92: Ruff и 190 unit-тестов прошли. Изменения versioned plan прошли GitHub Actions run #142; typed task contracts прошли run #162: Ruff, 203 Python unit-теста и PowerShell parsing.
 
 Осталось:
 1. Сохранять полный TaskPlan как отдельный durable envelope и подключить AgentResult к реальным handoff/persistence.
