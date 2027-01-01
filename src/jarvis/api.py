@@ -1306,6 +1306,7 @@ def make_handler(
                         messages[0]["content"] += coding.context(payload["message"], plugins, **context_options)
                         reply, tool_events = run_tool_chat(
                             coding_client, messages, coding_registry,
+                            max_rounds=coding.CODING_TOOL_ROUNDS,
                             conversation_id=conversation_id,
                         )
                     except OllamaError as exc:
@@ -1396,7 +1397,9 @@ def make_handler(
                 emit({"type": "status", "text": f"Ожидаю ответ {client.settings.model}"})
                 reply, tool_events = "", []
                 for kind, value in run_tool_chat_stream(
-                    client, messages, registry, conversation_id=conversation_id,
+                    client, messages, registry,
+                    conversation_id=conversation_id,
+                    max_rounds=coding.CODING_TOOL_ROUNDS,
                 ):
                     if kind == "token":
                         reply += value
