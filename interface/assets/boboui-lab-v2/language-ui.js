@@ -339,6 +339,11 @@
       connection_cancelled:"Подключение отменено.",
       connection_failed:"Подключение не выполнено",
       api_unavailable:"API недоступен",
+      welcome_title:"Чем помочь сегодня?",
+      welcome_desc:"Локальный помощник для работы, поиска и ваших проектов.",
+      search_no_snippet:"Поисковик не предоставил краткое описание.",
+      loading_project_index:"Индексирую файлы…",
+      system_default_option:"системное по умолчанию",
       title_device:'Устройство', title_learning:'Обучение', title_vision:'Зрение'
     },
     en: {
@@ -679,6 +684,11 @@
       connection_cancelled:"Connection cancelled.",
       connection_failed:"Connection was not established",
       api_unavailable:"API unavailable",
+      welcome_title:"How can I help today?",
+      welcome_desc:"A local assistant for work, research and your projects.",
+      search_no_snippet:"The search provider did not return a summary.",
+      loading_project_index:"Indexing files…",
+      system_default_option:"system default",
       title_device:'Device', title_learning:'Learning', title_vision:'Vision'
     },
     ka: {
@@ -1020,6 +1030,11 @@
       connection_cancelled:"კავშირი გაუქმდა.",
       connection_failed:"კავშირი ვერ დამყარდა",
       api_unavailable:"API მიუწვდომელია",
+      welcome_title:"რით შემიძლია დაგეხმაროთ დღეს?",
+      welcome_desc:"ლოკალური ასისტენტი სამუშაოსთვის, კვლევისა და თქვენი პროექტებისთვის.",
+      search_no_snippet:"საძიებო სისტემამ მოკლე აღწერა არ დააბრუნა.",
+      loading_project_index:"ფაილების ინდექსირება…",
+      system_default_option:"სისტემური ნაგულისხმევი",
       title_device:'მოწყობილობა', title_learning:'სწავლა', title_vision:'ხედვა'
     }
   };
