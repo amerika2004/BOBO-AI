@@ -20,7 +20,7 @@
 ### Context and retrieval
 
 - `context.py` проверяет conversation owner и project, затем вызывает memory retrieval, community style/shared context и optional project source context.
-- `retrieval.py` ранжирует legacy memories по lexical token overlap (title/metadata/body), preference boost и optional cosine similarity. Отдельный `CognitiveMemory.retrieve_promoted()` добавляет sparse lexical retrieval для когнитивных кандидатов: только active promoted records, детерминированная сортировка, matched-term trace и один ограниченный graph hop по `related_to`/`supports`/`derived_from`. Это пока изолированный API хранилища: он не подключён к chat context и не является hybrid dense+sparse retrieval.
+- `retrieval.py` ранжирует legacy memories по lexical token overlap (title/metadata/body), preference boost и optional cosine similarity. Отдельный `CognitiveMemory.retrieve_promoted()` добавляет FTS5/BM25 + title-weighted lexical retrieval для когнитивных кандидатов: только active promoted records, owner-scoped candidate index с transactional triggers, deterministic ranking, matched-term/BM25 trace и один ограниченный graph hop по `related_to`/`supports`/`derived_from`. При отсутствии FTS5 используется lexical fallback. Это пока изолированный API хранилища: он не подключён к chat context и не является hybrid dense+sparse retrieval.
 - `semantic.py` хранит vectors в SQLite по memory_id/model/fingerprint; query embeddings рассчитываются через configured client. Недостающие vectors строятся background daemon thread, батчами по 8. Ошибка откладывает повтор на 300 секунд.
 - `memory_context` имеет default budget 2400 символов. Это bounded context formatting, но не tokenizer-aware token budget.
 - `project_index.py` использует отдельную SQLite базу для файлов/chunks/hash. Refresh обнаруживает изменения и удалённые файлы; `project_semantic.py` хранит chunk vectors отдельно и объединяет lexical и semantic ranking через reciprocal-rank fusion. Это полезный retrieval-паттерн, но он не предоставляет knowledge graph или causal memory.
@@ -82,7 +82,7 @@
 Input/tool outcome → normalized event → provenance/scope validation → episodic store → audit event.
 
 ### Recall
-Request + owner scope → active promoted candidates → temporal validity filter → sparse lexical matching → optional one-hop graph expansion → deterministic scoring → explainable result trace. Dense fusion and chat-context integration remain future work.
+Request + owner scope → active promoted candidates → temporal validity filter → FTS5/BM25 + title-weighted lexical matching (or lexical fallback) → optional one-hop graph expansion → deterministic scoring → explainable result trace. Dense fusion and chat-context integration remain future work.
 
 ### Learn
 Completed task → episode set → judge → distilled candidate → validation/replay → promotion → active procedural/semantic store.
@@ -132,4 +132,4 @@ The internal evaluation path is:
 5. Persist an artifact containing the candidate hash, case outcome hashes, evaluator/reviewer identities, the reviewer's structured rationale and risks, strict pass flags, creation/expiry timestamps and a SHA-256 digest. Material risks block the review gate even when the reviewer marks approved=true.
 6. Promotion verifies the artifact digest, owner, candidate ID, full snapshot hash, expiry and all pass flags inside the same SQLite transaction as the validated/promoted state transition.
 
-Evaluation artifact rows reject UPDATE at the database layer. Explicit candidate forgetting deletes associated evaluation artifacts. The HTTP API does not expose promotion or evaluation triggering. Injected replay/regression callbacks remain trusted internal adapters; a separate model name alone is not proof of true model independence, so production reviewer isolation and regression orchestration remain open acceptance gates.
+Evaluation artifact rows reject UPDATE at the database layer. The reviewer rationale and bounded risk list are included in the canonical artifact digest; any material risk blocks the independent-review gate. Cognitive retrieval uses an FTS5 index maintained by insert/update/delete triggers, with owner and lifecycle filters applied in SQL before results are ranked; explicit forgetting removes the FTS row in the same SQLite transaction. Explicit candidate forgetting deletes associated evaluation artifacts. The HTTP API does not expose promotion or evaluation triggering. Injected replay/regression callbacks remain trusted internal adapters; a separate model name alone is not proof of true model independence, so production reviewer isolation and regression orchestration remain open acceptance gates.
