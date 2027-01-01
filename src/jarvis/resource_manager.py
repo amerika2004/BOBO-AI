@@ -7,9 +7,9 @@ import threading
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager
-from itertools import count
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
+from itertools import count
 
 import psutil
 
