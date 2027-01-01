@@ -43,6 +43,15 @@ class TaskContractTests(unittest.TestCase):
             with self.subTest(payload=payload), self.assertRaises(ValueError):
                 TaskPlan.from_dict(payload)
 
+
+    def test_task_plan_rejects_non_string_goal_with_type_error(self):
+        with self.assertRaisesRegex(TypeError, "goal must be a string"):
+            TaskPlan.from_dict({
+                "schema_version": 1,
+                "goal": None,
+                "steps": [{"kind": "write", "instruction": "Draft"}],
+            })
+
     def test_task_step_rejects_extra_fields(self):
         with self.assertRaisesRegex(ValueError, "Invalid task step structure"):
             TaskStep.from_dict({
