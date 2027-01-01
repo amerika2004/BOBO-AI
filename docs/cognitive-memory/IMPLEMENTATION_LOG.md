@@ -382,3 +382,11 @@
 - Raw tool arguments and raw summary text are not copied into cognitive episode payloads; only a SHA-256 digest of the summary is retained.
 - Tool-only owners are included in run_cycle owner discovery, so tool events are not skipped when no task/learning row exists.
 - Added regression coverage proving tool summary text is absent from the cognitive episode while the digest and safe metadata are present.
+
+
+## 2027-01-02 — EPI-005 — Episode link explorer surface
+
+- list_episodes() now returns owner-scoped link metadata for each listed episode; source/target queries are split to stay below conservative SQLite parameter limits.
+- GET /cognitive-memory/episode-links exposes the links for one owned episode. The Learning UI shows causal-link counts and identifies tool events by tool name.
+- Added regression coverage that episode listing includes the causal links created by consolidation.
+- Full interactive Knowledge Graph visualization and edge editing remain future UI work; the current surface is read-only.
