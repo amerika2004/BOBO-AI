@@ -1,4 +1,5 @@
 """Persist progress for explicitly supplied, verifiable task steps."""
+
 from __future__ import annotations
 
 import json
@@ -182,19 +183,19 @@ def engineering_recovery_context(recovered):
     if not recovered:
         return ""
     sections = [
-        "\\nПредыдущие инженерные сессии этого разговора были прерваны и сохранены "
-        "как заблокированные задачи. Это контекст восстановления, не доказательство "
-        "выполнения изменений. Сначала проверь фактическое состояние файлов и Git; "
-        "не повторяй побочные действия вслепую.\\n"
+        ("\nПредыдущие инженерные сессии этого разговора были прерваны и сохранены "
+         "как заблокированные задачи. Это контекст восстановления, не доказательство "
+         "выполнения изменений. Сначала проверь фактическое состояние файлов и Git; "
+         "не повторяй побочные действия вслепую.\n")
     ]
     for task in recovered:
-        sections.append(f"Задача {task['id']} ({task['status']}): {task['title']}\\n")
+        sections.append(f"Задача {task['id']} ({task['status']}): {task['title']}\n")
         for step in task["steps"]:
             sections.append(
                 f"- Шаг {step['position']}: {step['instruction']} "
-                f"[{step['status']}]\\n"
+                f"[{step['status']}]\n"
             )
             if step.get("result"):
-                sections.append(f"  Результат: {step['result'][:2000]}\\n")
+                sections.append(f"  Результат: {step['result'][:2000]}\n")
     return "".join(sections)[:8000]
 
