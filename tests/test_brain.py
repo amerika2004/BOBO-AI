@@ -407,6 +407,42 @@ class MemoryApiTests(unittest.TestCase):
         _, deleted = self.request_json("DELETE", f"/tasks/{task_id}")
         self.assertTrue(deleted["deleted"])
 
+    def test_task_lease_api_claim_heartbeat_status_and_release(self):
+        _, created = self.request_json("POST", "/tasks", {"title": "Lease API"})
+        task_id = created["item"]["id"]
+
+        _, claimed = self.request_json(
+            "POST", f"/tasks/{task_id}/claim",
+            {"agent_id": "api-worker", "lease_seconds": 30},
+        )
+        token = claimed["lease"]["lease_token"]
+        self.assertTrue(token)
+
+        with self.assertRaises(HTTPError) as competing:
+            self.request_json(
+                "POST", f"/tasks/{task_id}/claim",
+                {"agent_id": "second-worker", "lease_seconds": 30},
+            )
+        self.assertEqual(competing.exception.code, 409)
+
+        _, status = self.request_json("GET", f"/tasks/{task_id}/lease")
+        self.assertEqual(status["lease"]["agent_id"], "api-worker")
+        self.assertNotIn("lease_token", status["lease"])
+
+        _, renewed = self.request_json(
+            "POST", f"/tasks/{task_id}/heartbeat",
+            {"agent_id": "api-worker", "lease_token": token, "lease_seconds": 45},
+        )
+        self.assertGreater(renewed["lease"]["expires_at"], claimed["lease"]["expires_at"])
+
+        _, released = self.request_json(
+            "POST", f"/tasks/{task_id}/release",
+            {"agent_id": "api-worker", "lease_token": token, "status": "blocked"},
+        )
+        self.assertTrue(released["released"])
+        _, status = self.request_json("GET", f"/tasks/{task_id}/lease")
+        self.assertIsNone(status["lease"])
+
     def test_chat_conversation_is_persisted_and_can_be_reloaded(self):
         _, first = self.request_json("POST", "/chat", {"message": "Первый вопрос"})
         conversation_id = first["conversation_id"]

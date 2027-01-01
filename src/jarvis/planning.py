@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import json
 import re
+import sqlite3
+import threading
 from dataclasses import asdict
 
 from jarvis import intent, learning, research_analysis, task_execution
@@ -118,7 +120,17 @@ def complete_goal(store, client, researcher, goal):
     if parsed.clarification:
         return parsed.clarification, "clarification"
     task = create_plan(store, client, goal)
-    steps = execute_plan(store, task.id, client, researcher)
+    lease = task_execution.claim_task(store, task.id, "planner")
+    try:
+        steps = execute_plan(
+            store, task.id, client, researcher,
+            agent_id=lease["agent_id"], lease_token=lease["lease_token"],
+        )
+    except Exception:
+        task_execution.release_task(
+            store, task.id, lease["agent_id"], lease["lease_token"], status="blocked"
+        )
+        raise
     for step in reversed(steps):
         result = json.loads(step["result"])
         if result.get("text"):
@@ -126,7 +138,18 @@ def complete_goal(store, client, researcher, goal):
     return "Исследование завершено. Результаты сохранены в шагах задачи.", task.id
 
 
-def execute_plan(store, task_id, client, researcher):
+def execute_plan(store, task_id, client, researcher, *, agent_id=None, lease_token=None):
+    if (agent_id is None) != (lease_token is None):
+        raise ValueError("agent_id and lease_token must be supplied together")
+    if lease_token is not None:
+        if not isinstance(agent_id, str) or not agent_id.strip():
+            raise ValueError("agent_id is required")
+        lease = task_execution.get_task_lease(store, task_id)
+        if (
+            lease is None or lease["expired"] or lease["agent_id"] != agent_id.strip()
+            or lease["lease_token"] != lease_token
+        ):
+            raise ValueError("Task lease is missing, expired, or no longer owned by this agent")
     task = store.get_task(task_id)
     if task is None:
         raise ValueError("Task not found")
@@ -256,14 +279,59 @@ def execute_plan(store, task_id, client, researcher):
             }
         )
 
+    heartbeat_stop = None
+    heartbeat_thread = None
+    heartbeat_errors = []
+    if lease_token is not None:
+        lease_duration = max(1.0, lease["expires_at"] - lease["heartbeat_at"])
+        heartbeat_interval = max(0.25, min(lease_duration / 3, 20.0))
+        heartbeat_stop = threading.Event()
+
+        def keep_lease_alive():
+            while not heartbeat_stop.wait(heartbeat_interval):
+                try:
+                    task_execution.heartbeat_task(
+                        store, task_id, agent_id, lease_token,
+                        lease_seconds=lease_duration,
+                    )
+                except (TypeError, ValueError, OSError, RuntimeError, sqlite3.Error) as exc:
+                    heartbeat_errors.append(exc)
+                    return
+
+        heartbeat_thread = threading.Thread(
+            target=keep_lease_alive, name="boboai-task-heartbeat", daemon=True
+        )
+        heartbeat_thread.start()
+
     store.update_task(task_id, status="running")
     try:
-        while task_execution.run_next(
-            store, task_id, execute, verify, agent_result_factory=build_agent_result
-        ):
-            pass
+        while True:
+            if heartbeat_errors:
+                raise ValueError("Task heartbeat failed; execution ownership is no longer trusted") from heartbeat_errors[0]
+            if not task_execution.run_next(
+                store, task_id, execute, verify, agent_result_factory=build_agent_result,
+                agent_id=agent_id, lease_token=lease_token,
+            ):
+                break
     except Exception:
-        store.update_task(task_id, status="blocked")
+        if lease_token is None:
+            store.update_task(task_id, status="blocked")
+        else:
+            task_execution.release_task(
+                store, task_id, agent_id, lease_token, status="blocked"
+            )
         raise
-    store.update_task(task_id, status="completed")
+    finally:
+        if heartbeat_stop is not None:
+            heartbeat_stop.set()
+        if heartbeat_thread is not None:
+            heartbeat_thread.join(timeout=2)
+    if lease_token is None:
+        store.update_task(task_id, status="completed")
+    elif heartbeat_errors:
+        raise ValueError("Task heartbeat failed; execution ownership is no longer trusted") from heartbeat_errors[0]
+    elif not task_execution.release_task(
+        store, task_id, agent_id, lease_token, status="completed"
+    ):
+        raise ValueError("Task lease expired before plan completion could be committed")
     return task_execution.get_steps(store, task_id)

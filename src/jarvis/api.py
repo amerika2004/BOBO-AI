@@ -614,6 +614,20 @@ def make_handler(
                     return
                 self._send_json(200, {"items": [asdict(item) for item in items]})
                 return
+            if request.path.startswith("/tasks/") and request.path.endswith("/lease"):
+                task_id = request.path[len("/tasks/"):-len("/lease")]
+                try:
+                    lease = task_execution.get_task_lease(self.user_memory, task_id)
+                except ValueError as exc:
+                    self._send_invalid(exc)
+                    return
+                if lease is None:
+                    self._send_json(200, {"lease": None})
+                else:
+                    # Fencing tokens are secrets: only expose lease status, never the token.
+                    lease.pop("lease_token", None)
+                    self._send_json(200, {"lease": lease})
+                return
             if request.path.startswith("/tasks/") and request.path.endswith("/steps"):
                 task_id = request.path[len("/tasks/"):-len("/steps")]
                 try:
@@ -1184,6 +1198,68 @@ def make_handler(
                 self._send_json(201, {"item": asdict(task),
                                       "steps": task_execution.get_steps(self.user_memory, task.id)})
                 return
+            if request.path == "/tasks/recover-expired" and not request.query:
+                try:
+                    payload = self._read_json()
+                    if set(payload) - {"limit"}:
+                        raise ValueError("Only limit is supported")
+                    recovered = task_execution.recover_expired_leases(
+                        self.user_memory, limit=payload.get("limit", 100)
+                    )
+                except (TypeError, ValueError) as exc:
+                    self._send_invalid(exc)
+                    return
+                self._send_json(200, {"items": recovered})
+                return
+            if request.path.startswith("/tasks/") and request.path.endswith("/claim"):
+                task_id = request.path[len("/tasks/"):-len("/claim")]
+                try:
+                    payload = self._read_json()
+                    if set(payload) - {"agent_id", "lease_seconds"} or "agent_id" not in payload:
+                        raise ValueError("Expected agent_id and optional lease_seconds")
+                    lease = task_execution.claim_task(
+                        self.user_memory, task_id, payload["agent_id"],
+                        lease_seconds=payload.get("lease_seconds", 60),
+                    )
+                except (TypeError, ValueError) as exc:
+                    self._send_json(409, {"error": "task_claim_rejected", "detail": str(exc)})
+                    return
+                self._send_json(200, {"lease": lease})
+                return
+            if request.path.startswith("/tasks/") and request.path.endswith("/heartbeat"):
+                task_id = request.path[len("/tasks/"):-len("/heartbeat")]
+                try:
+                    payload = self._read_json()
+                    if set(payload) - {"agent_id", "lease_token", "lease_seconds"} or not {
+                        "agent_id", "lease_token"
+                    } <= set(payload):
+                        raise ValueError("Expected agent_id, lease_token and optional lease_seconds")
+                    lease = task_execution.heartbeat_task(
+                        self.user_memory, task_id, payload["agent_id"], payload["lease_token"],
+                        lease_seconds=payload.get("lease_seconds", 60),
+                    )
+                except (TypeError, ValueError) as exc:
+                    self._send_json(409, {"error": "heartbeat_rejected", "detail": str(exc)})
+                    return
+                self._send_json(200, {"lease": lease})
+                return
+            if request.path.startswith("/tasks/") and request.path.endswith("/release"):
+                task_id = request.path[len("/tasks/"):-len("/release")]
+                try:
+                    payload = self._read_json()
+                    if not {"agent_id", "lease_token"} <= set(payload) or set(payload) - {
+                        "agent_id", "lease_token", "status"
+                    }:
+                        raise ValueError("Expected agent_id, lease_token and optional status")
+                    released = task_execution.release_task(
+                        self.user_memory, task_id, payload["agent_id"], payload["lease_token"],
+                        status=payload.get("status", "blocked"),
+                    )
+                except (TypeError, ValueError) as exc:
+                    self._send_json(409, {"error": "release_rejected", "detail": str(exc)})
+                    return
+                self._send_json(200 if released else 409, {"released": released})
+                return
             if request.path.startswith("/tasks/") and request.path.endswith("/resolve"):
                 task_id = request.path[len("/tasks/"):-len("/resolve")]
                 try:
@@ -1201,10 +1277,31 @@ def make_handler(
                 return
             if request.path.startswith("/tasks/") and request.path.endswith("/run"):
                 task_id = request.path[len("/tasks/"):-len("/run")]
+                automatic_lease = None
                 try:
-                    steps = planning.execute_plan(self.user_memory, task_id, ollama, web_researcher)
+                    if int(self.headers.get("Content-Length", "0")) > 0:
+                        payload = self._read_json()
+                        if set(payload) != {"agent_id", "lease_token"}:
+                            raise ValueError("Expected agent_id and lease_token from an active claim")
+                        agent_id, lease_token = payload["agent_id"], payload["lease_token"]
+                    else:
+                        # Backward-compatible UI calls still acquire an exclusive lease.
+                        automatic_lease = task_execution.claim_task(
+                            self.user_memory, task_id, "api-planner"
+                        )
+                        agent_id = automatic_lease["agent_id"]
+                        lease_token = automatic_lease["lease_token"]
+                    steps = planning.execute_plan(
+                        self.user_memory, task_id, ollama, web_researcher,
+                        agent_id=agent_id, lease_token=lease_token,
+                    )
                 except (TypeError, ValueError, OllamaError) as exc:
-                    self._send_invalid(exc)
+                    if automatic_lease is not None:
+                        task_execution.release_task(
+                            self.user_memory, task_id, automatic_lease["agent_id"],
+                            automatic_lease["lease_token"], status="blocked",
+                        )
+                    self._send_json(409, {"error": "task_execution_rejected", "detail": str(exc)})
                     return
                 self._send_json(200, {"steps": steps})
                 return
@@ -1305,27 +1402,47 @@ def make_handler(
                     engineering_task, recovered_tasks = task_execution.begin_engineering_task(
                         self.user_memory, conversation_id, payload["message"], payload.get("project")
                     )
+                    engineering_lease = task_execution.get_task_lease(
+                        self.user_memory, engineering_task.id
+                    )
+                    if engineering_lease is None or engineering_lease["expired"]:
+                        raise RuntimeError("Engineering task lease was not acquired")
+                    engineering_agent_id = engineering_lease["agent_id"]
+                    engineering_lease_token = engineering_lease["lease_token"]
                     messages[0]["content"] += task_execution.engineering_recovery_context(recovered_tasks)
                     try:
-                        messages[0]["content"] += coding.context(payload["message"], plugins, **context_options)
-                        reply, tool_events = run_tool_chat(
-                            coding_client, messages, coding_registry,
-                            max_rounds=coding.CODING_TOOL_ROUNDS,
-                            conversation_id=conversation_id,
-                        )
+                        with task_execution.TaskLeaseHeartbeat(
+                            self.user_memory, engineering_task.id, engineering_agent_id,
+                            engineering_lease_token, lease_seconds=300,
+                        ):
+                            messages[0]["content"] += coding.context(payload["message"], plugins, **context_options)
+                            reply, tool_events = run_tool_chat(
+                                coding_client, messages, coding_registry,
+                                max_rounds=coding.CODING_TOOL_ROUNDS,
+                                conversation_id=conversation_id,
+                            )
                     except OllamaError as exc:
-                        task_execution.finish_engineering_task(
-                            self.user_memory, engineering_task.id, str(exc), [], failed=True
-                        )
+                        try:
+                            task_execution.finish_engineering_task(
+                                self.user_memory, engineering_task.id, str(exc), [], failed=True,
+                                agent_id=engineering_agent_id, lease_token=engineering_lease_token,
+                            )
+                        except (ValueError, RuntimeError):
+                            pass
                         self._send_json(502, {"error": "coding_model_unavailable", "detail": str(exc)})
                         return
                     except Exception as exc:
-                        task_execution.finish_engineering_task(
-                            self.user_memory, engineering_task.id, str(exc), [], failed=True
-                        )
+                        try:
+                            task_execution.finish_engineering_task(
+                                self.user_memory, engineering_task.id, str(exc), [], failed=True,
+                                agent_id=engineering_agent_id, lease_token=engineering_lease_token,
+                            )
+                        except (ValueError, RuntimeError):
+                            pass
                         raise
                     task_execution.finish_engineering_task(
-                        self.user_memory, engineering_task.id, reply, tool_events
+                        self.user_memory, engineering_task.id, reply, tool_events,
+                        agent_id=engineering_agent_id, lease_token=engineering_lease_token,
                     )
                     self.user_memory.add_message(conversation_id, "user", payload["message"])
                     self.user_memory.add_message(conversation_id, "assistant", reply or "Ответ пуст.")
@@ -1411,29 +1528,42 @@ def make_handler(
                 engineering_task, recovered_tasks = task_execution.begin_engineering_task(
                     self.user_memory, conversation_id, message, context_options.get("project")
                 )
+                engineering_lease = task_execution.get_task_lease(
+                    self.user_memory, engineering_task.id
+                )
+                if engineering_lease is None or engineering_lease["expired"]:
+                    raise RuntimeError("Engineering task lease was not acquired")
+                engineering_agent_id = engineering_lease["agent_id"]
+                engineering_lease_token = engineering_lease["lease_token"]
                 messages[0]["content"] += task_execution.engineering_recovery_context(recovered_tasks)
-                emit({"type": "status", "text": "Подбираю материалы для задачи"})
-                messages[0]["content"] += coding.context(message, plugins, **context_options)
-                emit({"type": "status", "text": f"Ожидаю ответ {client.settings.model}"})
                 reply, tool_events = "", []
-                for kind, value in run_tool_chat_stream(
-                    client, messages, registry,
-                    conversation_id=conversation_id,
-                    max_rounds=coding.CODING_TOOL_ROUNDS,
+                with task_execution.TaskLeaseHeartbeat(
+                    self.user_memory, engineering_task.id, engineering_agent_id,
+                    engineering_lease_token, lease_seconds=300,
                 ):
-                    if kind == "token":
-                        reply += value
-                        emit({"type": "token", "text": value})
-                    elif kind == "tool":
-                        tool_events.append(value)
-                        task_execution.record_engineering_progress(
-                            self.user_memory, engineering_task.id, reply, tool_events
-                        )
-                        emit({"type": "tool", "event": value})
-                    elif kind == "done":
-                        reply, tool_events = value
+                    emit({"type": "status", "text": "Подбираю материалы для задачи"})
+                    messages[0]["content"] += coding.context(message, plugins, **context_options)
+                    emit({"type": "status", "text": f"Ожидаю ответ {client.settings.model}"})
+                    for kind, value in run_tool_chat_stream(
+                        client, messages, registry,
+                        conversation_id=conversation_id,
+                        max_rounds=coding.CODING_TOOL_ROUNDS,
+                    ):
+                        if kind == "token":
+                            reply += value
+                            emit({"type": "token", "text": value})
+                        elif kind == "tool":
+                            tool_events.append(value)
+                            task_execution.record_engineering_progress(
+                                self.user_memory, engineering_task.id, reply, tool_events,
+                                agent_id=engineering_agent_id, lease_token=engineering_lease_token,
+                            )
+                            emit({"type": "tool", "event": value})
+                        elif kind == "done":
+                            reply, tool_events = value
                 task_execution.finish_engineering_task(
-                    self.user_memory, engineering_task.id, reply, tool_events
+                    self.user_memory, engineering_task.id, reply, tool_events,
+                    agent_id=engineering_agent_id, lease_token=engineering_lease_token,
                 )
                 self.user_memory.add_message(conversation_id, "user", message)
                 self.user_memory.add_message(conversation_id, "assistant", reply or "Ответ пуст.")
@@ -1446,21 +1576,26 @@ def make_handler(
                       "conversation_id": conversation_id, "model": actual_model, "routing": route,
                       "engineering_task_id": engineering_task.id})
             except OllamaError as exc:
-                if "engineering_task" in locals():
-                    task_execution.finish_engineering_task(
-                        self.user_memory, engineering_task.id, str(exc),
-                        locals().get("tool_events", []), failed=True
-                    )
+                if "engineering_agent_id" in locals() and "engineering_lease_token" in locals():
+                    try:
+                        task_execution.finish_engineering_task(
+                            self.user_memory, engineering_task.id, str(exc),
+                            locals().get("tool_events", []), failed=True,
+                            agent_id=engineering_agent_id, lease_token=engineering_lease_token,
+                        )
+                    except (ValueError, RuntimeError):
+                        pass
                 try:
                     emit({"type": "error", "error": str(exc)})
                 except OSError:
                     pass
             except Exception as exc:  # noqa: BLE001 - persist task failure for unexpected stream errors
-                if "engineering_task" in locals():
+                if "engineering_agent_id" in locals() and "engineering_lease_token" in locals():
                     try:
                         task_execution.finish_engineering_task(
                             self.user_memory, engineering_task.id, str(exc),
-                            locals().get("tool_events", []), failed=True
+                            locals().get("tool_events", []), failed=True,
+                            agent_id=engineering_agent_id, lease_token=engineering_lease_token,
                         )
                     except (ValueError, RuntimeError):
                         pass

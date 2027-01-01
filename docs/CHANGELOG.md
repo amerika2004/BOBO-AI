@@ -154,3 +154,14 @@
 - Planner передаёт агентам только успешные типизированные результаты объявленных зависимостей; независимые результаты исключены из контекста.
 - Добавлены тесты графа зависимостей, legacy compatibility, ownership/position validation и выборочной передачи контекста.
 - GitHub Actions run #196: Ruff, 224 unit-теста (25 optional voice tests skipped) и PowerShell parsing прошли на Windows/Python 3.12.
+
+## 2027-01-01 — Task Lease / Heartbeat
+
+- Добавлена таблица task_leases в существующий SQLite store: owner, agent, fencing token, heartbeat и expiry.
+- Атомарный claim сериализуется через BEGIN IMMEDIATE; активную задачу нельзя захватить вторым агентом.
+- Heartbeat и release проверяют owner/agent/token; просроченный token не может продлить или освободить lease.
+- Plan execution проверяет fencing перед запуском шага и перед атомарной фиксацией AgentResult + completed.
+- complete_goal захватывает lease; API предоставляет claim/heartbeat/release/status/recovery, а /tasks/{id}/run требует claim credentials.
+- Expired running tasks/steps переводятся в blocked; автоматического replay после аварии нет, требуется явная проверка.
+- Добавлены 14 тестов на contention, heartbeat, ownership, fencing, expiry, legacy recovery и безопасный release. Для длительного планового выполнения добавлен keepalive heartbeat thread. Добавлен API integration test; GitHub Actions запускается для PR.
+- Engineering coding lifecycle теперь тоже использует task lease: checkpoints и finish fenced точным agent/token; активные задачи другого процесса не прерываются; model/tool loop поддерживает heartbeat keeper.

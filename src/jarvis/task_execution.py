@@ -2,6 +2,10 @@
 
 import hashlib
 import json
+import math
+import sqlite3
+import threading
+import time
 import uuid
 
 from jarvis.task_contracts import AgentResult, TaskPlan
@@ -22,6 +26,11 @@ def _initialize(db):
         payload TEXT NOT NULL, payload_hash TEXT NOT NULL,
         created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
         UNIQUE(task_id, agent_id, payload_hash))""")
+    db.execute("""CREATE TABLE IF NOT EXISTS task_leases (
+        task_id TEXT PRIMARY KEY NOT NULL, owner_id TEXT, agent_id TEXT NOT NULL,
+        lease_token TEXT NOT NULL UNIQUE, heartbeat_at REAL NOT NULL,
+        expires_at REAL NOT NULL)""")
+    db.execute("CREATE INDEX IF NOT EXISTS idx_task_leases_expiry ON task_leases(owner_id, expires_at)")
 
 
 def set_steps(store, task_id, instructions):
@@ -192,10 +201,316 @@ def resolve_step(store, task_id, position, *, completed, result=None):
         )
         if changed.rowcount != 1:
             raise ValueError("Step does not require resolution")
+        remaining = db.execute(
+            "SELECT 1 FROM task_steps WHERE task_id=? AND status!='completed' LIMIT 1",
+            (task_id,),
+        ).fetchone()
+        next_status = "pending" if remaining is not None else "completed"
+        db.execute(
+            "UPDATE tasks SET status=?, updated_at=?, completed_at=? "
+            "WHERE id=? AND owner_id IS ? AND status IN ('running', 'blocked')",
+            (next_status, store._now(), store._now() if next_status == "completed" else None,
+             task_id, store.owner_id),
+        )
 
 
-def run_next(store, task_id, execute, verify, agent_result_factory=None):
+def _lease_time(now=None):
+    value = time.time() if now is None else now
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise TypeError("now must be a numeric Unix timestamp")
+    timestamp = float(value)
+    if not math.isfinite(timestamp):
+        raise ValueError("now must be a finite Unix timestamp")
+    return timestamp
+
+
+def _validate_lease_request(agent_id, lease_seconds):
+    if not isinstance(agent_id, str) or not agent_id.strip() or len(agent_id.strip()) > 120:
+        raise ValueError("agent_id must contain 1 to 120 characters")
+    if (
+        isinstance(lease_seconds, bool)
+        or not isinstance(lease_seconds, (int, float))
+        or not 1 <= lease_seconds <= 3600
+    ):
+        raise ValueError("lease_seconds must be between 1 and 3600")
+    return agent_id.strip(), float(lease_seconds)
+
+
+def _require_active_lease(db, store, task_id, agent_id, lease_token, now=None):
+    current = _lease_time(now)
+    row = db.execute(
+        "SELECT 1 FROM task_leases WHERE task_id=? AND owner_id IS ? "
+        "AND agent_id=? AND lease_token=? AND expires_at>?",
+        (task_id, store.owner_id, agent_id, lease_token, current),
+    ).fetchone()
+    if row is None:
+        raise ValueError("Task lease is missing, expired, or no longer owned by this agent")
+
+
+def claim_task(store, task_id, agent_id, *, lease_seconds=60, now=None):
+    """Atomically acquire one task; expired leases are blocked for explicit review, never stolen."""
+    agent_id, lease_seconds = _validate_lease_request(agent_id, lease_seconds)
+    current = _lease_time(now)
+    token = uuid.uuid4().hex
+    expired = False
+    with store._session() as db:
+        _initialize(db)
+        db.execute("BEGIN IMMEDIATE")
+        task = db.execute(
+            "SELECT status FROM tasks WHERE id=? AND owner_id IS ?",
+            (task_id, store.owner_id),
+        ).fetchone()
+        if task is None:
+            raise ValueError("Task not found")
+        existing = db.execute(
+            "SELECT agent_id, expires_at FROM task_leases "
+            "WHERE task_id=? AND owner_id IS ?",
+            (task_id, store.owner_id),
+        ).fetchone()
+        if existing is not None and existing["expires_at"] <= current:
+            db.execute(
+                "UPDATE tasks SET status='blocked', updated_at=?, completed_at=NULL "
+                "WHERE id=? AND owner_id IS ? AND status IN ('running', 'pending')",
+                (store._now(), task_id, store.owner_id),
+            )
+            db.execute(
+                "UPDATE task_steps SET status='blocked' "
+                "WHERE task_id=? AND status IN ('running', 'pending')",
+                (task_id,),
+            )
+            db.execute(
+                "DELETE FROM task_leases WHERE task_id=? AND owner_id IS ?",
+                (task_id, store.owner_id),
+            )
+            expired = True
+        elif existing is not None:
+            raise ValueError("Task is already leased by an active agent")
+        elif task["status"] == "running":
+            db.execute(
+                "UPDATE tasks SET status='blocked', updated_at=?, completed_at=NULL "
+                "WHERE id=? AND owner_id IS ? AND status IN ('running', 'pending')",
+                (store._now(), task_id, store.owner_id),
+            )
+            db.execute(
+                "UPDATE task_steps SET status='blocked' "
+                "WHERE task_id=? AND status IN ('running', 'pending')",
+                (task_id,),
+            )
+            expired = True
+        elif task["status"] != "pending":
+            raise ValueError("Task is not eligible for claiming")
+        else:
+            inserted = db.execute(
+                "INSERT INTO task_leases(task_id, owner_id, agent_id, lease_token, "
+                "heartbeat_at, expires_at) VALUES (?, ?, ?, ?, ?, ?) "
+                "ON CONFLICT(task_id) DO NOTHING",
+                (task_id, store.owner_id, agent_id, token, current, current + lease_seconds),
+            )
+            if inserted.rowcount != 1:
+                raise ValueError("Task was claimed concurrently")
+            db.execute(
+                "UPDATE tasks SET status='running', updated_at=?, completed_at=NULL "
+                "WHERE id=? AND owner_id IS ?",
+                (store._now(), task_id, store.owner_id),
+            )
+    if expired:
+        raise ValueError("Expired or missing task lease was recovered; task requires review before retry")
+    return {
+        "task_id": task_id,
+        "owner_id": store.owner_id,
+        "agent_id": agent_id,
+        "lease_token": token,
+        "heartbeat_at": current,
+        "expires_at": current + lease_seconds,
+    }
+
+
+def heartbeat_task(store, task_id, agent_id, lease_token, *, lease_seconds=60, now=None):
+    """Extend only a live lease owned by the exact agent and fencing token."""
+    agent_id, lease_seconds = _validate_lease_request(agent_id, lease_seconds)
+    if not isinstance(lease_token, str) or not lease_token:
+        raise ValueError("lease_token is required")
+    current = _lease_time(now)
+    with store._session() as db:
+        _initialize(db)
+        changed = db.execute(
+            "UPDATE task_leases SET heartbeat_at=?, expires_at=? "
+            "WHERE task_id=? AND owner_id IS ? AND agent_id=? AND lease_token=? "
+            "AND expires_at>?",
+            (current, current + lease_seconds, task_id, store.owner_id,
+             agent_id, lease_token, current),
+        )
+        if changed.rowcount != 1:
+            raise ValueError("Task lease is missing, expired, or no longer owned by this agent")
+    return {
+        "task_id": task_id,
+        "owner_id": store.owner_id,
+        "agent_id": agent_id,
+        "lease_token": lease_token,
+        "heartbeat_at": current,
+        "expires_at": current + lease_seconds,
+    }
+
+
+def get_task_lease(store, task_id, *, now=None):
+    """Read lease ownership without exposing another profile's task metadata."""
+    current = _lease_time(now)
+    with store._session() as db:
+        _initialize(db)
+        row = db.execute(
+            "SELECT task_id, owner_id, agent_id, lease_token, heartbeat_at, expires_at "
+            "FROM task_leases WHERE task_id=? AND owner_id IS ?",
+            (task_id, store.owner_id),
+        ).fetchone()
+    if row is None:
+        return None
+    result = dict(row)
+    result["expired"] = result["expires_at"] <= current
+    return result
+
+
+def release_task(store, task_id, agent_id, lease_token, *, status="blocked", now=None):
+    """Release a live lease and leave the task in a safe, explicit state."""
+    if status not in {"blocked", "completed"}:
+        raise ValueError("release status must be blocked or completed")
+    if not isinstance(agent_id, str) or not agent_id.strip():
+        raise ValueError("agent_id is required")
+    if not isinstance(lease_token, str) or not lease_token:
+        raise ValueError("lease_token is required")
+    current = _lease_time(now)
+    with store._session() as db:
+        _initialize(db)
+        db.execute("BEGIN IMMEDIATE")
+        lease = db.execute(
+            "SELECT 1 FROM task_leases WHERE task_id=? AND owner_id IS ? "
+            "AND agent_id=? AND lease_token=? AND expires_at>?",
+            (task_id, store.owner_id, agent_id.strip(), lease_token, current),
+        ).fetchone()
+        if lease is None:
+            return False
+        if status == "completed":
+            unfinished = db.execute(
+                "SELECT 1 FROM task_steps WHERE task_id=? AND status!='completed' LIMIT 1",
+                (task_id,),
+            ).fetchone()
+            if unfinished is not None:
+                raise ValueError("Cannot complete a task with unfinished steps")
+        changed = db.execute(
+            "UPDATE tasks SET status=?, updated_at=?, completed_at=? "
+            "WHERE id=? AND owner_id IS ? AND status='running'",
+            (status, store._now(), store._now() if status == "completed" else None,
+             task_id, store.owner_id),
+        )
+        if changed.rowcount != 1:
+            return False
+        if status != "completed":
+            db.execute(
+                "UPDATE task_steps SET status='blocked' "
+                "WHERE task_id=? AND status IN ('running', 'pending')",
+                (task_id,),
+            )
+        db.execute(
+            "DELETE FROM task_leases WHERE task_id=? AND owner_id IS ? "
+            "AND agent_id=? AND lease_token=?",
+            (task_id, store.owner_id, agent_id.strip(), lease_token),
+        )
+    return True
+
+
+
+class TaskLeaseHeartbeat:
+    """Maintain a task lease during a long synchronous agent operation."""
+
+    def __init__(self, store, task_id, agent_id, lease_token, *, lease_seconds=300):
+        self.store = store
+        self.task_id = task_id
+        self.agent_id, self.lease_seconds = _validate_lease_request(agent_id, lease_seconds)
+        if not isinstance(lease_token, str) or not lease_token:
+            raise ValueError("lease_token is required")
+        self.lease_token = lease_token
+        self._stop = threading.Event()
+        self._thread = None
+        self._error = None
+        self._interval = max(0.25, min(self.lease_seconds / 3, 20.0))
+
+    def __enter__(self):
+        self._thread = threading.Thread(
+            target=self._run, name="boboai-task-heartbeat", daemon=True
+        )
+        self._thread.start()
+        return self
+
+    def _run(self):
+        while not self._stop.wait(self._interval):
+            try:
+                heartbeat_task(
+                    self.store, self.task_id, self.agent_id, self.lease_token,
+                    lease_seconds=self.lease_seconds,
+                )
+            except (TypeError, ValueError, OSError, RuntimeError, sqlite3.Error) as exc:
+                self._error = exc
+                return
+
+    def check(self):
+        if self._error is not None:
+            raise ValueError(
+                "Task heartbeat failed; execution ownership is no longer trusted"
+            ) from self._error
+
+    def __exit__(self, exc_type, exc_value, traceback):
+        self._stop.set()
+        if self._thread is not None:
+            self._thread.join(timeout=2)
+        if exc_type is None:
+            self.check()
+        return False
+
+
+def recover_expired_leases(store, *, now=None, limit=100):
+    """Block expired in-flight tasks and steps; never replay ambiguous side effects."""
+    current = _lease_time(now)
+    if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 500:
+        raise ValueError("limit must be between 1 and 500")
+    recovered = []
+    with store._session() as db:
+        _initialize(db)
+        db.execute("BEGIN IMMEDIATE")
+        rows = db.execute(
+            "SELECT task_id, agent_id, expires_at FROM task_leases "
+            "WHERE owner_id IS ? AND expires_at<=? ORDER BY expires_at LIMIT ?",
+            (store.owner_id, current, limit),
+        ).fetchall()
+        for row in rows:
+            task_id = row["task_id"]
+            db.execute(
+                "UPDATE tasks SET status='blocked', updated_at=?, completed_at=NULL "
+                "WHERE id=? AND owner_id IS ? AND status IN ('running', 'pending')",
+                (store._now(), task_id, store.owner_id),
+            )
+            db.execute(
+                "UPDATE task_steps SET status='blocked' "
+                "WHERE task_id=? AND status IN ('running', 'pending')",
+                (task_id,),
+            )
+            db.execute(
+                "DELETE FROM task_leases WHERE task_id=? AND owner_id IS ? AND expires_at<=?",
+                (task_id, store.owner_id, current),
+            )
+            recovered.append({
+                "task_id": task_id,
+                "agent_id": row["agent_id"],
+                "expired_at": row["expires_at"],
+                "status": "blocked",
+            })
+    return recovered
+
+
+def run_next(store, task_id, execute, verify, agent_result_factory=None, *, agent_id=None, lease_token=None):
     """Run one step and atomically persist its verified agent result when supplied."""
+    if (lease_token is not None and (not isinstance(agent_id, str) or not agent_id.strip())):
+        raise ValueError("agent_id is required when lease_token is supplied")
+    if agent_id is not None and lease_token is None:
+        raise ValueError("lease_token is required when agent_id is supplied")
     steps = get_steps(store, task_id)
     step = next((item for item in steps if item["status"] != "completed"), None)
     if step is None:
@@ -203,6 +518,8 @@ def run_next(store, task_id, execute, verify, agent_result_factory=None):
     if step["status"] != "pending":
         raise ValueError("Previous step requires review before continuing")
     with store._session() as db:
+        if lease_token is not None:
+            _require_active_lease(db, store, task_id, agent_id.strip(), lease_token)
         changed = db.execute("UPDATE task_steps SET status='running' WHERE task_id=? "
                              "AND position=? AND status='pending'", (task_id, step["position"]))
         if changed.rowcount != 1:
@@ -222,11 +539,18 @@ def run_next(store, task_id, execute, verify, agent_result_factory=None):
                 raise ValueError("Agent result does not match the completed task step")
     except Exception:
         with store._session() as db:
-            db.execute("UPDATE task_steps SET status='blocked' WHERE task_id=? AND position=?",
-                       (task_id, step["position"]))
+            if lease_token is not None:
+                _require_active_lease(db, store, task_id, agent_id.strip(), lease_token)
+            db.execute(
+                "UPDATE task_steps SET status='blocked' "
+                "WHERE task_id=? AND position=? AND status='running'",
+                (task_id, step["position"]),
+            )
         raise
     try:
         with store._session() as db:
+            if lease_token is not None:
+                _require_active_lease(db, store, task_id, agent_id.strip(), lease_token)
             if agent_result is not None:
                 _initialize(db)
                 _insert_agent_result(db, agent_result)
@@ -239,8 +563,13 @@ def run_next(store, task_id, execute, verify, agent_result_factory=None):
                 raise ValueError("Step state changed before completion")
     except Exception:
         with store._session() as db:
-            db.execute("UPDATE task_steps SET status='blocked' WHERE task_id=? AND position=? "
-                       "AND status='running'", (task_id, step["position"]))
+            if lease_token is not None:
+                _require_active_lease(db, store, task_id, agent_id.strip(), lease_token)
+            db.execute(
+                "UPDATE task_steps SET status='blocked' "
+                "WHERE task_id=? AND position=? AND status='running'",
+                (task_id, step["position"]),
+            )
         raise
     return True
 
@@ -262,16 +591,21 @@ def begin_engineering_task(store, conversation_id, message, project=None):
     recovered = []
     for task in previous[:3]:
         if task.status == "running":
-            if f"process_instance={_PROCESS_INSTANCE}" in task.description:
+            lease = get_task_lease(store, task.id)
+            if lease is not None and not lease["expired"]:
                 continue
-            with store._session() as db:
-                _initialize(db)
-                db.execute(
-                    "UPDATE task_steps SET status='blocked' "
-                    "WHERE task_id=? AND status='running'",
-                    (task.id,),
-                )
-            store.update_task(task.id, status="blocked")
+            if lease is not None:
+                recover_expired_leases(store, limit=100)
+            else:
+                # Legacy running work has no fencing record; block it before reuse.
+                with store._session() as db:
+                    _initialize(db)
+                    db.execute(
+                        "UPDATE task_steps SET status='blocked' "
+                        "WHERE task_id=? AND status IN ('running', 'pending')",
+                        (task.id,),
+                    )
+                store.update_task(task.id, status="blocked")
         recovered.append({
             "id": task.id,
             "title": task.title,
@@ -285,6 +619,9 @@ def begin_engineering_task(store, conversation_id, message, project=None):
         project=project,
     )
     set_steps(store, task.id, [message.strip()])
+    claim_task(
+        store, task.id, f"engineering:{_PROCESS_INSTANCE[:12]}", lease_seconds=300
+    )
     with store._session() as db:
         _initialize(db)
         changed = db.execute(
@@ -294,7 +631,6 @@ def begin_engineering_task(store, conversation_id, message, project=None):
         )
         if changed.rowcount != 1:
             raise RuntimeError("Could not start the engineering task")
-    store.update_task(task.id, status="running")
     return task, recovered
 
 
@@ -324,11 +660,26 @@ def _engineering_result(reply, tool_events):
     )
 
 
-def record_engineering_progress(store, task_id, reply, tool_events):
-    """Checkpoint completed tool events while the coding turn is still running."""
+def _validate_engineering_lease(agent_id, lease_token):
+    if (agent_id is None) != (lease_token is None):
+        raise ValueError("agent_id and lease_token must be supplied together")
+    if lease_token is not None and (
+        not isinstance(agent_id, str) or not agent_id.strip()
+        or not isinstance(lease_token, str) or not lease_token
+    ):
+        raise ValueError("A valid agent_id and lease_token are required")
+
+
+def record_engineering_progress(
+    store, task_id, reply, tool_events, *, agent_id=None, lease_token=None
+):
+    """Checkpoint progress only while the caller still owns the engineering lease."""
+    _validate_engineering_lease(agent_id, lease_token)
     result = _engineering_result(reply, tool_events)
     with store._session() as db:
         _initialize(db)
+        if lease_token is not None:
+            _require_active_lease(db, store, task_id, agent_id.strip(), lease_token)
         changed = db.execute(
             "UPDATE task_steps SET result=? "
             "WHERE task_id=? AND position=0 AND status='running'",
@@ -336,15 +687,22 @@ def record_engineering_progress(store, task_id, reply, tool_events):
         )
         if changed.rowcount != 1:
             raise ValueError("Engineering task is not running")
+    if lease_token is not None:
+        heartbeat_task(store, task_id, agent_id, lease_token, lease_seconds=300)
     return get_steps(store, task_id)
 
 
-def finish_engineering_task(store, task_id, reply, tool_events, *, failed=False):
-    """Persist the outcome of a coding turn without storing unbounded tool payloads."""
+def finish_engineering_task(
+    store, task_id, reply, tool_events, *, failed=False, agent_id=None, lease_token=None
+):
+    """Atomically persist the outcome and release the caller's engineering lease."""
+    _validate_engineering_lease(agent_id, lease_token)
     result = _engineering_result(reply, tool_events)
     status = "blocked" if failed else "completed"
     with store._session() as db:
         _initialize(db)
+        if lease_token is not None:
+            _require_active_lease(db, store, task_id, agent_id.strip(), lease_token)
         changed = db.execute(
             "UPDATE task_steps SET status=?, result=? "
             "WHERE task_id=? AND position=0 AND status='running'",
@@ -352,9 +710,24 @@ def finish_engineering_task(store, task_id, reply, tool_events, *, failed=False)
         )
         if changed.rowcount != 1:
             raise ValueError("Engineering task is not running")
-    task = store.update_task(task_id, status=status)
-    if task is None:
-        raise ValueError("Engineering task not found")
+        if lease_token is not None:
+            task_changed = db.execute(
+                "UPDATE tasks SET status=?, updated_at=?, completed_at=? "
+                "WHERE id=? AND owner_id IS ? AND status='running'",
+                (status, store._now(), store._now() if status == "completed" else None,
+                 task_id, store.owner_id),
+            )
+            if task_changed.rowcount != 1:
+                raise ValueError("Engineering task state changed before completion")
+            db.execute(
+                "DELETE FROM task_leases WHERE task_id=? AND owner_id IS ? "
+                "AND agent_id=? AND lease_token=?",
+                (task_id, store.owner_id, agent_id.strip(), lease_token),
+            )
+    if lease_token is None:
+        task = store.update_task(task_id, status=status)
+        if task is None:
+            raise ValueError("Engineering task not found")
     return get_steps(store, task_id)
 
 
