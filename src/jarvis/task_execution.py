@@ -1034,16 +1034,15 @@ def record_engineering_progress(
 
 def _engineering_checks_failed(tool_events):
     events = tool_events if isinstance(tool_events, list) else []
-    has_diff = False
+    latest_diff = None
     checks = {}
     latest_review = None
     for event in events:
         if not isinstance(event, dict):
             continue
         result = event.get("result") if isinstance(event.get("result"), dict) else {}
-        if event.get("tool") == "git_diff":
-            if event.get("status") == "completed" and isinstance(result.get("diff"), str):
-                has_diff = has_diff or bool(result["diff"].strip())
+        if event.get("tool") == "git_diff" and event.get("status") != "deduplicated":
+            latest_diff = (event, result)
         elif event.get("tool") == "run_project_check":
             if event.get("status") == "deduplicated":
                 continue
@@ -1052,6 +1051,16 @@ def _engineering_checks_failed(tool_events):
         elif event.get("tool") == "independent_review" and event.get("status") != "skipped":
             latest_review = (event, result)
 
+    if latest_diff is not None:
+        diff_event, diff_result = latest_diff
+        if (
+            diff_event.get("status") != "completed"
+            or not isinstance(diff_result.get("diff"), str)
+        ):
+            return True
+        has_diff = bool(diff_result["diff"].strip())
+    else:
+        has_diff = False
     if any(
         event.get("status") != "completed"
         or result.get("status") != "passed"
