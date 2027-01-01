@@ -9,29 +9,36 @@
 - `conversations`: id, owner_id, project, started/updated/ended timestamps;
 - `messages`: conversation_id, role, content, created_at;
 - `conversation_records`: отдельная копия сообщения для record/history path;
-- `memories`: owner_id, kind, title, content, project, source, confidence, tags, created_at, updated_at, archived_at;
+- `memories`: owner_id, kind, title/content, project, source, confidence, tags, created/updated timestamps, archived_at;
 - `tasks`: owner_id, title/description/project/status и lifecycle timestamps;
 - `tool_actions`: tool name/status, argument keys, summary, timestamp, optional conversation link.
 
-Дополнительные таблицы создаются модулями: `memory_vectors`, `memory_suggestions`, `learning_entries`, `learning_decisions`. Схема мигрируется additive SQL при инициализации, но отдельный versioned migration registry в проверенном store не обнаружен.
+Дополнительные таблицы создаются модулями: `memory_vectors`, `memory_suggestions`, `learning_entries`, `learning_decisions`. Схема мигрируется additive SQL при инициализации; отдельный versioned migration registry в проверенном store не обнаружен.
 
 Типы `memories.kind`: `long_term`, `project`, `knowledge`, `experience`. Это смешанные категории, а не полноценная когнитивная онтология: first-class episodes, entities/relations и procedural strategies не представлены отдельными контрактами.
 
 ### Context and retrieval
 
 - `context.py` проверяет conversation owner и project, затем вызывает memory retrieval, community style/shared context и optional project source context.
-- `retrieval.py` ранжирует по lexical token overlap (title/metadata/body), preference boost и optional cosine similarity. Это эвристический hybrid lexical+vector retrieval, не полноценный BM25 + graph retrieval.
-- `semantic.py` хранит vectors в SQLite по memory_id/model/fingerprint; cosine query embeddings рассчитываются через configured client. Недостающие vectors строятся background daemon thread, батчами по 8. Ошибка откладывает повтор на 300 секунд.
-- `memory_context` имеет default budget 2400 символов. Это bounded context formatting, но не token-aware context management.
-- `project_index.py` — отдельный индекс исходников проекта; не смешивать с персональной memory domain.
+- `retrieval.py` ранжирует по lexical token overlap (title/metadata/body), preference boost и optional cosine similarity.
+- `semantic.py` хранит vectors в SQLite по memory_id/model/fingerprint; query embeddings рассчитываются через configured client. Недостающие vectors строятся background daemon thread, батчами по 8. Ошибка откладывает повтор на 300 секунд.
+- `memory_context` имеет default budget 2400 символов. Это bounded context formatting, но не tokenizer-aware token budget.
+- `project_index.py` использует отдельную SQLite базу для файлов/chunks/hash. Refresh обнаруживает изменения и удалённые файлы; `project_semantic.py` хранит chunk vectors отдельно и объединяет lexical и semantic ranking через reciprocal-rank fusion. Это полезный retrieval-паттерн, но он не предоставляет knowledge graph или causal memory.
+- Project source index — отдельный домен. Его данные не должны автоматически считаться персональными фактами или procedural strategies.
 
 ### Learning/consolidation
 
 - `learning.py` сохраняет кандидаты web/task в `learning_entries` с owner, fingerprint, kind, source_type/ref/title, evidence, observed_at, status, memory_id и review timestamps.
-- Ручное принятие требует явного `confirmed=True`; web source сохраняется URL, task source — `task:<id>`.
-- `suggestions.py` создаёт dialogue candidates из явных пользовательских формулировок/LLM extraction, проверяет точную quote substring и сохраняет owner-scoped pending suggestions.
-- `automatic_learning.py` запускается из API startup и повторяет consolidation примерно каждые 60 секунд. Он автоматически принимает web candidates при `content == evidence`, task candidates и dialogue suggestions при совпадении quote/content и отсутствии найденных related memories. Это автоматический promotion path без независимого replay/benchmark gate. Не считать его соответствующим целевой системе безопасного обучения.
+- Ручное принятие требует явного `confirmed=True`; вставка memory и смена статуса выполняются внутри транзакционного session.
+- `suggestions.py` создаёт dialogue candidates из явных пользовательских формулировок/LLM extraction и проверяет точную quote substring. В `review_suggestion` проверка pending row, создание/обновление memory и смена status разделены на несколько sessions. Это потенциальное race/double-accept окно; исправить атомарно после проверки call sites.
+- `automatic_learning.py` запускается из API startup и повторяет consolidation примерно каждые 60 секунд. Он автоматически принимает web candidates при `content == evidence`, task candidates и dialogue suggestions при совпадении quote/content и отсутствии найденных related memories. Тест `test_consolidates_once_without_manual_review` прямо закрепляет авто-принятие. Это не соответствует целевому replay/regression promotion gate.
 - В изученных модулях не обнаружено parameter-level fine-tuning, PEFT/LoRA, held-out replay pipeline или sleep scheduler с отдельным validation report.
+
+### API и UI
+
+- `api.py` содержит endpoints для memory list/page/create/update/delete/archive, suggestions/review, learning list/collect/review, project index refresh/stats и task lifecycle.
+- `interface/index.html` содержит базовые Memory и Learning views: поиск, тип, архив, счётчик, project index refresh и фильтр learning status. Полноценные Memory Explorer, Knowledge Graph, Retrieval Debugger, Consolidation/Audit panels в просмотренной разметке не обнаружены.
+- Полный аудит авторизации, каждого handler branch и frontend JS ещё не завершён. Наличие owner-scoped store не заменяет проверку HTTP auth boundary.
 
 ## 2. Целевая декомпозиция
 
@@ -48,14 +55,15 @@
 
 ## 3. Выявленные архитектурные gaps и риски
 
-1. **Promotion safety:** периодический worker способен записывать кандидатов в активную память без независимой проверки качества. Нужен режим candidate-only до promotion gate; изменение требует тестов обратной совместимости и решения о судьбе уже созданных записей.
-2. **Temporal semantics:** есть created/updated/observed timestamps, но в memory record нет valid_from/valid_to, supersedes, contradiction links.
-3. **Episodic semantics:** tool_actions — operational log с ограниченными полями, не полноценные episodes с structured outcome/causal links.
-4. **Procedural memory:** отдельного versioned skill/strategy store не обнаружено.
-5. **Retrieval observability:** нет подтверждённого per-result score breakdown/retrieval trace; текущие веса/порог эвристические.
-6. **Context budget:** бюджет символов, а не tokenizer-aware token budget.
-7. **Governance:** owner filtering есть в основных queries, но все auxiliary tables/background worker и cross-profile paths требуют отдельного security audit.
-8. **Forget propagation:** vector FK cascade покрывает hard delete memory rows; нужно отдельно проверить derived project indexes, community copies, caches, audit/history records и explicit forget semantics.
+1. **Promotion safety:** автоматический worker повышает кандидаты без независимого replay/regression gate; существующий тест закрепляет это legacy behavior.
+2. **Review atomicity:** dialogue suggestion review может иметь race между проверкой pending, записью memory и обновлением статуса.
+3. **Temporal semantics:** есть created/updated/observed timestamps, но в memory record нет valid_from/valid_to, supersedes, contradiction links.
+4. **Episodic semantics:** tool_actions — operational log с ограниченными полями, не полноценные episodes с structured outcome/causal links.
+5. **Procedural memory:** отдельного versioned skill/strategy store не обнаружено.
+6. **Retrieval observability:** нет подтверждённого per-result score breakdown/retrieval trace; текущие веса/порог эвристические.
+7. **Context budget:** бюджет символов, а не tokenizer-aware token budget.
+8. **Governance:** owner filtering есть в основных queries, но все auxiliary tables/background worker и cross-profile paths требуют отдельного security audit.
+9. **Forget propagation:** vector FK cascade покрывает hard delete memory rows; нужно отдельно проверить derived indexes, community copies, caches, audit/history records и explicit forget semantics.
 
 ## 4. Рекомендуемая стратегия
 
