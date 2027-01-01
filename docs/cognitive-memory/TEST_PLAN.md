@@ -52,7 +52,8 @@
 - natural decay and reinforcement;
 - supersession chain correctness;
 - TTL expiry;
-- explicit forget propagation across primary store, vector cache, FTS and derived indexes;
+- explicit forget propagation across primary store, graph links, vector cache, FTS and derived indexes;
+- cognitive candidate hard-delete removes incoming/outgoing graph edges and retains only minimal non-payload audit metadata;
 - audit evidence without retaining deleted payload;
 - policy conflict and safety-critical deletion behavior.
 
