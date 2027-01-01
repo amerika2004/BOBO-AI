@@ -153,6 +153,14 @@ def review_engineering_task(client_factory, request, reply, tool_events, languag
             "result": {"status": "skipped", "summary": messages["no_diff"]},
         }
     diff_text = "\n\n".join(diff_parts)
+    changed_paths = set()
+    for match in re.finditer(r"(?m)^\+\+\+ b/(.+)$", diff_text):
+        path = match.group(1).strip().strip('"')
+        if path != "/dev/null":
+            changed_paths.add(path)
+    if not changed_paths:
+        for match in re.finditer(r"(?m)^--- a/(.+)$", diff_text):
+            changed_paths.add(match.group(1).strip().strip('"'))
     if truncated or len(diff_text) > 16000:
         return {
             "tool": "independent_review", "status": "failed",
@@ -217,9 +225,13 @@ def review_engineering_task(client_factory, request, reply, tool_events, languag
             severity = str(finding.get("severity", "major")).lower()
             if severity not in {"blocker", "major", "minor", "info"}:
                 raise ValueError("Reviewer finding has an unsupported severity")
+            file_path = str(finding.get("file", "")).strip().strip('"').replace("\\", "/")
+            file_path = file_path.removeprefix("./").removeprefix("a/").removeprefix("b/")
+            if file_path and file_path not in changed_paths:
+                raise ValueError("Reviewer finding references a file outside the supplied diff")
             findings.append({
                 "severity": severity,
-                "file": str(finding.get("file", ""))[:500],
+                "file": file_path[:500],
                 "line": finding.get("line") if type(finding.get("line")) is int else None,
                 "reason": str(finding.get("reason", ""))[:2000],
                 "suggestion": str(finding.get("suggestion", ""))[:2000],
