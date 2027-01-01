@@ -19,11 +19,11 @@
     threadsEl.replaceChildren();
     for (const thread of threads) {
       const row = document.createElement('div'); row.className = 'thread-row';
-      const b = document.createElement('button'); b.className = 'thread' + (thread.id === activeId ? ' active' : ''); b.textContent = thread.title || 'Новый чат'; b.title = thread.project ? 'Проект: ' + thread.project : 'Общий контекст'; b.onclick = () => { activeId = thread.id; persist(); showView('chat'); closeSidebar(); syncChatUrl(thread); render(); };
+      const b = document.createElement('button'); b.className = 'thread' + (thread.id === activeId ? ' active' : ''); b.textContent = thread.title || t('new_chat'); b.title = thread.project ? 'Проект: ' + thread.project : 'Общий контекст'; b.onclick = () => { activeId = thread.id; persist(); showView('chat'); closeSidebar(); syncChatUrl(thread); render(); };
       const remove = document.createElement('button'); remove.className = 'thread-delete'; remove.textContent = '×'; remove.title = 'Удалить чат'; remove.setAttribute('aria-label', 'Удалить чат');
       remove.onclick = async event => {
         event.stopPropagation();
-        if (!confirm(`Удалить чат «${thread.title || 'Новый чат'}» и его сообщения?`)) return;
+        if (!confirm(`Удалить чат «${thread.title || t('new_chat')}» и его сообщения?`)) return;
         try {
           if (thread.conversationId) {
             try { await api('/conversations/' + encodeURIComponent(thread.conversationId), 'DELETE'); }
@@ -32,7 +32,7 @@
           threads = threads.filter(item => item.id !== thread.id);
           if (activeId === thread.id) activeId = threads[0]?.id || '';
           persist(); syncChatUrl(current(), true); render();
-        } catch (error) { $('state').textContent = `Не удалось удалить чат: ${error.message}`; }
+        } catch (error) { $('state').textContent = t('chat_delete_failed').replace('{error}', error.message); }
       };
       row.append(b, remove); threadsEl.append(row);
     }
@@ -264,30 +264,30 @@
       if (!action?.confirmation_required) continue;
       const card = document.createElement('section'); card.className = 'pending-card';
       const creating = action.operation === 'create';
-      const heading = document.createElement('strong'); heading.textContent = creating ? 'Подготовлено создание файла' : 'Подготовлено изменение файла';
+      const heading = document.createElement('strong'); heading.textContent = creating ? t('prepared_create') : t('prepared_edit');
       const path = document.createElement('div'); path.textContent = action.path;
-      const preview = document.createElement('pre'); preview.className = 'pending-preview'; preview.textContent = 'Загружаю подготовленный текст…';
+      const preview = document.createElement('pre'); preview.className = 'pending-preview'; preview.textContent = t('loading_prepared_text');
       const controls = document.createElement('div'); controls.className = 'item-actions';
-      const confirmButton = document.createElement('button'); confirmButton.textContent = 'Подтвердить и записать';
-      const cancelButton = document.createElement('button'); cancelButton.textContent = 'Отмена';
-      const outcome = document.createElement('small'); outcome.textContent = 'Запись произойдёт только после подтверждения.';
+      const confirmButton = document.createElement('button'); confirmButton.textContent = t('confirm_write');
+      const cancelButton = document.createElement('button'); cancelButton.textContent = t('cancel');
+      const outcome = document.createElement('small'); outcome.textContent = t('write_after_confirmation');
       const activeThread = current();
       confirmButton.onclick = async () => {
         confirmButton.disabled = cancelButton.disabled = true;
         try {
           await api('/tools/files/confirm-edit', 'POST', {token:action.token, confirmed:true});
-          action.confirmation_required = false; action.confirmed = true; outcome.textContent = creating ? 'Файл создан.' : 'Файл изменён.'; persist(); render();
-        } catch (error) { confirmButton.disabled = cancelButton.disabled = false; outcome.textContent = `Не получилось: ${error.message}`; }
+          action.confirmation_required = false; action.confirmed = true; outcome.textContent = creating ? t('file_created') : t('file_updated'); persist(); render();
+        } catch (error) { confirmButton.disabled = cancelButton.disabled = false; outcome.textContent = t('operation_failed').replace('{error}', error.message); }
       };
       cancelButton.onclick = async () => {
         confirmButton.disabled = cancelButton.disabled = true;
         try {
           await api('/tools/files/confirm-edit', 'POST', {token:action.token, confirmed:false});
-          action.confirmation_required = false; action.cancelled = true; outcome.textContent = 'Изменение отменено.'; persist(); render();
-        } catch (error) { confirmButton.disabled = cancelButton.disabled = false; outcome.textContent = `Не получилось: ${error.message}`; }
+          action.confirmation_required = false; action.cancelled = true; outcome.textContent = t('edit_cancelled'); persist(); render();
+        } catch (error) { confirmButton.disabled = cancelButton.disabled = false; outcome.textContent = t('operation_failed').replace('{error}', error.message); }
       };
       controls.append(confirmButton, cancelButton); card.append(heading, path, preview, controls, outcome); messagesEl.append(card);
-      api('/tools/files/pending-edit/' + encodeURIComponent(action.token)).then(data => { preview.textContent = data.content; }).catch(error => { preview.textContent = `Предложение больше недоступно: ${error.message}`; confirmButton.disabled = cancelButton.disabled = true; });
+      api('/tools/files/pending-edit/' + encodeURIComponent(action.token)).then(data => { preview.textContent = data.content; }).catch(error => { preview.textContent = t('proposal_unavailable').replace('{error}', error.message); confirmButton.disabled = cancelButton.disabled = true; });
       if (!activeThread) { confirmButton.disabled = cancelButton.disabled = true; }
     }
   }
@@ -327,8 +327,8 @@
       if (generation !== routeGeneration) return;
       showView('chat'); activeId = ''; persist(); render();
       $('state').textContent = error.status === 404
-        ? 'Диалог по ссылке отсутствует или недоступен текущему профилю.'
-        : 'Не удалось открыть ссылку на диалог: ' + error.message;
+        ? t('shared_link_unavailable')
+        : t('shared_link_open_error').replace('{error}', error.message);
     }
   }
   window.addEventListener('hashchange', () => {
@@ -441,7 +441,7 @@
     $('new-chat').hidden = false;
     $('threads').hidden = name !== 'chat';
     $('chat-project').hidden = $('chat-project').previousElementSibling.hidden = name !== 'chat';
-    $('view-title').textContent = window.boboLanguage?.viewTitle(name) || ({chat:'Чат', memory:'Память', shared:'Общие знания', tasks:'Задачи', research:'Исследование', device:'Устройство', learning:'Обучение', vision:'Зрение'})[name] || name;
+    $('view-title').textContent = window.boboLanguage?.viewTitle(name) || name;
     if (name === 'memory') { loadMemories(); }
     if (taskMonitorTimer) { clearInterval(taskMonitorTimer); taskMonitorTimer = null; }
     if (name === 'tasks') {
@@ -477,7 +477,7 @@
   new MutationObserver(() => {
     const enabled = $('voice-toggle').getAttribute('aria-pressed') === 'true';
     document.querySelector('.voice-disclosure summary').classList.toggle('enabled', enabled);
-    document.querySelector('.voice-disclosure summary').setAttribute('aria-label', enabled ? 'Голосовой режим включён' : 'Голосовой режим');
+    document.querySelector('.voice-disclosure summary').setAttribute('aria-label', enabled ? t('voice_mode_enabled') : t('voice_mode'));
   }).observe($('voice-toggle'), {attributes:true, attributeFilter:['aria-pressed']});
   document.addEventListener('keydown', event => {
     if (!document.body.classList.contains('sidebar-open')) return;
@@ -525,7 +525,7 @@
     try {
       const result = await api('/project/index/refresh', 'POST', {});
       const base = t('files_count').replace('{count}', result.files) + ' · ' + t('chunks_count').replace('{count}', result.chunks);
-      const show = s => { status.textContent = base + ' · Векторы: ' + s.embedded + '/' + s.total +
+      const show = s => { status.textContent = base + ' · ' + t('vector_progress').replace('{embedded}', s.embedded).replace('{total}', s.total) +
         (s.state === 'unavailable' ? ' · ' + t('embedding_model_unavailable') : ''); };
       show(result.semantic);
       for (let i=0; i<60 && ['indexing','pending'].includes(result.semantic.state); i++) {
