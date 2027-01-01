@@ -69,6 +69,45 @@ class CognitiveMemoryTests(unittest.TestCase):
                 True, True, True, ("eval:1",), "critic",
             ))
 
+    def test_link_candidates_enforces_owner_and_relationship_rules(self):
+        self.memory.create_candidate(
+            "left", kind="semantic_fact", title="Left", content="A",
+            provenance={"source": "test"},
+        )
+        self.memory.create_candidate(
+            "right", kind="semantic_fact", title="Right", content="B",
+            provenance={"source": "test"},
+        )
+        self.memory.link_candidates("left", "right", relation="supports")
+        links = self.memory.list_candidate_links("left")
+        self.assertEqual(len(links), 1)
+        self.assertEqual(links[0]["relation"], "supports")
+        with self.assertRaises(CognitiveMemoryError):
+            self.memory.link_candidates("left", "left")
+        other = CognitiveMemory(self.path, owner_id="bob")
+        with self.assertRaises(CognitiveMemoryError):
+            other.link_candidates("left", "right")
+
+    def test_invalid_numeric_and_null_inputs_are_rejected(self):
+        with self.assertRaises(CognitiveMemoryError):
+            self.memory.record_episode(
+                None, event_type="tool.completed", payload={}, provenance={},
+                occurred_at="2027-01-02T00:00:00Z",
+            )
+        with self.assertRaises(CognitiveMemoryError):
+            self.memory.create_candidate(
+                "bad", kind="semantic_fact", title="Bad", content="Value",
+                provenance={}, confidence=float("nan"),
+            )
+        self.memory.create_candidate(
+            "candidate", kind="semantic_fact", title="Candidate",
+            content="Value", provenance={},
+        )
+        with self.assertRaises(CognitiveMemoryError):
+            self.memory.promote_candidate("candidate", PromotionEvidence(
+                True, True, True, ("",), "critic",
+            ))
+
     def test_schema_initialization_is_idempotent(self):
         CognitiveMemory(self.path, owner_id="alice")
         with self.memory._connect() as db:
