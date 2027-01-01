@@ -53,20 +53,24 @@ class OllamaProvider:
         return self.settings.model
 
     def chat(self, messages: list[dict], **kwargs):
-        with self.resource_manager.inference_slot():
+        priority = kwargs.pop("_resource_priority", 10)
+        with self.resource_manager.inference_slot(priority=priority):
             return self.client.chat(messages, **kwargs)
 
     def chat_response(self, messages: list[dict], tools: list[dict] | None = None, **kwargs):
+        priority = kwargs.pop("_resource_priority", 10)
         method = getattr(self.client, "chat_response", None)
-        with self.resource_manager.inference_slot():
+        with self.resource_manager.inference_slot(priority=priority):
             if callable(method):
                 return method(messages, tools=tools, **kwargs)
             # Preserve support for legacy injected clients that only implement chat().
             return {"message": {"role": "assistant", "content": self.client.chat(messages, **kwargs)}}
 
-    def chat_stream(self, messages: list[dict], tools: list[dict] | None = None):
+    def chat_stream(
+        self, messages: list[dict], tools: list[dict] | None = None, *, priority: int = 10
+    ):
         method = getattr(self.client, "chat_stream", None)
-        with self.resource_manager.inference_slot():
+        with self.resource_manager.inference_slot(priority=priority):
             if callable(method):
                 yield from method(messages, tools=tools)
                 return
@@ -76,14 +80,15 @@ class OllamaProvider:
         method = getattr(self.client, "structured_chat", None)
         if not callable(method):
             raise OllamaError("Injected model client does not support structured responses")
-        with self.resource_manager.inference_slot():
+        priority = kwargs.pop("_resource_priority", 10)
+        with self.resource_manager.inference_slot(priority=priority):
             return method(messages, schema, **kwargs)
 
-    def embed(self, texts: list[str], timeout: float | None = None):
+    def embed(self, texts: list[str], timeout: float | None = None, *, priority: int = 50):
         method = getattr(self.client, "embed", None)
         if not callable(method):
             raise OllamaError("Injected model client does not support embeddings")
-        with self.resource_manager.inference_slot():
+        with self.resource_manager.inference_slot(priority=priority):
             return method(texts, timeout=timeout)
 
     def list_models(self):
