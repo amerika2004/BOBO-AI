@@ -4,6 +4,7 @@ import hashlib
 import json
 import math
 import os
+import re
 import sqlite3
 import threading
 import time
@@ -331,6 +332,29 @@ def get_task_artifacts(store, task_id, *, step_position=None):
     return records
 
 
+def redact_sensitive_text(value):
+    """Redact common credential assignments and bearer/private-key material."""
+    if not isinstance(value, str):
+        return str(value)
+    value = re.sub(
+        r"(?im)^([+\\-]?\\s*(?:[A-Z0-9_]*(?:API[_-]?KEY|TOKEN|SECRET|PASSWORD|PASSWD|"
+        r"PRIVATE[_-]?KEY|DATABASE_URL|DB_URL)[A-Z0-9_]*|AUTHORIZATION)\\s*[:=]\\s*)[^\\r\\n]+",
+        r"\\1[REDACTED]",
+        value,
+    )
+    value = re.sub(
+        r"(?i)\\b(Bearer\\s+)[A-Za-z0-9._~+/=-]+",
+        r"\\1[REDACTED]",
+        value,
+    )
+    value = re.sub(
+        r"(?is)-----BEGIN [^-]*PRIVATE KEY-----.*?-----END [^-]*PRIVATE KEY-----",
+        "[REDACTED PRIVATE KEY]",
+        value,
+    )
+    return value
+
+
 def prepare_task_artifact(
     store, task_id, agent_id, step_position, content, *,
     kind="agent_output", media_type="text/markdown",
@@ -349,6 +373,7 @@ def prepare_task_artifact(
         raise ValueError("media_type must contain 1 to 120 characters")
     if not isinstance(content, str) or not content.strip():
         raise ValueError("Artifact content must be a nonempty string")
+    content = redact_sensitive_text(content)
     payload = content.encode("utf-8")
     if len(payload) > 50 * 1024 * 1024:
         raise ValueError("Artifact content exceeds 50 MiB")
