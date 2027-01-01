@@ -135,3 +135,10 @@ SQLite теперь использует таблицу `task_plans(task_id PRIM
 ### Durable AgentResult storage
 
 Таблица agent_results хранит immutable JSON payload, schema_version, task_id, agent_id, SHA-256 payload_hash и created_at. Уникальность (task_id, agent_id, payload_hash) делает повторную отправку одинакового результата идемпотентной, не затирая отличающиеся результаты того же агента. record_agent_result проверяет AgentResult contract и owner-scoped существование задачи до записи. get_agent_results возвращает проверенные записи и поддерживает фильтр по agent_id. При чтении сверяются schema_version, task_id, agent_id и SHA-256 hash. Пока это storage API; planner/agent orchestration ещё не записывает сюда результаты автоматически.
+
+
+### Автоматическая запись AgentResult при исполнении плана
+
+planning.execute_plan передаёт в task_execution.run_next фабрику типизированного результата. Она сопоставляет kind шага с логическим agent_id: research → researcher, analyze → analyst, write → writer. Summary формируется из текстового ответа, выводов исследования или заголовков найденных страниц; URL страниц ограниченно сохраняются в evidence.
+
+run_next вызывает фабрику только после успешной проверки результата. Затем AgentResult и условный переход task_steps.status: running → completed записываются в одной SQLite-транзакции. Уникальный payload hash сохраняет идемпотентность. Если запись или условное завершение не проходит, транзакция откатывается, а всё ещё running шаг переводится в blocked отдельной транзакцией. Таким образом, нет состояния completed без соответствующей записи handoff. Старые callers run_next могут не передавать фабрику и сохраняют прежнее поведение.
