@@ -275,7 +275,7 @@ def claim_task(store, task_id, agent_id, *, lease_seconds=60, now=None):
             )
             db.execute(
                 "UPDATE task_steps SET status='blocked' "
-                "WHERE task_id=? AND status='running'",
+                "WHERE task_id=? AND status IN ('running', 'pending')",
                 (task_id,),
             )
             db.execute(
@@ -293,7 +293,7 @@ def claim_task(store, task_id, agent_id, *, lease_seconds=60, now=None):
             )
             db.execute(
                 "UPDATE task_steps SET status='blocked' "
-                "WHERE task_id=? AND status='running'",
+                "WHERE task_id=? AND status IN ('running', 'pending')",
                 (task_id,),
             )
             expired = True
@@ -406,7 +406,7 @@ def release_task(store, task_id, agent_id, lease_token, *, status="blocked", now
         if status != "completed":
             db.execute(
                 "UPDATE task_steps SET status='blocked' "
-                "WHERE task_id=? AND status='running'",
+                "WHERE task_id=? AND status IN ('running', 'pending')",
                 (task_id,),
             )
         db.execute(
@@ -489,7 +489,7 @@ def recover_expired_leases(store, *, now=None, limit=100):
             )
             db.execute(
                 "UPDATE task_steps SET status='blocked' "
-                "WHERE task_id=? AND status='running'",
+                "WHERE task_id=? AND status IN ('running', 'pending')",
                 (task_id,),
             )
             db.execute(
@@ -597,7 +597,7 @@ def begin_engineering_task(store, conversation_id, message, project=None):
                     _initialize(db)
                     db.execute(
                         "UPDATE task_steps SET status='blocked' "
-                        "WHERE task_id=? AND status='running'",
+                        "WHERE task_id=? AND status IN ('running', 'pending')",
                         (task.id,),
                     )
                 store.update_task(task.id, status="blocked")
