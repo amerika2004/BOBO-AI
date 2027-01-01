@@ -199,7 +199,17 @@ def resolve_step(store, task_id, position, *, completed, result=None):
         )
         if changed.rowcount != 1:
             raise ValueError("Step does not require resolution")
-
+        remaining = db.execute(
+            "SELECT 1 FROM task_steps WHERE task_id=? AND status!='completed' LIMIT 1",
+            (task_id,),
+        ).fetchone()
+        next_status = "pending" if remaining is not None else "completed"
+        db.execute(
+            "UPDATE tasks SET status=?, updated_at=?, completed_at=? "
+            "WHERE id=? AND owner_id IS ? AND status IN ('running', 'blocked')",
+            (next_status, store._now(), store._now() if next_status == "completed" else None,
+             task_id, store.owner_id),
+        )
 
 
 def _lease_time(now=None):
@@ -478,8 +488,13 @@ def run_next(store, task_id, execute, verify, agent_result_factory=None, *, agen
                 raise ValueError("Agent result does not match the completed task step")
     except Exception:
         with store._session() as db:
-            db.execute("UPDATE task_steps SET status='blocked' WHERE task_id=? AND position=?",
-                       (task_id, step["position"]))
+            if lease_token is not None:
+                _require_active_lease(db, store, task_id, agent_id.strip(), lease_token)
+            db.execute(
+                "UPDATE task_steps SET status='blocked' "
+                "WHERE task_id=? AND position=? AND status='running'",
+                (task_id, step["position"]),
+            )
         raise
     try:
         with store._session() as db:
