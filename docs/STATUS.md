@@ -165,3 +165,8 @@ TaskStep теперь содержит depends_on — ограниченный �
 Добавлено 14 unit-тестов на конкурентный claim, owner/agent/token fencing, heartbeat, истечение, recovery, legacy running tasks и release. Для долгих плановых шагов включён keepalive thread.  Проверки GitHub Actions и локальный Windows прогон для этой ветки пока не заявляются.
 
 Дополнительно подключён тот же lease/fencing к инженерному coding lifecycle: begin_engineering_task захватывает lease; streaming checkpoints и finish требуют точный agent/token; старые running tasks без lease блокируются для review, а активные lease другого процесса не прерываются. Для non-stream и streaming coding chat запущен keepalive heartbeat на время модели/tool loop; tool checkpoints также продлевают аренду.
+
+
+## Task Evidence / Artifact lifecycle — 2027-01-01 (ветка feat/task-evidence-artifacts-current)
+
+Добавлены typed TaskEvidence/TaskArtifact contracts schema v1, owner-scoped SQLite metadata и SHA-256 payload integrity. Research steps сохраняют URL/title/content hash; результаты research/analyze/write сохраняются как immutable content-addressed Markdown artifacts. Metadata AgentResult/evidence/artifact фиксируются одной транзакцией с завершением шага. API предоставляет owner-scoped metadata для evidence/artifacts/results и integrity-checked download из выделенного task_artifacts root. UI раздела задач показывает шаги, summaries, источники, hashes и ссылки скачивания. Добавлены тесты persistence/idempotency/ownership/corruption/atomic rollback и HTTP API. CI этой ветки ожидает запуска. Реальные modified project files/diffs и exact test command outputs пока не представлены как отдельные artifact records.
