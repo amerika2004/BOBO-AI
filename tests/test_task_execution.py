@@ -8,6 +8,7 @@ from unittest.mock import patch
 
 from jarvis import task_execution as execution
 from jarvis.memory import MemoryStore
+from jarvis.task_contracts import TaskPlan, TaskStep
 
 
 class TaskExecutionTests(unittest.TestCase):
@@ -20,6 +21,50 @@ class TaskExecutionTests(unittest.TestCase):
 
     def tearDown(self):
         self.temp.cleanup()
+
+    def test_set_plan_persists_envelope_and_ordered_steps(self):
+        task = self.store.create_task("Persist a plan")
+        plan = TaskPlan.from_dict({
+            "schema_version": 1,
+            "goal": "Prepare a release",
+            "steps": [
+                {"kind": "analyze", "instruction": "Review changes"},
+                {"kind": "write", "instruction": "Write release notes"},
+            ],
+        })
+
+        persisted = execution.set_plan(self.store, task.id, plan)
+        self.assertEqual(persisted, plan)
+        self.assertEqual(execution.get_plan(self.store, task.id), plan)
+        steps = execution.get_steps(self.store, task.id)
+        self.assertEqual([step["position"] for step in steps], [0, 1])
+        self.assertEqual(
+            [TaskStep.from_json(step["instruction"]).kind for step in steps],
+            ["analyze", "write"],
+        )
+
+        reopened = MemoryStore(self.path, owner_id="one")
+        self.assertEqual(execution.get_plan(reopened, task.id), plan)
+
+    def test_legacy_step_only_task_has_no_plan_envelope(self):
+        self.assertIsNone(execution.get_plan(self.store, self.task.id))
+
+    def test_set_plan_rejects_existing_steps_without_partial_plan(self):
+        task = self.store.create_task("Legacy task")
+        execution.set_steps(self.store, task.id, ["legacy instruction"])
+        plan = TaskPlan.from_dict({
+            "schema_version": 1,
+            "goal": "Prepare a release",
+            "steps": [{"kind": "write", "instruction": "Draft"}],
+        })
+
+        with self.assertRaisesRegex(ValueError, "already has a plan or steps"):
+            execution.set_plan(self.store, task.id, plan)
+        self.assertIsNone(execution.get_plan(self.store, task.id))
+        self.assertEqual(
+            execution.get_steps(self.store, task.id)[0]["instruction"],
+            "legacy instruction",
+        )
 
     def test_resume_skips_completed_steps(self):
         calls = []
