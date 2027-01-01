@@ -537,6 +537,43 @@
     } catch (error) { status.textContent = t('loading_error').replace('{error}', error.message); }
     await loadCognitiveMemory();
   }
+  async function debugCognitiveRetrieval() {
+    const query = $('cognitive-query').value.trim();
+    const status = $('cognitive-retrieval-status');
+    const results = $('cognitive-retrieval-results');
+    if (!query) { status.textContent = 'Введите поисковый запрос.'; return; }
+    status.textContent = t('loading');
+    results.replaceChildren();
+    try {
+      const data = await api('/cognitive-memory/retrieve?q=' + encodeURIComponent(query) + '&limit=10');
+      for (const item of data.items) {
+        const card = document.createElement('article'); card.className = 'panel-item';
+        const title = document.createElement('strong'); title.textContent = item.title;
+        const meta = document.createElement('small');
+        const score = Number(item.retrieval_score);
+        meta.textContent = item.retrieval_reason + ' · score ' + (Number.isFinite(score) ? score.toFixed(3) : 'n/a')
+          + (item.bm25_rank ? ' · BM25 rank ' + item.bm25_rank : '')
+          + ' · ' + item.kind + (item.project ? ' · ' + item.project : ' · global');
+        const body = document.createElement('p'); body.textContent = item.content;
+        const trace = document.createElement('small');
+        trace.textContent = 'Matched: ' + (Array.isArray(item.matched_terms) ? item.matched_terms.join(', ') : '')
+          + (item.via_candidate_id ? ' · via ' + item.via_candidate_id + ' (' + item.via_relation + ')' : '');
+        card.append(title, meta, body, trace);
+        results.append(card);
+      }
+      status.textContent = 'Найдено активных кандидатов: ' + data.items.length;
+      if (!data.items.length) {
+        const empty = document.createElement('p'); empty.textContent = 'Подходящих активных записей нет.';
+        results.append(empty);
+      }
+    } catch (error) {
+      status.textContent = t('loading_error').replace('{error}', error.message);
+    }
+  }
+  $('cognitive-retrieve').addEventListener('click', debugCognitiveRetrieval);
+  $('cognitive-query').addEventListener('keydown', event => {
+    if (event.key === 'Enter') { event.preventDefault(); debugCognitiveRetrieval(); }
+  });
   async function loadCognitiveMemory() {
     const status = $('cognitive-status');
     status.textContent = t('loading');
