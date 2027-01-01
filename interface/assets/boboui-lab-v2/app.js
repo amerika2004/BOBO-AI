@@ -460,6 +460,10 @@
     if (!$('memory-view').hidden) loadMemories();
     if (!$('tasks-view').hidden) { loadTasks(); loadTaskMonitor(); }
     if (!$('learning-view').hidden) loadLearning();
+    if ($('settings').open) loadVoiceDevices();
+    if (!$('project-index-status').dataset.loaded) $('project-index-status').textContent = t('project_index_desc');
+    if (!$('system-output').dataset.loaded) $('system-output').textContent = t('refresh_status_prompt');
+    if (!$('audit-output').dataset.loaded) $('audit-output').textContent = t('audit_empty');
   });
   document.querySelectorAll('[data-view]').forEach(button => button.onclick = () => showView(button.dataset.view));
   $('top-profile').onclick = () => $('open-settings').click();
@@ -526,6 +530,7 @@
   $('learning-filter').onchange = loadLearning;
   $('learning-refresh').onclick = loadLearning;
   $('project-index-refresh').onclick = async () => {
+    $('project-index-status').dataset.loaded = 'true';
     const button = $('project-index-refresh'), status = $('project-index-status');
     button.disabled = true; status.textContent = t('loading_project_index');
     try {
@@ -605,6 +610,12 @@
     const request = ++taskMonitorRequest;
     const statusNode = $('task-monitor-status'), itemsNode = $('task-monitor-items');
     const t = key => window.boboLanguage?.t(key) || key;
+  $('profile-name').textContent = t('local_profile');
+  $('account-label').textContent = t('account');
+  $('model-name').textContent = t('checking_connection');
+  $('project-index-status').textContent = t('project_index_desc');
+  $('system-output').textContent = t('refresh_status_prompt');
+  $('audit-output').textContent = t('audit_empty');
     statusNode.textContent = t('task_monitor_loading');
     try {
       const data = await api('/tasks?limit=100');
@@ -723,6 +734,7 @@
     catch (error) { $('voice-device-note').textContent = t('device_save_failed').replace('{error}', error.message); }
   };
   $('refresh-status').onclick = async () => {
+    $('system-output').dataset.loaded = 'true';
     $('system-output').textContent = t('checking');
     try {
       const [health, system, boboai] = await Promise.all([api('/health'), api('/tools/system/status'), api('/tools/health')]);
@@ -731,6 +743,7 @@
     } catch (error) { $('system-output').textContent = t('check_failed').replace('{error}', error.message); }
   };
   $('refresh-audit').onclick = async () => {
+    $('audit-output').dataset.loaded = 'true';
     $('audit-output').textContent = t('loading_audit');
     try {
       const data = await api('/audit?limit=30');
