@@ -134,7 +134,10 @@ class GitTools:
     @staticmethod
     def _untracked_file_diff(root: Path, relative_path: str) -> tuple[str, str | None, bool]:
         relative = PurePosixPath(relative_path)
-        header = f"diff --git a/{relative_path} b/{relative_path}\nnew file mode 100644\n"
+        display_path = (
+            relative_path.replace("\\", "/").replace("\r", "\\r").replace("\n", "\\n")
+        )
+        header = f"diff --git a/{display_path} b/{display_path}\nnew file mode 100644\n"
         if (
             relative.is_absolute()
             or not relative.parts
@@ -166,7 +169,7 @@ class GitTools:
             return header + "Non-UTF-8 untracked file omitted; review is incomplete.\n", digest, True
         lines = text.splitlines(keepends=True)
         patch = "".join(
-            difflib.unified_diff([], lines, fromfile="/dev/null", tofile=f"b/{relative_path}", n=3)
+            difflib.unified_diff([], lines, fromfile="/dev/null", tofile=f"b/{display_path}", n=3)
         )
         result = header + patch
         if result and not result.endswith("\n"):
