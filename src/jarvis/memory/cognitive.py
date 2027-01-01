@@ -752,12 +752,15 @@ class CognitiveMemory:
             return []
         with self._session() as db:
             fts_matches: dict[str, dict[str, float | int]] = {}
+            rows: list[sqlite3.Row] | None = None
             if self._fts_available:
                 fts_query = " OR ".join(f'"{term}"' for term in sorted(terms))
                 try:
                     fts_rows = db.execute(
-                        "SELECT c.id,bm25(cognitive_candidate_fts,0.0,0.0,5.0,1.0) "
-                        "AS bm25_score FROM cognitive_candidate_fts "
+                        "SELECT c.id,c.kind,c.title,c.content,c.confidence,"
+                        "c.provenance_json,c.promoted_at,c.valid_from,c.valid_until,"
+                        "bm25(cognitive_candidate_fts,0.0,0.0,5.0,1.0) AS bm25_score "
+                        "FROM cognitive_candidate_fts "
                         "JOIN cognitive_candidates c ON c.rowid=cognitive_candidate_fts.rowid "
                         "WHERE cognitive_candidate_fts MATCH ? AND c.owner_id=? "
                         "AND c.state='promoted' "
@@ -766,21 +769,25 @@ class CognitiveMemory:
                         "ORDER BY bm25_score,c.id",
                         (fts_query, self.owner_id, self._now(), self._now()),
                     ).fetchall()
+                    if fts_rows:
+                        rows = fts_rows
                     for rank, row in enumerate(fts_rows, start=1):
                         fts_matches[row["id"]] = {
                             "rank": rank,
                             "bm25_score": float(row["bm25_score"]),
                         }
                 except sqlite3.OperationalError:
+                    rows = None
                     fts_matches = {}
-            rows = db.execute(
-                "SELECT id,kind,title,content,confidence,provenance_json,promoted_at,"
-                "valid_from,valid_until FROM cognitive_candidates "
-                "WHERE owner_id=? AND state='promoted' "
-                "AND (valid_from IS NULL OR valid_from <= ?) "
-                "AND (valid_until IS NULL OR valid_until > ?)",
-                (self.owner_id, self._now(), self._now()),
-            ).fetchall()
+            if rows is None:
+                rows = db.execute(
+                    "SELECT id,kind,title,content,confidence,provenance_json,promoted_at,"
+                    "valid_from,valid_until FROM cognitive_candidates "
+                    "WHERE owner_id=? AND state='promoted' "
+                    "AND (valid_from IS NULL OR valid_from <= ?) "
+                    "AND (valid_until IS NULL OR valid_until > ?)",
+                    (self.owner_id, self._now(), self._now()),
+                ).fetchall()
             candidates = {row["id"]: dict(row) for row in rows}
             ranked: dict[str, dict[str, Any]] = {}
             for candidate_id, item in candidates.items():
