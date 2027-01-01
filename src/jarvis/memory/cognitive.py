@@ -51,6 +51,7 @@ class CognitiveMemory:
             raise CognitiveMemoryError("owner_id is required")
         self.path = Path(path).expanduser().resolve()
         self.owner_id = owner_id.strip()
+        self._fts_available = False
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self._initialize()
 
@@ -189,6 +190,70 @@ class CognitiveMemory:
                     "INSERT INTO cognitive_schema(version, applied_at) VALUES (?, ?)",
                     (3, now),
                 )
+            self._initialize_fts(db)
+
+    def _initialize_fts(self, db: sqlite3.Connection) -> None:
+        """Create a transactionally maintained FTS5 index, falling back safely."""
+        try:
+            db.execute(
+                "CREATE VIRTUAL TABLE IF NOT EXISTS cognitive_candidate_fts "
+                "USING fts5(candidate_id UNINDEXED, owner_id UNINDEXED, title, content, "
+                "tokenize='unicode61 remove_diacritics 2')"
+            )
+            db.execute("""
+                CREATE TRIGGER IF NOT EXISTS trg_cognitive_fts_insert
+                AFTER INSERT ON cognitive_candidates
+                BEGIN
+                    INSERT INTO cognitive_candidate_fts(
+                        rowid,candidate_id,owner_id,title,content
+                    ) VALUES (
+                        new.rowid,new.id,new.owner_id,new.title,new.content
+                    );
+                END
+            """)
+            db.execute("""
+                CREATE TRIGGER IF NOT EXISTS trg_cognitive_fts_update
+                AFTER UPDATE ON cognitive_candidates
+                BEGIN
+                    DELETE FROM cognitive_candidate_fts WHERE rowid=old.rowid;
+                    INSERT INTO cognitive_candidate_fts(
+                        rowid,candidate_id,owner_id,title,content
+                    ) VALUES (
+                        new.rowid,new.id,new.owner_id,new.title,new.content
+                    );
+                END
+            """)
+            db.execute("""
+                CREATE TRIGGER IF NOT EXISTS trg_cognitive_fts_delete
+                AFTER DELETE ON cognitive_candidates
+                BEGIN
+                    DELETE FROM cognitive_candidate_fts WHERE rowid=old.rowid;
+                END
+            """)
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS cognitive_fts_metadata (
+                    key TEXT PRIMARY KEY,
+                    value TEXT NOT NULL
+                )
+            """)
+            populated = db.execute(
+                "SELECT 1 FROM cognitive_fts_metadata WHERE key='backfill-v1'"
+            ).fetchone()
+            if populated is None:
+                db.execute("DELETE FROM cognitive_candidate_fts")
+                db.execute("""
+                    INSERT INTO cognitive_candidate_fts(
+                        rowid,candidate_id,owner_id,title,content
+                    )
+                    SELECT rowid,id,owner_id,title,content FROM cognitive_candidates
+                """)
+                db.execute(
+                    "INSERT INTO cognitive_fts_metadata(key,value) VALUES "
+                    "('backfill-v1','complete')"
+                )
+            self._fts_available = True
+        except sqlite3.OperationalError:
+            self._fts_available = False
 
     @staticmethod
     def _now() -> str:
@@ -653,6 +718,28 @@ class CognitiveMemory:
         if not terms:
             return []
         with self._session() as db:
+            fts_matches: dict[str, dict[str, float | int]] = {}
+            if self._fts_available:
+                fts_query = " OR ".join(f'"{term}"' for term in sorted(terms))
+                try:
+                    fts_rows = db.execute(
+                        "SELECT c.id,bm25(cognitive_candidate_fts,0.0,0.0,5.0,1.0) "
+                        "AS bm25_score FROM cognitive_candidate_fts "
+                        "JOIN cognitive_candidates c ON c.rowid=cognitive_candidate_fts.rowid "
+                        "WHERE cognitive_candidate_fts MATCH ? AND c.owner_id=? "
+                        "AND c.state='promoted' "
+                        "AND (c.valid_from IS NULL OR c.valid_from <= ?) "
+                        "AND (c.valid_until IS NULL OR c.valid_until > ?) "
+                        "ORDER BY bm25_score,c.id",
+                        (fts_query, self.owner_id, self._now(), self._now()),
+                    ).fetchall()
+                    for rank, row in enumerate(fts_rows, start=1):
+                        fts_matches[row["id"]] = {
+                            "rank": rank,
+                            "bm25_score": float(row["bm25_score"]),
+                        }
+                except sqlite3.OperationalError:
+                    fts_matches = {}
             rows = db.execute(
                 "SELECT id,kind,title,content,confidence,provenance_json,promoted_at,"
                 "valid_from,valid_until FROM cognitive_candidates "
@@ -675,12 +762,19 @@ class CognitiveMemory:
                 if not title_hits and not body_hits:
                     continue
                 raw_score = 3 * len(title_hits) + len(body_hits)
-                score = raw_score * (0.75 + 0.25 * float(item["confidence"]))
+                match = fts_matches.get(candidate_id)
+                fts_bonus = 1.0 / int(match["rank"]) if match else 0.0
+                score = (
+                    raw_score * (0.75 + 0.25 * float(item["confidence"]))
+                    + fts_bonus
+                )
                 ranked[candidate_id] = {
                     **item, "retrieval_score": round(score, 6),
                     "matched_terms": sorted(set(title_hits + body_hits)),
-                    "retrieval_reason": "lexical", "via_candidate_id": None,
-                    "via_relation": None,
+                    "retrieval_reason": "bm25+lexical" if match else "lexical",
+                    "bm25_rank": match["rank"] if match else None,
+                    "bm25_score": round(float(match["bm25_score"]), 8) if match else None,
+                    "via_candidate_id": None, "via_relation": None,
                 }
             if graph_expansion and ranked:
                 seed_rows = sorted(
@@ -715,6 +809,7 @@ class CognitiveMemory:
                         "valid_until": row["valid_until"],
                         "retrieval_score": round(seed_score * 0.35, 6),
                         "matched_terms": [], "retrieval_reason": "graph_expansion",
+                        "bm25_rank": None, "bm25_score": None,
                         "via_candidate_id": row["source_id"],
                         "via_relation": row["relation"],
                     }
