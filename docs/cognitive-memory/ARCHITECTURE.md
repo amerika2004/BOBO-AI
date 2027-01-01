@@ -31,7 +31,7 @@
 - `learning.py` сохраняет кандидаты web/task в `learning_entries` с owner, fingerprint, kind, source_type/ref/title, evidence, observed_at, status, memory_id и review timestamps.
 - Ручное принятие требует явного `confirmed=True`; вставка memory и смена статуса выполняются внутри транзакционного session.
 - `suggestions.py` создаёт dialogue candidates из явных пользовательских формулировок/LLM extraction и проверяет точную quote substring. В `review_suggestion` проверка pending row, создание/обновление memory и смена status разделены на несколько sessions. Это потенциальное race/double-accept окно; исправить атомарно после проверки call sites.
-- `automatic_learning.py` запускается из API startup и повторяет consolidation примерно каждые 60 секунд. В рабочей ветке он больше не auto-accept: completed tasks записываются как episodes, pending source-backed knowledge и dialogue suggestions становятся draft candidates. Worker не выполняет promotion; для него ещё предстоит построить отдельный evaluator/replay pipeline.
+- `automatic_learning.py` запускается из API startup и повторяет consolidation примерно каждые 60 секунд. В рабочей ветке он больше не auto-accept: completed tasks и их ordered completed steps записываются как linked episodes, tool_actions становятся privacy-minimized episodes, pending source-backed knowledge и dialogue suggestions становятся draft candidates. Worker не выполняет promotion; для него ещё предстоит построить отдельный evaluator/replay pipeline.
 - В изученных модулях не обнаружено parameter-level fine-tuning, PEFT/LoRA, held-out replay pipeline или sleep scheduler с отдельным validation report.
 
 ### API и UI
@@ -58,7 +58,7 @@
 1. **Promotion safety:** legacy auto-promotion отключён в рабочей ветке. Независимый replay/regression/critic pipeline ещё не реализован, поэтому drafts остаются drafts.
 2. **Review atomicity:** dialogue suggestion review может иметь race между проверкой pending, записью memory и обновлением статуса.
 3. **Temporal semantics:** cognitive candidates теперь поддерживают timezone-normalized `valid_from`/`valid_until`, а retrieval исключает ещё не вступившие в силу и истёкшие записи. Legacy memory record по-прежнему не имеет temporal validity; supersession/contradiction governance требует расширения.
-4. **Episodic semantics:** tool_actions — operational log с ограниченными полями, не полноценные episodes с structured outcome/causal links.
+4. **Episodic semantics:** tool_actions теперь превращаются в отдельные privacy-minimized episodes с tool name/status/argument-key metadata/summary digest; ordered task steps получают causal `followed_by` links. Raw tool arguments и summary не копируются.
 5. **Procedural memory:** отдельного versioned skill/strategy store не обнаружено.
 6. **Retrieval observability:** нет подтверждённого per-result score breakdown/retrieval trace; текущие веса/порог эвристические.
 7. **Context budget:** бюджет символов, а не tokenizer-aware token budget.
