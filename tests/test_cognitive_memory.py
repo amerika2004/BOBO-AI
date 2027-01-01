@@ -333,6 +333,48 @@ class CognitiveMemoryTests(unittest.TestCase):
                 reason="Cannot mutate rejected record",
             )
 
+    def test_forget_candidate_deletes_record_and_all_graph_links(self):
+        self.memory.create_candidate(
+            "forget-me", kind="semantic_fact", title="Private fact",
+            content="Sensitive content that must be removed",
+            provenance={"source": "user"},
+        )
+        self.memory.create_candidate(
+            "keep-me", kind="semantic_fact", title="Related fact",
+            content="Independent content", provenance={"source": "user"},
+        )
+        self.memory.link_candidates("forget-me", "keep-me", relation="related_to")
+        self.memory.link_candidates("keep-me", "forget-me", relation="supports")
+
+        result = self.memory.forget_candidate(
+            "forget-me", reason="User requested deletion",
+        )
+        self.assertEqual(result["state"], "forgotten")
+        self.assertEqual(result["links_deleted"], 2)
+        self.assertEqual([item["id"] for item in self.memory.list_candidates()], ["keep-me"])
+        self.assertEqual(self.memory.list_candidate_links("keep-me"), [])
+        self.assertTrue(self.memory.verify_audit_chain())
+
+    def test_forget_candidate_is_owner_scoped_and_audits_only_reason_digest(self):
+        self.memory.create_candidate(
+            "owner-private", kind="preference", title="Private preference",
+            content="Sensitive preference text", provenance={"source": "user"},
+        )
+        other = CognitiveMemory(self.path, owner_id="bob")
+        with self.assertRaises(CognitiveMemoryError):
+            other.forget_candidate("owner-private", reason="Unauthorized request")
+
+        self.memory.forget_candidate("owner-private", reason="User request with private details")
+        with self.memory._session() as db:
+            audit = db.execute(
+                "SELECT details_json FROM cognitive_audit WHERE owner_id=? "
+                "AND event='candidate.forgotten'",
+                ("alice",),
+            ).fetchone()
+        self.assertNotIn("private details", audit["details_json"])
+        self.assertIn("reason_sha256", audit["details_json"])
+        self.assertTrue(self.memory.verify_audit_chain())
+
     def test_validity_update_rejects_invalid_interval(self):
         self.memory.create_candidate(
             "invalid-update", kind="semantic_fact", title="Fact",
