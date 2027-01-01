@@ -9,9 +9,9 @@
 |---|---|---|
 | Документационная структура и ТЗ | **ГОТОВО** | Пакет документации создан и связан из `docs/README.md` |
 | Этап 0: baseline-аудит памяти | **В ПРОЦЕССЕ** | Core, project index, часть UI, API routes и расширенный набор тестов просмотрены; полный lifecycle/security audit продолжается |
-| Этап 1: Memory Foundation | **В ПРОЦЕССЕ** | Добавлен отдельный cognitive SQLite foundation: episodes, candidates, links, owner scope, audit chain и promotion evidence; ещё нет интеграции с API/legacy data migration |
+| Этап 1: Memory Foundation | **В ПРОЦЕССЕ** | Episodes/candidates/links, owner scope, audit chain, promotion evidence; worker уже пишет task episodes и draft candidates, но API/UI и миграция legacy данных ещё не подключены |
 | Этап 2: Retrieval & Governance | **НЕ ГОТОВО** | Есть lexical+dense/RRF retrieval для memories и project chunks, но нет graph retrieval, полноценного trace и полного governance |
-| Этап 3: Consolidation & Scaffold Learning | **НЕ ГОТОВО** | Автопромоушен подтверждён тестом; отсутствует независимый replay/regression gate |
+| Этап 3: Consolidation & Scaffold Learning | **В ПРОЦЕССЕ** | Фоновый worker переведён на capture/staging-only: автопринятие отключено; реальный replay/evaluator pipeline ещё не реализован |
 | Этап 4: Operations UI | **НЕ ГОТОВО** | Есть базовые Memory и Learning views; расширенные cognitive/observability panels отсутствуют в просмотренной разметке |
 | Этап 5: Sleep / Parameter Learning | **НЕ ГОТОВО** | Периодический consolidation worker есть; parameter-level learning не обнаружено |
 | Этап 6: Recursive Harness Improvement | **НЕ ГОТОВО** | Поздний этап после устойчивых regression/security gates |
@@ -22,7 +22,9 @@
 - Добавлены явные promotion gates: replay, regression, independent review и evidence references. Недостаточные доказательства оставляют кандидат в draft; успешная проверка фиксирует validated и promoted переходы в транзакции.
 - Добавлен `tests/test_cognitive_memory.py`: owner isolation, audit integrity, idempotent schema init и promotion gates.
 - Добавлена `MIGRATION_PLAN.md`: legacy-to-target mapping, dry-run, idempotent import, verification, shadow rollout, cutover и rollback policy.
-- Эти изменения пока являются foundation, а не завершённой интеграцией. Legacy auto-learning ещё не отключён; старые данные не мигрировались; API/UI не переключены.
+- Фоновый worker переработан: он больше не принимает web/task предложения и dialogue suggestions автоматически. Завершённые задачи записываются как идемпотентные episodes; source-backed knowledge и dialogue suggestions переносятся в draft candidates. Promotion из фонового цикла не выполняется.
+- Добавлены owner-scoped candidate links с DB trigger-проверкой, bounded candidate/episode listing и проверка конфликтов при повторной записи ID.
+- Новая когнитивная база пока не выведена в API/UI; старые learning/suggestion таблицы остаются staging/input источниками. Массовая миграция пользовательских данных ещё не выполнялась.
 
 ## Подтверждённые факты исходного кода
 
@@ -34,7 +36,7 @@
 - Project index refresh удаляет stale chunks/files и использует lock; semantic indexing выполняется background thread. Это отдельный source-code index, не персональная память.
 - Chat context ограничен бюджетом по символам (default 2400) и включает durable memories, community/style context и optional project source context.
 - `learning.py` создаёт source-backed candidates из web/task. Ручной accept требует confirmed=True и выполняется в транзакции.
-- `automatic_learning.py` запускается из API startup и повторяет consolidation примерно каждые 60 секунд. Он автоматически принимает определённые web/task candidates и dialogue suggestions. `tests/test_automatic_learning.py::test_consolidates_once_without_manual_review` прямо закрепляет это поведение. Независимого replay/regression gate не обнаружено.
+- `automatic_learning.py` запускается из API startup и повторяет consolidation примерно каждые 60 секунд. В текущей ветке worker больше не auto-accept: он только пишет task episodes и переносит pending knowledge/dialogue suggestions в draft candidates. Replay/regression/independent evaluator pipeline пока не реализован.
 - `suggestions.review_suggestion` сначала читает pending row, затем отдельно создаёт/обновляет memory и отдельно меняет status. Между этими операциями нет одной общей транзакции; нужно проверить race/double-accept и исправить с тестом.
 - UI-разметка содержит базовые Memory и Learning views, поиск/тип/архив, project index refresh и learning status filter. В просмотренной разметке нет Memory Explorer/Knowledge Graph/Retrieval Debugger/Audit/Consolidation dashboards.
 - API содержит routes для memory, suggestions, learning, archive, project index и task lifecycle. Важно пройти полный auth/scope path и все handlers, не ограничиваясь route inventory.
@@ -72,6 +74,6 @@
 
 ## Следующий этап
 
-Продолжить foundation: добавить event/candidate lifecycle transitions, provenance validation, supersession/link constraints и retrieval trace; затем интегрировать в API с feature gate. Параллельно завершить audit вспомогательных таблиц и deletion propagation. После этого заменить legacy automatic worker и переписать obsolete tests под обязательный validation/replay gate.
+Следующий этап: API read endpoints и UI для episodes/drafts, затем lifecycle transitions, атомарный suggestion review, provenance policy и retrieval trace. После этого — миграция legacy memories с dry-run/verification, deletion propagation и полноценный replay/evaluator pipeline. Старый автоматический accept уже отключён в рабочей ветке.
 
 Локальный baseline до начала изменений был предоставлен пользователем: `run_jarvis.cmd --check` — Ruff PASS, 284 tests OK (25 skipped из-за optional dependencies). Новые изменения ещё не прошли локальный или CI gate; PASS не заявляется.
