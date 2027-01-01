@@ -233,10 +233,15 @@ def _artifact_record(row, store):
     if parsed.scheme == "file":
         if parsed.netloc:
             raise ValueError("Task artifact file URI must be local")
-        artifact_root = (
-            Path(store.path).expanduser().resolve().parent / "task_artifacts"
-        ).resolve()
-        artifact_path = Path(url2pathname(unquote(parsed.path))).resolve()
+        parent = Path(store.path).expanduser().resolve().parent
+        root_candidate = parent / "task_artifacts"
+        if root_candidate.is_symlink():
+            raise ValueError("Task artifact directory must not be a symbolic link")
+        artifact_root = root_candidate.resolve()
+        candidate = Path(url2pathname(unquote(parsed.path)))
+        if candidate.is_symlink():
+            raise ValueError("Task artifact target must not be a symbolic link")
+        artifact_path = candidate.resolve()
         artifact_path.relative_to(artifact_root)
         if not artifact_path.is_file():
             raise ValueError("Task artifact file is missing")
