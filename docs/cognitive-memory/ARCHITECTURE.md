@@ -82,7 +82,7 @@
 Input/tool outcome → normalized event → provenance/scope validation → episodic store → audit event.
 
 ### Recall
-Request + owner scope → active promoted candidates → sparse lexical matching → optional one-hop graph expansion → deterministic scoring → explainable result trace. Dense fusion, temporal filters and chat-context integration remain future work.
+Request + owner scope → active promoted candidates → temporal validity filter → sparse lexical matching → optional one-hop graph expansion → deterministic scoring → explainable result trace. Dense fusion and chat-context integration remain future work.
 
 ### Learn
 Completed task → episode set → judge → distilled candidate → validation/replay → promotion → active procedural/semantic store.
