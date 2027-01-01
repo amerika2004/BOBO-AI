@@ -1076,9 +1076,13 @@ def _persist_engineering_diff_evidence(
         sections = re.split(r"(?m)(?=^diff --git )", result["diff"])
         for section in sections:
             match = re.search(r"(?m)^\+\+\+ b/(.+)$", section)
-            if match is None or match.group(1) == "/dev/null":
-                continue
-            file_path = match.group(1).strip().strip('"')
+            if match is not None and match.group(1) != "/dev/null":
+                file_path = match.group(1).strip().strip('"')
+            else:
+                deleted = re.search(r"(?m)^--- a/(.+)$", section)
+                if deleted is None:
+                    continue
+                file_path = deleted.group(1).strip().strip('"')
             if not file_path or file_path.startswith(("../", "/")):
                 continue
             evidence = TaskEvidence.from_dict({
