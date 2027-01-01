@@ -162,7 +162,7 @@ def review_engineering_task(client_factory, request, reply, tool_events):
         if isinstance(raw, dict):
             raw = raw.get("message", {}).get("content", "")
         if not isinstance(raw, str):
-            raise ValueError("Reviewer returned a non-text response")
+            raise TypeError("Reviewer returned a non-text response")
         match = re.search(r"\{[\s\S]*\}", raw)
         if match is None:
             raise ValueError("Reviewer response did not contain JSON")
@@ -170,7 +170,7 @@ def review_engineering_task(client_factory, request, reply, tool_events):
         if not isinstance(data, dict) or data.get("decision") not in {"approve", "block"}:
             raise ValueError("Reviewer decision must be approve or block")
         if not isinstance(data.get("findings", []), list):
-            raise ValueError("Reviewer findings must be a list")
+            raise TypeError("Reviewer findings must be a list")
         findings = []
         for finding in data.get("findings", [])[:30]:
             if not isinstance(finding, dict):
@@ -200,7 +200,7 @@ def review_engineering_task(client_factory, request, reply, tool_events):
             "status": "failed" if blocked else "completed",
             "result": result,
         }
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - reviewer failures must fail closed
         return {
             "tool": "independent_review",
             "status": "failed",
