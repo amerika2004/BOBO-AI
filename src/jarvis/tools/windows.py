@@ -944,6 +944,59 @@ class WindowsTools:
             raise WindowsToolError("The requested path is outside configured allowed roots")
         return target
 
+    def run_project_check(self, path: str, check: str, timeout: int = 180) -> dict[str, object]:
+        """Run one fixed, read-only quality check inside an allowed Python project."""
+        commands = {
+            "ruff": [os.sys.executable, "-m", "ruff", "check", "src", "tests"],
+            "unittest": [os.sys.executable, "-m", "unittest", "discover", "-s", "tests", "-v"],
+            "pytest": [os.sys.executable, "-m", "pytest", "-q"],
+        }
+        if check not in commands:
+            raise WindowsToolError("Unsupported project check")
+        if not isinstance(timeout, int) or isinstance(timeout, bool) or not 1 <= timeout <= 300:
+            raise WindowsToolError("timeout must be between 1 and 300 seconds")
+        root = self._resolve_allowed(path)
+        if not root.is_dir() or not (root / "pyproject.toml").is_file() or not (
+            root / "src" / "jarvis"
+        ).is_dir():
+            raise WindowsToolError("The path is not a recognized BoboAI Python project root")
+        try:
+            result = subprocess.run(
+                commands[check],
+                cwd=root,
+                shell=False,
+                stdin=subprocess.DEVNULL,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=timeout,
+                check=False,
+            )
+        except subprocess.TimeoutExpired as exc:
+            stdout = exc.stdout or ""
+            stderr = exc.stderr or ""
+            if isinstance(stdout, bytes):
+                stdout = stdout.decode("utf-8", errors="replace")
+            if isinstance(stderr, bytes):
+                stderr = stderr.decode("utf-8", errors="replace")
+            return {
+                "check": check, "status": "timeout", "return_code": None,
+                "stdout": stdout[-12000:], "stderr": stderr[-12000:],
+                "timeout_seconds": timeout, "path": str(root),
+            }
+        except OSError as exc:
+            raise WindowsToolError(f"Could not start project check: {exc}") from exc
+        return {
+            "check": check,
+            "status": "passed" if result.returncode == 0 else "failed",
+            "return_code": result.returncode,
+            "stdout": result.stdout[-12000:],
+            "stderr": result.stderr[-12000:],
+            "timeout_seconds": timeout,
+            "path": str(root),
+        }
+
     def resolve_allowed_path(self, value: str) -> Path:
         """Resolve one existing path within the configured user roots."""
         return self._resolve_allowed(value)
