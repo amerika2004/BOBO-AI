@@ -35,7 +35,7 @@
 - one-hop graph expansion boundedness and relation allowlist;
 - retrieval trace includes score, matched terms, reason and graph provenance;
 - scope isolation before scoring;
-- temporal validity and stale-fact exclusion;
+- temporal validity and stale-fact exclusion (timezone normalization, future/expired records, graph-neighbour validity);
 - score normalization and deterministic tie-breaking;
 - trace completeness (included and excluded candidates);
 - retrieval utilization instrumentation.
