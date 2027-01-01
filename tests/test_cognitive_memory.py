@@ -95,6 +95,11 @@ class CognitiveMemoryTests(unittest.TestCase):
                 occurred_at="2027-01-02T00:00:00Z",
             )
         with self.assertRaises(CognitiveMemoryError):
+            self.memory.record_episode(
+                "no-timezone", event_type="task.completed", payload={},
+                provenance={"source": "test"}, occurred_at="2027-01-02T00:00:00",
+            )
+        with self.assertRaises(CognitiveMemoryError):
             self.memory.create_candidate(
                 "bad", kind="semantic_fact", title="Bad", content="Value",
                 provenance={"source": "test"}, confidence=float("nan"),
