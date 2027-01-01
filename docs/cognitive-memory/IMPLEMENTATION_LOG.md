@@ -1,5 +1,25 @@
 # Журнал инженерных действий
 
+## 2027-01-02 — IMPL-002 — Capture-only consolidation и идемпотентная когнитивная запись
+
+**Статус:** В ПРОЦЕССЕ; кодовая интеграция worker выполнена, локальный/CI release gate ещё не подтверждён.
+
+**Изменено:**
+- `src/jarvis/memory/cognitive.py`: идемпотентная запись episodes/candidates; повторный ID с другим owner или содержимым отклоняется; добавлен bounded `list_episodes`; `list_candidates` получил лимит; DB trigger проверяет owner-consistent links и запрещает self-link.
+- `src/jarvis/automatic_learning.py`: старый авто-accept web/task/dialogue suggestions удалён. Worker теперь записывает завершённые task episodes и staging draft candidates. Он не может продвигать их в активную память.
+- `tests/test_automatic_learning.py`: старый тест, который требовал автоматического принятия без review, заменён на проверку draft-only/episode capture и повторного запуска.
+- `docs/cognitive-memory/STATUS.md` и `ARCHITECTURE.md`: состояние и поток обучения синхронизированы с реализацией.
+
+**Почему:** фоновый цикл не является независимым evaluator и не может считать совпадение текста доказательством истинности. Capture/staging отделены от promotion; активная память требует отдельного validation pipeline.
+
+**Проверки:** diff просмотрен через GitHub. Локальные Ruff/unit tests и CI для текущего head SHA пока не получены; PASS не заявляется.
+
+**Остаточные риски:** cognitive store пока не доступен через API/UI; draft candidates не имеют полноценного review lifecycle; task episode capture пока ограничен completed tasks; worker и legacy input tables работают параллельно. Не выполнена миграция уже сохранённых пользовательских memories.
+
+**Следующий этап:** добавить owner-scoped read API и тесты HTTP scope; затем атомарный review/transition service и migration runner с dry-run.
+
+---
+
 ## 2027-01-02 — IMPL-001 — Cognitive memory foundation
 
 **Статус:** В ПРОЦЕССЕ; первый изолированный foundation внесён, интеграция и проверки ещё впереди.
