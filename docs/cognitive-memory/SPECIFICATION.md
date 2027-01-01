@@ -4,9 +4,9 @@
 - Статус: целевая спецификация, не описание уже реализованного состояния
 - Область: память, обучение на опыте, консолидация, governance, наблюдаемость
 
-## Promotion evidence integrity
+## Целостность доказательств для promotion
 
-Promotion is allowed only with a persisted evaluation artifact that is bound to the canonical snapshot of candidate identity, kind, title, content, provenance, confidence and temporal validity. Artifact digests and relational pass flags are verified before the state transition in one transaction. Artifacts expire, reject updates at the database layer, and are deleted when the source candidate is explicitly forgotten. The current callback adapters are trusted local interfaces; production-grade reviewer isolation and evaluator orchestration remain separate acceptance requirements.
+Продвижение кандидата допускается только при наличии сохранённого evaluation artifact, привязанного к каноническому снимку идентификатора, типа, заголовка, содержимого, provenance, confidence и временной валидности кандидата. Перед сменой состояния в одной транзакции проверяются digest артефакта и результаты всех обязательных gates. Артефакты имеют срок действия, защищены от UPDATE на уровне SQLite и удаляются при явном забывании исходного кандидата. Reviewer должен использовать отдельную модель; production-grade изоляция, orchestration и операционная политика остаются отдельными критериями приёмки.
 
 ## 1. Цель
 
