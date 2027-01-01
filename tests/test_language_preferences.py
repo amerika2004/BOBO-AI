@@ -37,6 +37,7 @@ class LanguagePreferenceTests(unittest.TestCase):
     def test_manual_language_overrides_device_locale(self):
         self.assertEqual(community.resolve_language({"language": "ru"}, "ka-GE"), "ru")
         self.assertEqual(community.resolve_language({"language": "en"}, "ru-RU"), "en")
+        self.assertEqual(community.resolve_language({"language": "ka"}, ["ru-RU", "en-US"]), "ka")
 
     def test_invalid_language_is_rejected(self):
         with self.assertRaises(ValueError):
