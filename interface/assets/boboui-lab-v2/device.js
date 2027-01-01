@@ -111,8 +111,10 @@
       }
       if (!response.ok) throw new Error('HTTP ' + response.status);
       const data = await response.json();
-      const runtimeResponse = await fetch('/system/resources', {credentials:'same-origin'});
-      data.runtime = runtimeResponse.ok ? await runtimeResponse.json() : null;
+      try {
+        const runtimeResponse = await fetch('/system/resources', {credentials:'same-origin'});
+        data.runtime = runtimeResponse.ok ? await runtimeResponse.json() : null;
+      } catch { data.runtime = null; }
       data.browser = await browserInfo(); last = data;
       if (!active) return;
       draw(); $('device-notes').textContent = (data.notes || []).join(' ');
