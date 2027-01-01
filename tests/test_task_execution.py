@@ -302,11 +302,13 @@ class TaskExecutionTests(unittest.TestCase):
             self.store, "conversation-one", "Исправить обработчик", "BoboAI"
         )
         self.assertEqual(recovered, [])
+        lease = execution.get_task_lease(self.store, task.id)
         self.assertEqual(self.store.get_task(task.id).status, "running")
         self.assertEqual(execution.get_steps(self.store, task.id)[0]["status"], "running")
 
         steps = execution.finish_engineering_task(
-            self.store, task.id, "Готово", [{"tool": "run_project_check", "status": "completed"}]
+            self.store, task.id, "Готово", [{"tool": "run_project_check", "status": "completed"}],
+            agent_id=lease["agent_id"], lease_token=lease["lease_token"],
         )
         self.assertEqual(steps[0]["status"], "completed")
         self.assertEqual(self.store.get_task(task.id).status, "completed")
@@ -316,6 +318,11 @@ class TaskExecutionTests(unittest.TestCase):
         with patch.object(execution, "_PROCESS_INSTANCE", "previous-process"):
             first, _ = execution.begin_engineering_task(
                 self.store, "conversation-one", "Изменить API"
+            )
+        with self.store._session() as db:
+            db.execute(
+                "UPDATE task_leases SET expires_at=0 WHERE task_id=?",
+                (first.id,),
             )
         other, _ = execution.begin_engineering_task(
             self.store, "conversation-two", "Другая задача"
@@ -338,6 +345,7 @@ class TaskExecutionTests(unittest.TestCase):
         task, _ = execution.begin_engineering_task(
             self.store, "conversation-one", "Выполнить несколько инструментов"
         )
+        lease = execution.get_task_lease(self.store, task.id)
         event = {
             "tool": "read_text_file",
             "status": "completed",
@@ -345,7 +353,8 @@ class TaskExecutionTests(unittest.TestCase):
             "result": {"content": "x" * 5000},
         }
         steps = execution.record_engineering_progress(
-            self.store, task.id, "Промежуточный ответ", [event]
+            self.store, task.id, "Промежуточный ответ", [event],
+            agent_id=lease["agent_id"], lease_token=lease["lease_token"],
         )
         saved = json.loads(steps[0]["result"])
         self.assertEqual(steps[0]["status"], "running")
@@ -361,7 +370,11 @@ class TaskExecutionTests(unittest.TestCase):
         task, _ = execution.begin_engineering_task(
             self.store, "conversation-one", "Завершить задачу"
         )
-        execution.finish_engineering_task(self.store, task.id, "Готово", [])
+        lease = execution.get_task_lease(self.store, task.id)
+        execution.finish_engineering_task(
+            self.store, task.id, "Готово", [],
+            agent_id=lease["agent_id"], lease_token=lease["lease_token"],
+        )
         with self.assertRaises(ValueError):
             execution.record_engineering_progress(self.store, task.id, "", [])
 
@@ -369,8 +382,10 @@ class TaskExecutionTests(unittest.TestCase):
         task, _ = execution.begin_engineering_task(
             self.store, "conversation-one", "Починить тест"
         )
+        lease = execution.get_task_lease(self.store, task.id)
         steps = execution.finish_engineering_task(
-            self.store, task.id, "Модель недоступна", [], failed=True
+            self.store, task.id, "Модель недоступна", [], failed=True,
+            agent_id=lease["agent_id"], lease_token=lease["lease_token"],
         )
         self.assertEqual(steps[0]["status"], "blocked")
         self.assertEqual(self.store.get_task(task.id).status, "blocked")
@@ -379,10 +394,12 @@ class TaskExecutionTests(unittest.TestCase):
         task, _ = execution.begin_engineering_task(
             self.store, "conversation-one", "Собрать большой результат"
         )
+        lease = execution.get_task_lease(self.store, task.id)
         steps = execution.finish_engineering_task(
             self.store, task.id, "Результат", [
                 {"tool": "read_text_file", "status": "completed", "result": {"content": "x" * 5000}}
-            ]
+            ],
+            agent_id=lease["agent_id"], lease_token=lease["lease_token"],
         )
         saved = json.loads(steps[0]["result"])
         self.assertEqual(saved["reply"], "Результат")
