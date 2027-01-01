@@ -562,14 +562,15 @@
         const actions = document.createElement('div'); actions.className = 'item-actions';
         const status = document.createElement('button'); status.textContent = item.status === 'completed' ? 'Вернуть в ожидание' : 'Отметить выполненной'; status.onclick = async () => { try { await api('/tasks/' + encodeURIComponent(item.id), 'PATCH', {status:item.status === 'completed' ? 'pending' : 'completed'}); await loadTasks(); } catch (error) { $('task-error').textContent = error.message; } };
         const remove = document.createElement('button'); remove.textContent = 'Удалить'; remove.onclick = async () => { if (!confirm(`Удалить задачу «${item.title}»?`)) return; try { await api('/tasks/' + encodeURIComponent(item.id), 'DELETE'); await loadTasks(); } catch (error) { $('task-error').textContent = error.message; } };
+        const t = key => window.boboLanguage?.t(key) || key;
         const detailPanel = document.createElement('details'); detailPanel.className = 'create-disclosure task-evidence-details';
-        const detailTitle = document.createElement('summary'); detailTitle.textContent = 'Этапы, доказательства и результаты';
+        const detailTitle = document.createElement('summary'); detailTitle.textContent = t('task_evidence_title');
         const detailContent = document.createElement('div'); detailContent.className = 'task-evidence-content';
         detailPanel.append(detailTitle, detailContent);
         detailPanel.addEventListener('toggle', async () => {
           if (!detailPanel.open || detailPanel.dataset.loaded === 'true') return;
           detailContent.replaceChildren();
-          const loading = document.createElement('p'); loading.textContent = 'Загружаю проверяемые результаты…';
+          const loading = document.createElement('p'); loading.textContent = t('task_evidence_loading');
           detailContent.append(loading);
           try {
             const base = '/tasks/' + encodeURIComponent(item.id);
@@ -584,8 +585,8 @@
               const heading = document.createElement('strong');
               let stepDetails = null;
               try { stepDetails = JSON.parse(step.instruction); } catch { /* Legacy plain-text step. */ }
-              heading.textContent = 'Шаг ' + (step.position + 1) + ' · ' +
-                (({pending:'Ожидает',running:'Выполняется',completed:'Завершён',blocked:'Требует проверки'})[step.status] || step.status);
+              heading.textContent = t('task_step') + ' ' + (step.position + 1) + ' · ' +
+                (t('task_step_' + step.status) || step.status);
               const instruction = document.createElement('p');
               instruction.textContent = stepDetails?.instruction || step.instruction;
               section.append(heading, instruction);
@@ -597,7 +598,7 @@
               }
               const evidence = (evidenceData.items || []).filter(entry => entry.evidence.step_position === step.position);
               if (evidence.length) {
-                const evidenceTitle = document.createElement('strong'); evidenceTitle.textContent = 'Источники и доказательства';
+                const evidenceTitle = document.createElement('strong'); evidenceTitle.textContent = t('task_evidence_sources');
                 const list = document.createElement('ul');
                 for (const entry of evidence) {
                   const row = document.createElement('li'), ref = entry.evidence;
@@ -616,12 +617,12 @@
               }
               const artifacts = (artifactsData.items || []).filter(entry => entry.artifact.step_position === step.position);
               if (artifacts.length) {
-                const artifactTitle = document.createElement('strong'); artifactTitle.textContent = 'Артефакты';
+                const artifactTitle = document.createElement('strong'); artifactTitle.textContent = t('task_artifacts');
                 const list = document.createElement('ul');
                 for (const entry of artifacts) {
                   const row = document.createElement('li'), link = document.createElement('a');
                   link.href = base + '/artifacts/' + entry.id;
-                  link.textContent = 'Скачать результат (' + entry.artifact.size_bytes + ' байт)';
+                  link.textContent = t('task_download') + ' (' + entry.artifact.size_bytes + ' bytes)';
                   row.append(link); list.append(row);
                 }
                 section.append(artifactTitle, list);
@@ -629,14 +630,14 @@
               detailContent.append(section);
             }
             if (!stepsData.items?.length) {
-              const empty = document.createElement('p'); empty.textContent = 'Для этой задачи пока нет сохранённых шагов.';
+              const empty = document.createElement('p'); empty.textContent = t('task_no_steps');
               detailContent.append(empty);
             }
             detailPanel.dataset.loaded = 'true';
           } catch (error) {
             detailContent.replaceChildren();
             const message = document.createElement('p'); message.className = 'panel-error';
-            message.textContent = 'Не удалось загрузить доказательства: ' + error.message;
+            message.textContent = t('task_evidence_error') + ': ' + error.message;
             detailContent.append(message);
           }
         });
