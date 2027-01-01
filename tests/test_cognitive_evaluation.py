@@ -201,7 +201,7 @@ class ReplayEvaluationTests(unittest.TestCase):
             },
             reviewer_id="critic-v2",
         )
-        with sqlite3.connect(self.database) as db:
+        with closing(sqlite3.connect(self.database)) as db, db:
             payload = json.loads(db.execute(
                 "SELECT artifact_json FROM cognitive_evaluations WHERE artifact_id=?",
                 (result.artifact_id,),
