@@ -20,7 +20,7 @@
 ### Context and retrieval
 
 - `context.py` проверяет conversation owner и project, затем вызывает memory retrieval, community style/shared context и optional project source context.
-- `retrieval.py` ранжирует по lexical token overlap (title/metadata/body), preference boost и optional cosine similarity.
+- `retrieval.py` ранжирует legacy memories по lexical token overlap (title/metadata/body), preference boost и optional cosine similarity. Отдельный `CognitiveMemory.retrieve_promoted()` добавляет sparse lexical retrieval для когнитивных кандидатов: только active promoted records, детерминированная сортировка, matched-term trace и один ограниченный graph hop по `related_to`/`supports`/`derived_from`. Это пока изолированный API хранилища: он не подключён к chat context и не является hybrid dense+sparse retrieval.
 - `semantic.py` хранит vectors в SQLite по memory_id/model/fingerprint; query embeddings рассчитываются через configured client. Недостающие vectors строятся background daemon thread, батчами по 8. Ошибка откладывает повтор на 300 секунд.
 - `memory_context` имеет default budget 2400 символов. Это bounded context formatting, но не tokenizer-aware token budget.
 - `project_index.py` использует отдельную SQLite базу для файлов/chunks/hash. Refresh обнаруживает изменения и удалённые файлы; `project_semantic.py` хранит chunk vectors отдельно и объединяет lexical и semantic ranking через reciprocal-rank fusion. Это полезный retrieval-паттерн, но он не предоставляет knowledge graph или causal memory.
@@ -82,7 +82,7 @@
 Input/tool outcome → normalized event → provenance/scope validation → episodic store → audit event.
 
 ### Recall
-Request + scope → policy filters → sparse/dense candidates → graph expansion → scoring → bounded context → retrieval trace.
+Request + owner scope → active promoted candidates → sparse lexical matching → optional one-hop graph expansion → deterministic scoring → explainable result trace. Dense fusion, temporal filters and chat-context integration remain future work.
 
 ### Learn
 Completed task → episode set → judge → distilled candidate → validation/replay → promotion → active procedural/semantic store.
