@@ -37,6 +37,7 @@ class ProjectIndexTests(unittest.TestCase):
         store.add_message(old, "user", "memory secret dialogue")
         store.add_message(old, "assistant", "invented answer")
         current = store.create_conversation("BoboAI")
+        refresh(self.root, self.index, force=True)
         context = chat_context(store, "memory", current, project_root=self.root)
         self.assertIn("store.py:", context)
         self.assertNotIn("invented answer", context)
