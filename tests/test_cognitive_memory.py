@@ -91,17 +91,17 @@ class CognitiveMemoryTests(unittest.TestCase):
     def test_invalid_numeric_and_null_inputs_are_rejected(self):
         with self.assertRaises(CognitiveMemoryError):
             self.memory.record_episode(
-                None, event_type="tool.completed", payload={}, provenance={},
+                None, event_type="tool.completed", payload={}, provenance={"source": "test"},
                 occurred_at="2027-01-02T00:00:00Z",
             )
         with self.assertRaises(CognitiveMemoryError):
             self.memory.create_candidate(
                 "bad", kind="semantic_fact", title="Bad", content="Value",
-                provenance={}, confidence=float("nan"),
+                provenance={"source": "test"}, confidence=float("nan"),
             )
         self.memory.create_candidate(
             "candidate", kind="semantic_fact", title="Candidate",
-            content="Value", provenance={},
+            content="Value", provenance={"source": "test"},
         )
         with self.assertRaises(CognitiveMemoryError):
             self.memory.promote_candidate("candidate", PromotionEvidence(
