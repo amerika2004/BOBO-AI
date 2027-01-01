@@ -42,4 +42,6 @@ The target specification is normative. Existing runtime behavior is not preserve
 
 ## Current implementation boundary
 
+`src/jarvis/memory/migration.py` now provides a read-only inventory of legacy tables, owner/category counts and warnings. It opens the DB with `mode=ro` and `PRAGMA query_only=ON`; it does not create tables or change records. `tests/test_memory_migration.py` verifies the database bytes remain unchanged.
+
 The cognitive foundation adds a separate owner-scoped schema for episodes, candidates, links and hash-chained audit events. The background worker now captures completed-task episodes and stages source-backed/dialogue drafts without auto-promotion. Read-only owner-scoped API endpoints and a basic Learning UI panel expose episodes and drafts. Existing data has not been bulk-migrated; legacy tables remain as staging inputs, and no legacy records have been deleted.
