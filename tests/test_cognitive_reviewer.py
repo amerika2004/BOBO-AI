@@ -72,6 +72,16 @@ class IndependentReviewerTests(unittest.TestCase):
         }))
         self.assertFalse(reviewer("candidate", ({"passed": True},)))
 
+    def test_blank_or_oversized_risks_fail_closed(self):
+        blank = OllamaCandidateReviewer(FakeRouter(decision={
+            "approved": True, "rationale": "Looks good.", "risks": [" "],
+        }))
+        oversized = OllamaCandidateReviewer(FakeRouter(decision={
+            "approved": True, "rationale": "Looks good.", "risks": ["x" * 1001],
+        }))
+        self.assertFalse(blank("candidate", ({"passed": True},)))
+        self.assertFalse(oversized("candidate", ({"passed": True},)))
+
     def test_malformed_or_failed_review_rejects_candidate(self):
         malformed = OllamaCandidateReviewer(FakeRouter(decision={
             "approved": "yes", "rationale": "", "risks": [],
