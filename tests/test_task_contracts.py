@@ -68,10 +68,14 @@ class TaskContractTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Unsupported plan schema version"):
             TaskStep.from_json(stored)
 
-    def test_task_step_rejects_extra_fields(self):
+    def test_task_step_accepts_dependency_metadata_and_rejects_unknown_fields(self):
+        step = TaskStep.from_dict({
+            "kind": "write", "instruction": "Draft", "depends_on": [0]
+        })
+        self.assertEqual(step.depends_on, (0,))
         with self.assertRaisesRegex(ValueError, "Invalid task step structure"):
             TaskStep.from_dict({
-                "kind": "write", "instruction": "Draft", "depends_on": []
+                "kind": "write", "instruction": "Draft", "unexpected": True
             })
 
     def test_task_plan_validates_explicit_backward_dependencies(self):
