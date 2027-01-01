@@ -180,7 +180,7 @@ class TaskEvidence:
         if type(version) is not int or version != CONTRACT_SCHEMA_VERSION:
             raise ValueError("Unsupported task evidence schema version")
         kind = payload["kind"]
-        if kind not in {"url", "file", "command", "test", "note"}:
+        if not isinstance(kind, str) or kind not in {"url", "file", "command", "test", "note"}:
             raise ValueError("Invalid task evidence kind")
         content_hash = payload.get("content_hash")
         if content_hash is not None and (
@@ -258,7 +258,7 @@ class TaskArtifact:
         if type(version) is not int or version != CONTRACT_SCHEMA_VERSION:
             raise ValueError("Unsupported task artifact schema version")
         kind = payload["kind"]
-        if kind not in {"agent_output", "file", "diff", "test_report", "log"}:
+        if not isinstance(kind, str) or kind not in {"agent_output", "file", "diff", "test_report", "log"}:
             raise ValueError("Invalid task artifact kind")
         digest = payload["content_hash"]
         if not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest):
