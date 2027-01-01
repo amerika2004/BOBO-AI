@@ -11,7 +11,7 @@ import json
 import sqlite3
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 
@@ -32,6 +32,7 @@ class EvaluationResult:
     independent_review_passed: bool
     evaluator_version: str
     artifact_hash: str
+    expires_at: str
 
 
 def _digest(value: str) -> str:
@@ -70,13 +71,25 @@ class ReplayEvaluationPipeline:
                         CHECK(independent_review_passed IN (0,1)),
                     artifact_json TEXT NOT NULL,
                     artifact_hash TEXT NOT NULL,
-                    created_at TEXT NOT NULL
+                    created_at TEXT NOT NULL,
+                    expires_at TEXT
                 )
             """)
             db.execute("""
                 CREATE INDEX IF NOT EXISTS idx_cognitive_evaluations_candidate
                 ON cognitive_evaluations(owner_id,candidate_id,created_at DESC)
             """)
+            columns = {
+                row["name"] for row in db.execute(
+                    "PRAGMA table_info(cognitive_evaluations)"
+                ).fetchall()
+            }
+            if "expires_at" not in columns:
+                db.execute("ALTER TABLE cognitive_evaluations ADD COLUMN expires_at TEXT")
+                db.execute(
+                    "UPDATE cognitive_evaluations SET expires_at=created_at "
+                    "WHERE expires_at IS NULL"
+                )
             db.execute("""
                 CREATE TRIGGER IF NOT EXISTS trg_cognitive_evaluations_no_update
                 BEFORE UPDATE ON cognitive_evaluations
@@ -102,6 +115,7 @@ class ReplayEvaluationPipeline:
         regression: Callable[[], bool],
         independent_review: Callable[[str, tuple[dict[str, object], ...]], bool],
         reviewer_id: str,
+        ttl_seconds: int = 3600,
     ) -> EvaluationResult:
         if not isinstance(candidate_id, str) or not candidate_id.strip():
             raise ValueError("candidate_id is required")
@@ -116,6 +130,9 @@ class ReplayEvaluationPipeline:
         if len(set(ids)) != len(ids):
             raise ValueError("replay case IDs must be unique")
 
+        if (not isinstance(ttl_seconds, int) or isinstance(ttl_seconds, bool)
+                or not 1 <= ttl_seconds <= 604800):
+            raise ValueError("ttl_seconds must be between 1 and 604800")
         if not isinstance(reviewer_id, str) or not reviewer_id.strip():
             raise ValueError("reviewer_id is required")
         if reviewer_id.strip() == self.evaluator_version:
@@ -150,25 +167,34 @@ class ReplayEvaluationPipeline:
         artifact_json = _canonical(payload)
         artifact_hash = _digest(artifact_json)
         artifact_id = artifact_hash
-        created_at = datetime.now(UTC).isoformat(timespec="microseconds")
+        created = datetime.now(UTC)
+        created_at = created.isoformat(timespec="microseconds")
+        expires_at = (created + timedelta(seconds=ttl_seconds)).isoformat(
+            timespec="microseconds"
+        )
+        payload["expires_at"] = expires_at
+        artifact_json = _canonical(payload)
+        artifact_hash = _digest(artifact_json)
+        artifact_id = artifact_hash
         with self._connect() as db:
             db.execute(
                 """INSERT OR IGNORE INTO cognitive_evaluations(
                     artifact_id,owner_id,candidate_id,candidate_hash,evaluator_version,
                     replay_passed,regression_passed,independent_review_passed,
-                    artifact_json,artifact_hash,created_at
-                ) VALUES (?,?,?,?,?,?,?,?,?,?,?)""",
+                    artifact_json,artifact_hash,created_at,expires_at
+                ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)""",
                 (artifact_id, self.owner_id, candidate_id, candidate_hash,
                  self.evaluator_version, int(replay_passed), int(regression_passed),
-                 int(review_passed), artifact_json, artifact_hash, created_at),
+                 int(review_passed), artifact_json, artifact_hash, created_at, expires_at),
             )
         return EvaluationResult(
             artifact_id, candidate_id, candidate_hash, replay_passed,
             regression_passed, review_passed, self.evaluator_version, artifact_hash,
+            expires_at,
         )
 
     def verify(self, artifact_id: str, *, candidate_id: str,
-               candidate_text: str) -> bool:
+               candidate_text: str, now: datetime | None = None) -> bool:
         """Verify owner, candidate binding, content hash and immutable payload digest."""
         with self._connect() as db:
             row = db.execute(
@@ -177,6 +203,17 @@ class ReplayEvaluationPipeline:
                 (artifact_id, self.owner_id, candidate_id),
             ).fetchone()
         if row is None or row["candidate_hash"] != _digest(candidate_text):
+            return False
+        checked_at = now or datetime.now(UTC)
+        if checked_at.tzinfo is None or checked_at.utcoffset() is None:
+            return False
+        try:
+            expiry = datetime.fromisoformat(row["expires_at"])
+        except (TypeError, ValueError):
+            return False
+        if expiry.tzinfo is None or expiry.utcoffset() is None:
+            return False
+        if checked_at.astimezone(UTC) >= expiry.astimezone(UTC):
             return False
         try:
             payload = json.loads(row["artifact_json"])
@@ -189,6 +226,7 @@ class ReplayEvaluationPipeline:
             and payload.get("candidate_id") == candidate_id
             and payload.get("candidate_hash") == _digest(candidate_text)
             and payload.get("evaluator_version") == row["evaluator_version"]
+            and payload.get("expires_at") == row["expires_at"]
             and payload.get("replay_passed") is bool(row["replay_passed"])
             and payload.get("regression_passed") is bool(row["regression_passed"])
             and payload.get("independent_review_passed")
