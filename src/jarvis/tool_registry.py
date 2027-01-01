@@ -290,7 +290,7 @@ def run_tool_chat(
             arguments = function.get("arguments", {})
             call_key = _tool_call_key(name, arguments)
             if call_key in completed_calls:
-                cached_event, content = completed_calls[call_key]
+                _, content = completed_calls[call_key]
                 events.append({
                     "tool": name, "status": "deduplicated",
                     "detail": "Повтор идентичного вызова в рамках задачи; повторное выполнение предотвращено.",
@@ -343,7 +343,7 @@ def run_tool_chat_stream(client, messages, registry, conversation_id=None, max_r
             arguments = function.get("arguments", {})
             call_key = _tool_call_key(name, arguments)
             if call_key in completed_calls:
-                event, content = completed_calls[call_key]
+                _, content = completed_calls[call_key]
                 event = {
                     "tool": name, "status": "deduplicated",
                     "detail": "Повтор идентичного вызова в рамках задачи; повторное выполнение предотвращено.",
