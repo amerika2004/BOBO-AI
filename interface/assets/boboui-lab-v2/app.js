@@ -259,7 +259,7 @@
     for (const toolEvent of tools) {
       const action = toolEvent.result;
       if (action?.confirmed || action?.cancelled) {
-        const completed = document.createElement('div'); completed.className = 'activity'; completed.textContent = action.confirmed ? `Подтверждено: ${action.path}` : `Отменено: ${action.path}`; messagesEl.append(completed); continue;
+        const completed = document.createElement('div'); completed.className = 'activity'; completed.textContent = action.confirmed ? t('action_confirmed').replace('{path}', action.path) : t('action_cancelled').replace('{path}', action.path); messagesEl.append(completed); continue;
       }
       if (!action?.confirmation_required) continue;
       const card = document.createElement('section'); card.className = 'pending-card';
@@ -319,7 +319,7 @@
       if (generation !== routeGeneration) return;
       let thread = threads.find(item => item.conversationId === id);
       if (!thread) {
-        thread = {id, conversationId:id, title:'Диалог', messages:detail.messages || []};
+        thread = {id, conversationId:id, title:t('conversation'), messages:detail.messages || []};
         threads.unshift(thread);
       } else thread.messages = mergeChatMessages(detail.messages, thread.messages);
       activeId = thread.id; persist(); showView('chat'); render();
