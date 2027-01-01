@@ -10,7 +10,7 @@
 | Документационная структура и ТЗ | **ГОТОВО** | Пакет документации создан и связан из `docs/README.md` |
 | Этап 0: baseline-аудит памяти | **В ПРОЦЕССЕ** | Core, project index, часть UI, API routes и расширенный набор тестов просмотрены; полный lifecycle/security audit продолжается |
 | Этап 1: Memory Foundation | **В ПРОЦЕССЕ** | Episodes/candidates/links, owner scope, audit chain, worker, read/reject API и persisted-artifact gated promotion подключены; production evaluator policy ещё не завершена |
-| Этап 2: Retrieval & Governance | **В ПРОЦЕССЕ** | Добавлен FTS5/BM25 + lexical retrieval promoted candidates с transactional index triggers, one-hop graph expansion, trace, temporal validity и bounded chat-context integration; нет dense fusion и полного governance |
+| Этап 2: Retrieval & Governance | **В ПРОЦЕССЕ** | Добавлен FTS5/BM25 + lexical retrieval promoted candidates с transactional index triggers, one-hop graph expansion, trace, temporal validity и bounded project-aware chat-context integration; нет dense fusion и полного governance |
 | Этап 3: Consolidation & Scaffold Learning | **В ПРОЦЕССЕ** | Worker работает в capture/staging-only; candidate-bound replay artifacts связаны с promotion, но production-grade independent reviewer orchestration ещё не завершена |
 | Этап 4: Operations UI | **НЕ ГОТОВО** | Есть базовые Memory и Learning views; расширенные cognitive/observability panels отсутствуют в просмотренной разметке |
 | Этап 5: Sleep / Parameter Learning | **НЕ ГОТОВО** | Периодический consolidation worker есть; parameter-level learning не обнаружено |
@@ -18,7 +18,7 @@
 
 ## Первые изменения новой реализации (ветка cognitive-memory-modernization)
 
-- Добавлен `src/jarvis/memory/cognitive.py`: отдельная owner-scoped schema v3 для эпизодов, кандидатов, связей и hash-chained audit; v2 добавляет DB trigger для проверки связей, v3 — temporal validity (`valid_from`/`valid_until`); upgrade с v1/v2 идемпотентен.
+- Добавлен `src/jarvis/memory/cognitive.py`: отдельная owner-scoped schema v4 для эпизодов, кандидатов, связей и hash-chained audit; v2 добавляет DB trigger для проверки связей, v3 — temporal validity (`valid_from`/`valid_until`), v4 — project scope; upgrade с v1/v2/v3 идемпотентен.
 - Promotion теперь принимает только ID persisted evaluation artifact, проверяет его digest/owner/candidate binding и три passing gate в одной транзакции. Artifact привязан к canonical snapshot полей candidate (kind/title/content/provenance/confidence/validity); любое изменение snapshot делает доказательство недействительным. Добавлен Ollama reviewer adapter, который требует отдельную модель и fail-closed отклоняет отсутствие distinct reviewer; structured rationale/risks сохраняются внутри хешированного evaluation artifact. Production orchestration и operational policy ещё требуют завершения.
 - Capture требует непустую provenance и ISO-8601 timestamp с timezone; JSON serialization запрещает NaN/Infinity. Повторный ID с изменённым содержимым или другим owner отклоняется.
 - Добавлены транзакционные reject и supersede переходы с audit events; supersede связывает новую promoted запись с предыдущей через relation `supersedes`.
