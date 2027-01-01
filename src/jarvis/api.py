@@ -147,6 +147,7 @@ def make_handler(
 ) -> type[BaseHTTPRequestHandler]:
     model_router = ModelRouter(settings, primary_client=client)
     ollama = model_router.primary
+    embedding_client = client if client is not None else model_router.embeddings
     project_root = Path(__file__).resolve().parents[2]
     memories = memory or MemoryStore(
         os.getenv("JARVIS_MEMORY_DB", str(project_root / "data" / "jarvis.sqlite3"))
@@ -1345,7 +1346,7 @@ def make_handler(
                     payload["message"],
                     conversation_id,
                     client=ollama,
-                    embedding_client=model_router.embeddings,
+                    embedding_client=embedding_client,
                     project_root=project_root if self.jarvis_user["role"] == "developer" else None,
                 )
                 try:
@@ -1453,7 +1454,7 @@ def make_handler(
                         payload["message"],
                         conversation_id,
                         client=ollama,
-                        embedding_client=model_router.embeddings,
+                        embedding_client=embedding_client,
                         project_root=project_root if self.jarvis_user["role"] == "developer" else None,
                     )
                     registry = tool_registry.for_scope(
