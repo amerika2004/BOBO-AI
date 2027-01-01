@@ -214,6 +214,45 @@ def make_handler(
         prepare_file_edit,
     )
 
+    def prepare_file_create(arguments: dict[str, Any]) -> dict[str, Any]:
+        if set(arguments) != {"path", "content", "_owner_id"} or not all(
+            isinstance(arguments[key], str)
+            for key in ("path", "content", "_owner_id")
+        ) or not arguments["_owner_id"]:
+            raise ValueError("File creation requires an authenticated owner")
+        details = windows_tools.validate_new_text_file(arguments["path"], arguments["content"])
+        token = secrets.token_urlsafe(24)
+        pending_file_edits[token] = {
+            "owner_id": arguments["_owner_id"],
+            "operation": "create",
+            "path": details["path"],
+            "content": arguments["content"],
+            "new_size_bytes": details["new_size_bytes"],
+            "expires_at": time.monotonic() + 180,
+        }
+        return {
+            "confirmation_required": True,
+            "operation": "create",
+            "token": token,
+            "path": details["path"],
+            "new_size_bytes": details["new_size_bytes"],
+            "expires_in_seconds": 180,
+        }
+
+    tool_registry.register(
+        "prepare_file_create",
+        "Подготовить создание нового файла исходного кода или веб-ресурса (.py, .html, .css, .js и других разрешённых типов) в существующем разрешённом каталоге. Не записывать файл до отдельного подтверждения пользователя. Не использовать для изменения существующего файла.",
+        {
+            "type": "object",
+            "properties": {
+                "path": {"type": "string", "description": "Полный путь нового файла внутри разрешённого корня"},
+                "content": {"type": "string", "description": "Полное содержимое нового файла"},
+            },
+            "required": ["path", "content"],
+        },
+        prepare_file_create,
+    )
+
     class JarvisHandler(BaseHTTPRequestHandler):
         server_version = "BoboAI/0.1"
 
@@ -843,19 +882,33 @@ def make_handler(
                     self.user_memory.log_tool_action("file_edit_cancel", "completed", [], "Подготовленное изменение отменено.")
                     self._send_json(200, {"cancelled": True})
                     return
+                operation = pending.get("operation", "edit")
                 try:
-                    result = windows_tools.replace_text_file(
-                        pending["path"],
-                        pending["content"],
-                        pending["expected_size"],
-                        pending["expected_modified_ns"],
-                    )
+                    if operation == "create":
+                        result = windows_tools.create_text_file(
+                            pending["path"], pending["content"]
+                        )
+                    else:
+                        result = windows_tools.replace_text_file(
+                            pending["path"],
+                            pending["content"],
+                            pending["expected_size"],
+                            pending["expected_modified_ns"],
+                        )
                 except (ValueError, OSError) as exc:
-                    self.user_memory.log_tool_action("file_edit", "failed", ["path"], str(exc))
+                    action = "file_create" if operation == "create" else "file_edit"
+                    self.user_memory.log_tool_action(action, "failed", ["path"], str(exc))
                     self._send_json(409, {"error": "file_changed", "detail": str(exc)})
                     return
-                self.user_memory.log_tool_action("file_edit", "completed", ["path"], "Файл изменён после подтверждения пользователя.")
-                self._send_json(200, {"updated": True, **result})
+                action = "file_create" if operation == "create" else "file_edit"
+                self.user_memory.log_tool_action(
+                    action, "completed", ["path"],
+                    "Новый файл создан после подтверждения пользователя."
+                    if operation == "create"
+                    else "Файл изменён после подтверждения пользователя.",
+                )
+                response = {"created": True} if operation == "create" else {"updated": True}
+                self._send_json(200, {**response, **result})
                 return
             if request.path == "/voice/device":
                 try:
