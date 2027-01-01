@@ -1509,7 +1509,7 @@ def make_handler(
                     if "application/x-ndjson" in self.headers.get("Accept", ""):
                         self._stream_coding_chat(
                             messages, conversation_id, payload["message"], coding_client,
-                            plugins, context_options, coding_registry, route,
+                            plugins, context_options, coding_registry, route, response_language,
                         )
                         return
                     engineering_task, recovered_tasks = task_execution.begin_engineering_task(
@@ -1627,7 +1627,10 @@ def make_handler(
                 },
             )
 
-        def _stream_coding_chat(self, messages, conversation_id, message, client, plugins, context_options, registry, route):
+        def _stream_coding_chat(
+            self, messages, conversation_id, message, client, plugins,
+            context_options, registry, route, response_language="ru",
+        ):
             self.send_response(200)
             self.send_header("Content-Type", "application/x-ndjson; charset=utf-8")
             self.send_header("Cache-Control", "no-store")
@@ -1678,7 +1681,12 @@ def make_handler(
                             emit({"type": "tool", "event": value})
                         elif kind == "done":
                             reply, tool_events = value
-                    emit({"type": "status", "text": "Выполняю независимую проверку изменений"})
+                    review_status = {
+                        "ru": "Выполняю независимую проверку изменений",
+                        "en": "Running independent code review",
+                        "ka": "ცვლილებების დამოუკიდებელი შემოწმება მიმდინარეობს",
+                    }.get(response_language, "Running independent code review")
+                    emit({"type": "status", "text": review_status})
                     review_event = coding.review_engineering_task(
                         lambda: model_router.provider("reviewer"),
                         message, reply, tool_events,
