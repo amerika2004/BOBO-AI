@@ -641,7 +641,22 @@
         const body = document.createElement('p');
         const payload = JSON.parse(item.payload_json);
         body.textContent = payload.title || payload.tool_name || payload.task_id || JSON.stringify(payload);
-        card.append(title, meta, body); episodes.append(card);
+        const forget = document.createElement('button');
+        forget.type = 'button';
+        forget.textContent = 'Забыть эпизод';
+        forget.addEventListener('click', async () => {
+          if (!confirm('Удалить эпизод и его связи? Зависимые записи потребуют отдельного удаления.')) return;
+          forget.disabled = true;
+          try {
+            await api('/cognitive-memory/episodes/' + encodeURIComponent(item.id) + '/forget',
+              'POST', {reason: 'Пользователь запросил удаление из Memory UI'});
+            await loadCognitiveMemory();
+          } catch (error) {
+            status.textContent = t('loading_error').replace('{error}', error.message);
+            forget.disabled = false;
+          }
+        });
+        card.append(title, meta, body, forget); episodes.append(card);
       }
       if (!episodeData.items.length) {
         const empty = document.createElement('p'); empty.textContent = 'Эпизодов пока нет.'; episodes.append(empty);
