@@ -20,7 +20,8 @@ def _fingerprint(item):
 
 def _valid(vector):
     return isinstance(vector, list) and bool(vector) and all(
-        isinstance(x, (int, float)) and math.isfinite(x) for x in vector
+        isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x)
+        for x in vector
     )
 
 
@@ -32,7 +33,9 @@ def _cosine(a, b):
 
 
 def _cognitive_fingerprint(item):
-    text = f"{item['title']}\\n{item['content']}\\n{item.get('project') or ''}"
+    text = chr(10).join((
+        item["title"], item["content"], item.get("project") or "",
+    ))
     return hashlib.sha256(text.encode("utf-8")).hexdigest(), text[:6000]
 
 
@@ -75,7 +78,7 @@ def _index_cognitive(memory, client, model, key, pending):
 
 
 def index_cognitive_candidates(memory, client, *, project=None):
-    """Synchronously build missing promoted-candidate vectors (used by offline consolidation/tests)."""
+    """Synchronously build missing promoted-candidate vectors for offline use."""
     if not hasattr(client, "embed"):
         return 0
     model = getattr(getattr(client, "settings", None), "embedding_model", None)
@@ -90,7 +93,7 @@ def index_cognitive_candidates(memory, client, *, project=None):
             "AND (valid_until IS NULL OR valid_until > ?)",
             (memory.owner_id, project, project, memory._now(), memory._now()),
         ).fetchall()
-        cached = {row['candidate_id']: row['fingerprint'] for row in db.execute(
+        cached = {row["candidate_id"]: row["fingerprint"] for row in db.execute(
             "SELECT candidate_id,fingerprint FROM cognitive_candidate_vectors "
             "WHERE owner_id=? AND model=?", (memory.owner_id, model),
         )}
@@ -98,9 +101,13 @@ def index_cognitive_candidates(memory, client, *, project=None):
     for row in rows:
         item = dict(row)
         fingerprint, text = _cognitive_fingerprint(item)
-        if cached.get(item['id']) != fingerprint:
-            pending.append((item['id'], fingerprint, text))
+        if cached.get(item["id"]) != fingerprint:
+            pending.append((item["id"], fingerprint, text))
     key = ("cognitive", str(memory.path), memory.owner_id, model, project)
+    with _LOCK:
+        if key in _RUNNING:
+            return 0
+        _RUNNING.add(key)
     return _index_cognitive(memory, client, model, key, pending)
 
 
@@ -132,18 +139,18 @@ def cognitive_semantic_scores(memory, client, query, *, project=None):
     texts = {}
     for row in candidates:
         fingerprint, text = _cognitive_fingerprint(dict(row))
-        fingerprints[row['id']] = fingerprint
-        texts[row['id']] = text
+        fingerprints[row["id"]] = fingerprint
+        texts[row["id"]] = text
     valid = {}
     for row in cached_rows:
-        if fingerprints.get(row['candidate_id']) != row['fingerprint']:
+        if fingerprints.get(row["candidate_id"]) != row['fingerprint']:
             continue
         try:
             vector = json.loads(row['vector_json'])
         except (TypeError, json.JSONDecodeError):
             continue
         if _valid(vector) and len(vector) == row['dimension']:
-            valid[row['candidate_id']] = vector
+            valid[row["candidate_id"]] = vector
     pending = [
         (candidate_id, fingerprint, texts[candidate_id])
         for candidate_id, fingerprint in fingerprints.items()
@@ -176,6 +183,7 @@ def cognitive_semantic_scores(memory, client, query, *, project=None):
         }
     except (OSError, ValueError, RuntimeError, TypeError):
         return {}
+
 
 def _cache(store):
     with store._session() as db:
