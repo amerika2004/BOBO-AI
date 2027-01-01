@@ -200,3 +200,10 @@
 - API предоставляет owner-scoped evidence/artifact/result history и проверенную загрузку artifacts из task_artifacts root.
 - UI задач показывает шаги, agent summaries, источники, SHA-256 и скачивание результатов.
 - Добавлены regression tests на persistence, ownership, integrity, atomicity и HTTP API; CI этой ветки ожидается.
+
+
+Дополнительно:
+- Engineering coding сохраняет полные project check reports (точная команда, exit code, duration, stdout/stderr) и Git diff как artifacts.
+- Изменённые файлы связываются с repo:// evidence и SHA-256 соответствующей diff-секции.
+- Неуспешные/timeout проверки автоматически переводят задачу в blocked для review.
+- Перед сохранением артефактов и checkpoints выполняется redaction credentials/bearer/private-key; UI показывает ответы агента и инструментальные checkpoints.
