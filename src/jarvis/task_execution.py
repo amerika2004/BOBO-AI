@@ -303,7 +303,7 @@ def prepare_task_artifact(
         raise ValueError("agent_id must contain 1 to 128 characters")
     if type(step_position) is not int or step_position < 0:
         raise ValueError("step_position must be a nonnegative integer")
-    if kind not in {"agent_output", "file", "diff", "test_report", "log"}:
+    if not isinstance(kind, str) or kind not in {"agent_output", "file", "diff", "test_report", "log"}:
         raise ValueError("Invalid task artifact kind")
     if not isinstance(media_type, str) or not media_type.strip() or len(media_type) > 120:
         raise ValueError("media_type must contain 1 to 120 characters")
