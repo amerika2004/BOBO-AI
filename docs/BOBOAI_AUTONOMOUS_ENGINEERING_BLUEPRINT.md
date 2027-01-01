@@ -751,3 +751,10 @@ This increment does not yet persist the complete TaskPlan as one SQLite envelope
 The task execution store now has a `task_plans` table containing the schema version and complete JSON TaskPlan envelope. `set_plan` validates the typed plan and writes the envelope plus ordered pending `task_steps` in one SQLite transaction. It rejects duplicate plan/step assignment. `get_plan` re-validates the stored JSON and checks that the indexed version matches the envelope. Existing step-only tasks remain readable and return no TaskPlan rather than being silently migrated or reconstructed.
 
 This increment does not yet persist AgentResult handoffs, step dependencies, leases/heartbeats, or content-hash evidence. GitHub Actions run #169 passed Ruff, all 210 Python unit tests (25 optional voice tests skipped because sounddevice is unavailable), and PowerShell parsing on Windows/Python 3.12. The user's local Windows environment has not yet been re-verified for this increment.
+
+
+## Implementation note — durable AgentResult storage — 2027-01-01
+
+A new agent_results table stores immutable AgentResult JSON envelopes with schema version, task/agent identity, SHA-256 payload hash and creation timestamp. record_agent_result enforces owner-scoped task access and idempotent writes for identical payloads from the same agent/task pair. get_agent_results supports agent filtering and verifies the envelope, schema version, task/agent metadata and payload hash before returning a result.
+
+This is durable storage infrastructure only. Agent orchestration does not yet call it automatically; task dependencies, leases/heartbeats, and full evidence/artifact lifecycle remain planned. CI and local verification for this increment are pending.
