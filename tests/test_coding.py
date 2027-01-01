@@ -79,7 +79,9 @@ class CodingTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             (root / "README.md").write_text("Project overview", encoding="utf-8")
-            result = coding.context("Ознакомься с документацией проекта", [], project_root=root)
+            result = coding.context(
+                "Ознакомься с документацией проекта", [], project_root=root, project="BoboAI"
+            )
             self.assertIn("Project overview", result)
             self.assertEqual(coding.context("Python functions", [], project_root=root), "")
 
