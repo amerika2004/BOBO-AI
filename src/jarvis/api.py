@@ -23,6 +23,7 @@ from jarvis.accounts import AccountError, AccountStore
 from jarvis.build_info import REVISION
 from jarvis.config import Settings
 from jarvis.memory import MemoryStore
+from jarvis.memory.cognitive import CognitiveMemory
 from jarvis.memory.commands import resolve_memory_command
 from jarvis.memory.context import chat_context
 from jarvis.memory.suggestions import list_suggestions, review_suggestion, suggest_from_dialogue
@@ -564,6 +565,28 @@ def make_handler(
                 try:
                     items = community.list_shared(self.user_memory, query.get("q", [""])[0])
                 except (ValueError, TypeError) as exc:
+                    self._send_invalid(exc)
+                    return
+                self._send_json(200, {"items": items})
+                return
+            if request.path in {"/cognitive-memory/episodes", "/cognitive-memory/candidates"}:
+                query = parse_qs(request.query)
+                try:
+                    limit = int(query.get("limit", [100])[0])
+                    cognitive = CognitiveMemory(
+                        self.user_memory.path,
+                        owner_id=self.user_memory.owner_id or "default",
+                    )
+                    if request.path.endswith("/episodes"):
+                        items = cognitive.list_episodes(limit=limit)
+                    else:
+                        state = query.get("state", [None])[0]
+                        items = cognitive.list_candidates(state, limit=limit)
+                        for item in items:
+                            item["provenance"] = json.loads(item.pop("provenance_json"))
+                            validation = item.pop("validation_json")
+                            item["validation"] = json.loads(validation) if validation else None
+                except (ValueError, TypeError, __import__("sqlite3").Error) as exc:
                     self._send_invalid(exc)
                     return
                 self._send_json(200, {"items": items})
