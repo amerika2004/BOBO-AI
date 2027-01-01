@@ -85,6 +85,10 @@ def begin_engineering_task(store, conversation_id, message, project=None):
         raise ValueError("A conversation ID is required")
     if not isinstance(message, str) or not message.strip():
         raise ValueError("An engineering request is required")
+    if project is not None and (
+        not isinstance(project, str) or not project.strip() or len(project) > 120
+    ):
+        raise ValueError("Project must be a nonempty string of at most 120 characters")
     marker = f"conversation_id={conversation_id}"
     previous = [
         task for task in store.list_tasks(limit=500)
