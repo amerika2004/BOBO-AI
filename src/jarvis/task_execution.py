@@ -120,7 +120,7 @@ def begin_engineering_task(store, conversation_id, message, project=None):
 
     task = store.create_task(
         message.strip()[:120],
-        f"{marker}\\nprocess_instance={_PROCESS_INSTANCE}\\n{message.strip()}",
+        f"{marker}\nprocess_instance={_PROCESS_INSTANCE}\n{message.strip()}",
         project=project,
     )
     set_steps(store, task.id, [message.strip()])
