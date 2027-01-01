@@ -99,6 +99,38 @@ class CodingTests(unittest.TestCase):
                 self.assertEqual(result["status"], "failed")
                 self.assertEqual(result["result"]["status"], "blocked")
 
+    def test_completion_gate_notice_explains_failed_check_and_review(self):
+        notice = coding.completion_gate_notice([
+            {
+                "tool": "run_project_check", "status": "completed",
+                "result": {"check": "ruff", "status": "failed", "return_code": 1},
+            },
+            {
+                "tool": "independent_review", "status": "failed",
+                "result": {
+                    "status": "blocked", "summary": "Найден риск потери данных.",
+                    "findings": [{
+                        "severity": "major", "file": "src/store.py", "line": 42,
+                        "reason": "Транзакция не атомарна.",
+                    }],
+                },
+            },
+        ], "ru")
+        self.assertIn("Задача оставлена заблокированной", notice)
+        self.assertIn("ruff: failed", notice)
+        self.assertIn("src/store.py:42", notice)
+        self.assertIn("Транзакция не атомарна", notice)
+
+    def test_completion_gate_notice_is_empty_for_passed_or_skipped_checks(self):
+        notice = coding.completion_gate_notice([
+            {
+                "tool": "run_project_check", "status": "completed",
+                "result": {"check": "ruff", "status": "passed", "return_code": 0},
+            },
+            {"tool": "independent_review", "status": "skipped", "result": {"status": "skipped"}},
+        ], "en")
+        self.assertEqual(notice, "")
+
     def test_options_validate(self):
         self.assertEqual(coding.validate({"enabled": True, "plugins": ["language_docs"]}),
                          (True, ["language_docs"]))
