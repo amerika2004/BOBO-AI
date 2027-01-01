@@ -52,6 +52,26 @@ class TaskContractTests(unittest.TestCase):
                 "steps": [{"kind": "write", "instruction": "Draft"}],
             })
 
+    def test_task_plan_rejects_non_object_step(self):
+        with self.assertRaisesRegex(TypeError, "steps must be objects"):
+            TaskPlan.from_dict({
+                "schema_version": 1,
+                "goal": "Invalid plan",
+                "steps": [None],
+            })
+
+    def test_agent_result_rejects_invalid_step_position(self):
+        payload = {
+            "schema_version": 1,
+            "task_id": "task-1",
+            "agent_id": "writer",
+            "status": "success",
+            "summary": "Done",
+            "step_position": True,
+        }
+        with self.assertRaisesRegex(ValueError, "step_position"):
+            AgentResult.from_dict(payload)
+
     def test_task_step_json_round_trip_and_legacy_read(self):
         step = TaskStep.from_dict({"kind": "write", "instruction": "Draft"})
         self.assertEqual(TaskStep.from_json(step.to_json()), step)
