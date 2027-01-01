@@ -1721,6 +1721,61 @@ def make_handler(
                         message, reply, tool_events, response_language,
                     )
                     tool_events.append(review_event)
+                    emit({"type": "tool", "event": review_event})
+                    task_execution.record_engineering_progress(
+                        self.user_memory, engineering_task.id, reply, tool_events,
+                        agent_id=engineering_agent_id, lease_token=engineering_lease_token,
+                    )
+                    if coding.should_attempt_repair(tool_events):
+                        repair_status = {
+                            "ru": "Исправляю замечания — одна попытка",
+                            "en": "Attempting one bounded repair",
+                            "ka": "ხარვეზების გამოსწორების ერთი მცდელობა",
+                        }.get(response_language, "Attempting one bounded repair")
+                        emit({"type": "status", "text": repair_status})
+                        messages.append({
+                            "role": "user",
+                            "content": coding.build_repair_prompt(
+                                tool_events, response_language
+                            ),
+                        })
+                        repair_reply = ""
+                        repair_events = []
+                        try:
+                            for kind, value in run_tool_chat_stream(
+                                client, messages, registry,
+                                max_rounds=coding.CODING_TOOL_ROUNDS,
+                                conversation_id=conversation_id,
+                            ):
+                                if kind == "token":
+                                    repair_reply += value
+                                    emit({"type": "token", "text": value})
+                                elif kind == "tool":
+                                    repair_events.append(value)
+                                    task_execution.record_engineering_progress(
+                                        self.user_memory, engineering_task.id,
+                                        reply + "\n\n" + repair_reply,
+                                        tool_events + repair_events,
+                                        agent_id=engineering_agent_id,
+                                        lease_token=engineering_lease_token,
+                                    )
+                                    emit({"type": "tool", "event": value})
+                                elif kind == "status":
+                                    emit({"type": "status", "text": value})
+                                elif kind == "done":
+                                    repair_reply, repair_events = value
+                        except Exception:
+                            tool_events.extend(repair_events)
+                            raise
+                        tool_events.extend(repair_events)
+                        if repair_reply:
+                            reply = repair_reply
+                        repair_review = coding.review_engineering_task(
+                            lambda: model_router.provider("reviewer"),
+                            message, reply, tool_events, response_language,
+                        )
+                        tool_events.append(repair_review)
+                        emit({"type": "tool", "event": repair_review})
                     gate_notice = coding.completion_gate_notice(tool_events, response_language)
                     if gate_notice:
                         reply = (reply + "\n\n" + gate_notice).strip()
@@ -1729,7 +1784,6 @@ def make_handler(
                         self.user_memory, engineering_task.id, reply, tool_events,
                         agent_id=engineering_agent_id, lease_token=engineering_lease_token,
                     )
-                    emit({"type": "tool", "event": review_event})
                 task_execution.finish_engineering_task(
                     self.user_memory, engineering_task.id, reply, tool_events,
                     agent_id=engineering_agent_id, lease_token=engineering_lease_token,
