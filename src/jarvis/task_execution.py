@@ -406,11 +406,11 @@ def discard_unreferenced_task_artifact(store, artifact):
         with store._session() as db:
             _initialize(db)
             rows = db.execute(
-                "SELECT payload FROM task_artifacts WHERE task_id=?",
+                "SELECT payload, payload_hash FROM task_artifacts WHERE task_id=?",
                 (validated.task_id,),
             ).fetchall()
         for row in rows:
-            existing = TaskArtifact.from_dict(json.loads(row["payload"]))
+            existing = TaskArtifact.from_dict(_verified_payload(row, "artifact"))
             if existing.uri == validated.uri and existing.content_hash == validated.content_hash:
                 return False
         parsed = urlsplit(validated.uri)
