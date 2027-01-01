@@ -126,4 +126,4 @@
 
 Запись AgentResult и перевод task_step в completed выполняются в одной SQLite-транзакции. Если запись результата не удаётся, транзакция откатывается, шаг переводится в blocked и требует явного разрешения перед повтором. Существующий API record_agent_result/get_agent_results и legacy вызовы run_next без фабрики результата сохранены. Добавлены интеграционные тесты планировщика, evidence URL, атомарности записи и отказа при неуспешной проверке.
 
-Изменение подготовлено в ветке feature/agent-result-execution-integration. CI и локальная Windows-проверка этой ревизии пока не подтверждены; статус остаётся pending verification.
+Изменение подготовлено в ветке feature/agent-result-execution-integration. GitHub Actions run #184 на Windows/Python 3.12 прошёл: Ruff, 217 unit-тестов (25 optional voice tests skipped из-за отсутствия sounddevice) и PowerShell parsing. Локальная проверка пользователя отдельно не выполнялась.
