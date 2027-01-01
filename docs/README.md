@@ -4,7 +4,8 @@
 
 | Документ | Назначение |
 |---|---|
-| [ARCHITECTURE.md](ARCHITECTURE.md) | Текущая структура модулей и архитектурные потоки |\n| [MODULAR_ARCHITECTURE.md](MODULAR_ARCHITECTURE.md) | Целевая архитектура самостоятельного ядра и подключаемых модулей |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Текущая структура модулей и архитектурные потоки |
+| [BOBOAI_AUTONOMOUS_ENGINEERING_BLUEPRINT.md](BOBOAI_AUTONOMOUS_ENGINEERING_BLUEPRINT.md) | Целевая архитектура автономного AI-инженера, контракты, безопасность и этапы реализации |\n| [MODULAR_ARCHITECTURE.md](MODULAR_ARCHITECTURE.md) | Целевая архитектура самостоятельного ядра и подключаемых модулей |
 | [REQUIREMENTS.md](REQUIREMENTS.md) | Исходное полное техническое задание и целевые требования |
 | [STATUS.md](STATUS.md) | Единственный актуальный сводный статус реализации |
 | [ROADMAP.md](ROADMAP.md) | Порядок развития проекта |
