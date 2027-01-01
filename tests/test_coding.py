@@ -203,7 +203,7 @@ class CodingTests(unittest.TestCase):
             },
         ]
         prompt = coding.build_repair_prompt(events, "ru")
-        self.assertIn("одна автоматическая попытка", prompt)
+        self.assertIn("единственная автоматическая попытка", prompt)
         self.assertIn("unittest", prompt)
         self.assertIn("Обновление не атомарно", prompt)
         self.assertNotIn("repair-secret", prompt)
