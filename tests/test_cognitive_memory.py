@@ -212,7 +212,7 @@ class CognitiveMemoryTests(unittest.TestCase):
         )
         self.memory.create_candidate(
             "active-hit", kind="semantic_fact", title="RTX graphics tuning",
-            content="Use a stable driver for graphics performance", 
+            content="Use a stable driver for graphics performance",
             provenance={"source": "verified"}, confidence=0.9,
         )
         self.memory.promote_candidate("active-hit", evidence)
