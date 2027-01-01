@@ -72,7 +72,11 @@ class TaskStep:
         return cls.from_dict(payload)
 
     def to_dict(self):
-        return {"kind": self.kind, "instruction": self.instruction}
+        return {
+            "kind": self.kind,
+            "instruction": self.instruction,
+            "depends_on": list(self.depends_on),
+        }
 
     def to_json(self):
         return json.dumps(
@@ -139,7 +143,7 @@ class TaskPlan:
 
 @dataclass(frozen=True, slots=True)
 class AgentResult:
-    """Bounded, versioned result envelope for future durable agent handoffs."""
+    """Bounded, versioned result envelope for a completed agent step."""
 
     task_id: str
     agent_id: str
@@ -235,11 +239,20 @@ class AgentContext:
         if not isinstance(raw_dependencies, list) or len(raw_dependencies) > 5:
             raise ValueError("Invalid agent context dependencies")
         results = tuple(AgentResult.from_dict(item) for item in raw_dependencies)
-        if any(result.task_id != payload["task_id"] or result.status != "success"
-               or result.step_position is None or result.step_position not in step.depends_on
-               for result in results):
+        if any(
+            result.task_id != payload["task_id"]
+            or result.status != "success"
+            or result.step_position is None
+            or result.step_position not in step.depends_on
+            for result in results
+        ):
             raise ValueError("Agent context contains an unrelated dependency result")
-        if {result.step_position for result in results} != set(step.depends_on):
+        positions = [result.step_position for result in results]
+        if len(positions) != len(set(positions)) or any(
+            dependency >= position for dependency in step.depends_on
+        ):
+            raise ValueError("Agent context contains invalid dependency positions")
+        if set(positions) != set(step.depends_on):
             raise ValueError("Agent context is missing a dependency result")
         return cls(task_id=_text(payload["task_id"], "task_id", maximum=128),
                    goal=_text(payload["goal"], "goal"), step_position=position,
