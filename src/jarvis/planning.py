@@ -126,7 +126,18 @@ def complete_goal(store, client, researcher, goal):
     return "Исследование завершено. Результаты сохранены в шагах задачи.", task.id
 
 
-def execute_plan(store, task_id, client, researcher):
+def execute_plan(store, task_id, client, researcher, *, agent_id=None, lease_token=None):
+    if (agent_id is None) != (lease_token is None):
+        raise ValueError("agent_id and lease_token must be supplied together")
+    if lease_token is not None:
+        if not isinstance(agent_id, str) or not agent_id.strip():
+            raise ValueError("agent_id is required")
+        lease = task_execution.get_task_lease(store, task_id)
+        if (
+            lease is None or lease["expired"] or lease["agent_id"] != agent_id.strip()
+            or lease["lease_token"] != lease_token
+        ):
+            raise ValueError("Task lease is missing, expired, or no longer owned by this agent")
     task = store.get_task(task_id)
     if task is None:
         raise ValueError("Task not found")
@@ -259,11 +270,22 @@ def execute_plan(store, task_id, client, researcher):
     store.update_task(task_id, status="running")
     try:
         while task_execution.run_next(
-            store, task_id, execute, verify, agent_result_factory=build_agent_result
+            store, task_id, execute, verify, agent_result_factory=build_agent_result,
+            agent_id=agent_id, lease_token=lease_token,
         ):
             pass
     except Exception:
-        store.update_task(task_id, status="blocked")
+        if lease_token is None:
+            store.update_task(task_id, status="blocked")
+        else:
+            task_execution.release_task(
+                store, task_id, agent_id, lease_token, status="blocked"
+            )
         raise
-    store.update_task(task_id, status="completed")
+    if lease_token is None:
+        store.update_task(task_id, status="completed")
+    elif not task_execution.release_task(
+        store, task_id, agent_id, lease_token, status="completed"
+    ):
+        raise ValueError("Task lease expired before plan completion could be committed")
     return task_execution.get_steps(store, task_id)
