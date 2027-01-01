@@ -345,3 +345,12 @@
 - Для owner_id=None используется отдельный legacy/default cognitive namespace, совпадающий с namespace фоновой консолидации.
 - Добавлен tests/test_cognitive_context.py: promotion-only inclusion, draft exclusion, owner isolation, bounded output и default owner path.
 - Context budget пока character-based, а не tokenizer-aware; global budget allocator и dense retrieval остаются отдельными задачами.
+
+
+## 2027-01-02 — RET-006 — Read-only cognitive schema detection on chat path
+
+- Added CognitiveMemory(..., initialize=False) for read paths that must not run schema DDL or rebuild indexes on every conversation turn.
+- The non-initializing path detects schema-v3 tables/columns and FTS availability only; retrieval returns an empty result when the cognitive schema is absent.
+- cognitive_memory_context() now uses this read-only initialization mode, so legacy databases are not modified merely because a chat context is assembled.
+- Added a regression test proving that calling cognitive recall does not create cognitive tables in a legacy-only database.
+- Worker/explicit store initialization continues to own schema migration and FTS backfill.
