@@ -1277,15 +1277,30 @@ def make_handler(
                 return
             if request.path.startswith("/tasks/") and request.path.endswith("/run"):
                 task_id = request.path[len("/tasks/"):-len("/run")]
+                automatic_lease = None
                 try:
-                    payload = self._read_json()
-                    if set(payload) != {"agent_id", "lease_token"}:
-                        raise ValueError("Expected agent_id and lease_token from an active claim")
+                    if int(self.headers.get("Content-Length", "0")) > 0:
+                        payload = self._read_json()
+                        if set(payload) != {"agent_id", "lease_token"}:
+                            raise ValueError("Expected agent_id and lease_token from an active claim")
+                        agent_id, lease_token = payload["agent_id"], payload["lease_token"]
+                    else:
+                        # Backward-compatible UI calls still acquire an exclusive lease.
+                        automatic_lease = task_execution.claim_task(
+                            self.user_memory, task_id, "api-planner"
+                        )
+                        agent_id = automatic_lease["agent_id"]
+                        lease_token = automatic_lease["lease_token"]
                     steps = planning.execute_plan(
                         self.user_memory, task_id, ollama, web_researcher,
-                        agent_id=payload["agent_id"], lease_token=payload["lease_token"],
+                        agent_id=agent_id, lease_token=lease_token,
                     )
                 except (TypeError, ValueError, OllamaError) as exc:
+                    if automatic_lease is not None:
+                        task_execution.release_task(
+                            self.user_memory, task_id, automatic_lease["agent_id"],
+                            automatic_lease["lease_token"], status="blocked",
+                        )
                     self._send_json(409, {"error": "task_execution_rejected", "detail": str(exc)})
                     return
                 self._send_json(200, {"steps": steps})
