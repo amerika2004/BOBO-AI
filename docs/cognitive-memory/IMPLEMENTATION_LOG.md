@@ -1,5 +1,19 @@
 # Журнал инженерных действий
 
+## 2027-01-02 — IMPL-004 — Read-only migration inventory
+
+**Статус:** ГОТОВО на уровне read-only dry-run реализации; фактический локальный запуск теста не подтверждён.
+
+**Изменено:**
+- Добавлен `src/jarvis/memory/migration.py`: инвентаризация legacy tables, подсчёт строк по owner/category/status, warnings для отсутствующих таблиц и записей без owner.
+- Подключение к SQLite выполняется в `mode=ro` с `PRAGMA query_only=ON`; никакие legacy/cognitive таблицы не создаются и не изменяются.
+- Добавлен `tests/test_memory_migration.py`: fixture с несколькими владельцами, подсчёт строк, отсутствие write effects и обработка отсутствующей базы.
+- `MIGRATION_PLAN.md` синхронизирован с текущей границей dry-run.
+
+**Проверки:** код и тест прочитаны через GitHub; локальный unittest/Ruff/CI не запускались. Тест неизменности БД написан, но его фактический PASS не заявляется.
+
+---
+
 ## 2027-01-02 — IMPL-003 — Candidate lifecycle и UI review boundary
 
 **Статус:** В ПРОЦЕССЕ; lifecycle primitives и reject path реализованы, release gate не запускался.
