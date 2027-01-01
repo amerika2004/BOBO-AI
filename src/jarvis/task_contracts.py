@@ -59,7 +59,7 @@ class TaskStep:
                 raise ValueError("Invalid versioned task step")
             version = payload["schema_version"]
             if type(version) is not int or version != CONTRACT_SCHEMA_VERSION:
-                raise ValueError("Unsupported task step schema version")
+                raise ValueError("Unsupported plan schema version")
             payload = payload["step"]
         return cls.from_dict(payload)
 
