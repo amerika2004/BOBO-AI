@@ -51,6 +51,11 @@ class PlanningTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Unsupported plan schema version"):
             planning.deserialize_step(stored)
 
+    def test_boolean_schema_version_is_rejected(self):
+        stored = '{"schema_version": true, "step": {"kind": "write", "instruction": "Draft"}}'
+        with self.assertRaisesRegex(ValueError, "Unsupported plan schema version"):
+            planning.deserialize_step(stored)
+
     def test_malformed_step_types_raise_value_error(self):
         for plan in (
             None,
