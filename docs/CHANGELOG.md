@@ -1,6 +1,6 @@
 ## 2027-01-01 — durable AgentResult storage
 
-- feat(agents): сохранять AgentResult в SQLite — добавлена таблица agent_results, owner-scoped запись, идемпотентность по SHA-256 payload hash, проверка целостности и metadata при чтении, фильтр по agent_id. Автоматический agent handoff ещё не подключён. Изменение ожидает CI.
+- feat(agents): сохранять AgentResult в SQLite — добавлена таблица agent_results, owner-scoped запись, идемпотентность по SHA-256 payload hash, проверка целостности и metadata при чтении, фильтр по agent_id. Автоматический agent handoff ещё не подключён. GitHub Actions run #176: Ruff, 214 unit-тестов (25 optional voice tests skipped) и PowerShell parsing — успешно на Windows/Python 3.12.
 
 ## 2027-01-01 — durable TaskPlan persistence
 
