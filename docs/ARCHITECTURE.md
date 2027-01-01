@@ -130,3 +130,8 @@ HTTP-исследователь выполняет поиск DuckDuckGo и чт
 ### Durable TaskPlan storage
 
 SQLite теперь использует таблицу `task_plans(task_id PRIMARY KEY, schema_version, payload)` рядом с `task_steps`. `task_execution.set_plan` повторно валидирует TaskPlan и атомарно вставляет полный JSON envelope и соответствующие упорядоченные шаги со статусом pending в одной транзакции. Повторное назначение плана или шагов отклоняется. `get_plan` валидирует payload и сверяет версию из JSON с колонкой таблицы. Legacy-задачи с task_steps, но без task_plans, остаются совместимыми: `get_plan` возвращает None. AgentResult пока не сохраняется и не участвует в handoff.
+
+
+### Durable AgentResult storage
+
+Таблица agent_results хранит immutable JSON payload, schema_version, task_id, agent_id, SHA-256 payload_hash и created_at. Уникальность (task_id, agent_id, payload_hash) делает повторную отправку одинакового результата идемпотентной, не затирая отличающиеся результаты того же агента. record_agent_result проверяет AgentResult contract и owner-scoped существование задачи до записи. get_agent_results возвращает проверенные записи и поддерживает фильтр по agent_id. При чтении сверяются schema_version, task_id, agent_id и SHA-256 hash. Пока это storage API; planner/agent orchestration ещё не записывает сюда результаты автоматически.
