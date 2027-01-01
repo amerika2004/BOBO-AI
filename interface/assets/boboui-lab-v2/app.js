@@ -625,6 +625,22 @@
           });
           card.append(reject);
         }
+        const forgetCandidate = document.createElement('button');
+        forgetCandidate.type = 'button';
+        forgetCandidate.textContent = 'Забыть кандидат';
+        forgetCandidate.addEventListener('click', async () => {
+          if (!confirm('Удалить кандидата, его связи, evaluation artifacts и derived vectors? Источник не будет импортирован повторно.')) return;
+          forgetCandidate.disabled = true;
+          try {
+            await api('/cognitive-memory/candidates/' + encodeURIComponent(item.id) + '/forget',
+              'POST', {reason: 'Пользователь запросил удаление из Memory UI'});
+            await loadCognitiveMemory();
+          } catch (error) {
+            status.textContent = t('loading_error').replace('{error}', error.message);
+            forgetCandidate.disabled = false;
+          }
+        });
+        card.append(forgetCandidate);
         candidates.append(card);
       }
       if (!candidateData.items.length) {
