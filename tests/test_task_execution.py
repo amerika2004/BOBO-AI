@@ -284,13 +284,21 @@ class TaskExecutionTests(unittest.TestCase):
                     "truncated": False,
                 },
             },
+            {
+                "tool": "independent_review",
+                "status": "completed",
+                "result": {
+                    "status": "passed", "decision": "approve",
+                    "summary": "No blocking issues.", "findings": [],
+                },
+            },
         ]
         execution.finish_engineering_task(
             self.store, task.id, "Checks found one issue.", events,
             agent_id=lease["agent_id"], lease_token=lease["lease_token"],
         )
         artifacts = execution.get_task_artifacts(self.store, task.id)
-        self.assertEqual({item["artifact"].kind for item in artifacts}, {"test_report", "diff"})
+        self.assertEqual({item["artifact"].kind for item in artifacts}, {"test_report", "diff", "agent_output"})
         contents = []
         for item in artifacts:
             path = Path(url2pathname(urlsplit(item["artifact"].uri).path))
@@ -607,6 +615,31 @@ class TaskExecutionTests(unittest.TestCase):
         )
         with self.assertRaises(ValueError):
             execution.record_engineering_progress(self.store, task.id, "", [])
+
+    def test_engineering_task_blocks_when_independent_review_fails(self):
+        task, _ = execution.begin_engineering_task(
+            self.store, "conversation-review-failed", "Изменить код"
+        )
+        lease = execution.get_task_lease(self.store, task.id)
+        events = [
+            {
+                "tool": "run_project_check", "status": "completed",
+                "result": {
+                    "check": "ruff", "status": "passed", "return_code": 0,
+                    "command": "python -m ruff check src tests", "stdout": "", "stderr": "",
+                },
+            },
+            {
+                "tool": "independent_review", "status": "failed",
+                "result": {"status": "blocked", "decision": "block", "summary": "Major issue found."},
+            },
+        ]
+        steps = execution.finish_engineering_task(
+            self.store, task.id, "Changes prepared.", events,
+            agent_id=lease["agent_id"], lease_token=lease["lease_token"],
+        )
+        self.assertEqual(steps[0]["status"], "blocked")
+        self.assertEqual(self.store.get_task(task.id).status, "blocked")
 
     def test_engineering_task_blocks_when_check_result_is_missing(self):
         task, _ = execution.begin_engineering_task(
