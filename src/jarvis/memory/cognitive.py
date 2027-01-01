@@ -628,6 +628,25 @@ class CognitiveMemory:
                     "VALUES (?,'episode',?,?,?)",
                     (self.owner_id, fingerprint, reason_digest, now),
                 )
+            source_records_deleted = 0
+            source_type = episode_provenance.get("source_type")
+            source_id = episode_provenance.get("source_id")
+            if source_type == "tool_action" and source_id is not None:
+                try:
+                    action_id = int(source_id)
+                except (TypeError, ValueError):
+                    action_id = None
+                if action_id is not None:
+                    tool_table = db.execute(
+                        "SELECT 1 FROM sqlite_master WHERE type='table' "
+                        "AND name='tool_actions'"
+                    ).fetchone()
+                    if tool_table is not None:
+                        legacy_owner = None if self.owner_id == "default" else self.owner_id
+                        source_records_deleted = db.execute(
+                            "DELETE FROM tool_actions WHERE id=? AND owner_id IS ?",
+                            (action_id, legacy_owner),
+                        ).rowcount
             links = db.execute(
                 "DELETE FROM cognitive_episode_links WHERE owner_id=? "
                 "AND (source_id=? OR target_id=?)",
@@ -1026,12 +1045,14 @@ class CognitiveMemory:
                     "links_deleted": links,
                     "evaluation_artifacts_deleted": artifacts,
                     "tombstones_created": len(tombstones),
+                    "source_records_deleted": source_records_deleted,
                 }, now,
             )
         return {
             "id": candidate_id, "state": "forgotten",
             "links_deleted": links, "evaluation_artifacts_deleted": artifacts,
             "tombstones_created": len(tombstones),
+            "source_records_deleted": source_records_deleted,
         }
 
     def list_candidates(self, state: str | None = None, *,
