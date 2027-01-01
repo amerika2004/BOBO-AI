@@ -12,7 +12,6 @@ import math
 import re
 import sqlite3
 from contextlib import contextmanager
-from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -24,19 +23,6 @@ CANDIDATE_KINDS = {"semantic_fact", "preference", "constraint", "procedure"}
 
 class CognitiveMemoryError(ValueError):
     """Invalid cognitive-memory operation or state transition."""
-
-
-@dataclass(frozen=True, slots=True)
-class PromotionEvidence:
-    """Machine-readable evidence required before a candidate can be promoted."""
-
-    replay_passed: bool
-    regression_passed: bool
-    independent_review_passed: bool
-    evidence_refs: tuple[str, ...]
-    evaluator: str
-
-
 
 
 def _normalize_validity(value: str | None, field: str) -> str | None:
@@ -394,41 +380,58 @@ class CognitiveMemory:
             "valid_until": normalized_until,
         }
 
-    def promote_candidate(self, candidate_id: str,
-                          evidence: PromotionEvidence) -> dict[str, str]:
+    def promote_candidate(self, candidate_id: str, artifact_id: str) -> dict[str, str]:
+        """Promote only against a persisted, verified, passing evaluation artifact."""
         if not isinstance(candidate_id, str) or not candidate_id.strip():
             raise CognitiveMemoryError("candidate id is required")
-        if not isinstance(evidence, PromotionEvidence):
-            raise CognitiveMemoryError("promotion evidence has an invalid type")
-        refs = evidence.evidence_refs
-        if (evidence.replay_passed is not True or evidence.regression_passed is not True
-                or evidence.independent_review_passed is not True
-                or not isinstance(refs, tuple) or not refs
-                or any(not isinstance(ref, str) or not ref.strip() for ref in refs)
-                or len(set(refs)) != len(refs)
-                or not isinstance(evidence.evaluator, str) or not evidence.evaluator.strip()):
-            raise CognitiveMemoryError(
-                "promotion requires replay, regression, independent review "
-                "and unique evidence references"
-            )
+        if not isinstance(artifact_id, str) or not artifact_id.strip():
+            raise CognitiveMemoryError("persisted evaluation artifact id is required")
+
+        # Initialize the artifact table before acquiring the candidate write lock.
+        from jarvis.memory.evaluation import ReplayEvaluationPipeline
+
+        pipeline = ReplayEvaluationPipeline(self.path, owner_id=self.owner_id)
         now = self._now()
-        validation = {
-            "replay_passed": evidence.replay_passed,
-            "regression_passed": evidence.regression_passed,
-            "independent_review_passed": evidence.independent_review_passed,
-            "evidence_refs": list(evidence.evidence_refs),
-            "evaluator": evidence.evaluator,
-        }
         with self._session() as db:
             db.execute("BEGIN IMMEDIATE")
             row = db.execute(
-                "SELECT state FROM cognitive_candidates WHERE id=? AND owner_id=?",
+                "SELECT state,content FROM cognitive_candidates "
+                "WHERE id=? AND owner_id=?",
                 (candidate_id, self.owner_id),
             ).fetchone()
             if row is None:
                 raise CognitiveMemoryError("candidate not found")
             if row["state"] != "draft":
                 raise CognitiveMemoryError("only draft candidates can be promoted")
+            if not pipeline.verify(
+                artifact_id, candidate_id=candidate_id, candidate_text=row["content"]
+            ):
+                raise CognitiveMemoryError(
+                    "promotion requires a valid persisted artifact bound to this candidate version"
+                )
+            evidence = db.execute(
+                "SELECT artifact_hash,evaluator_version,replay_passed,regression_passed,"
+                "independent_review_passed,artifact_json FROM cognitive_evaluations "
+                "WHERE artifact_id=? AND owner_id=? AND candidate_id=?",
+                (artifact_id, self.owner_id, candidate_id),
+            ).fetchone()
+            if (
+                evidence is None
+                or evidence["replay_passed"] != 1
+                or evidence["regression_passed"] != 1
+                or evidence["independent_review_passed"] != 1
+            ):
+                raise CognitiveMemoryError(
+                    "promotion requires passing replay, regression and independent review"
+                )
+            artifact = json.loads(evidence["artifact_json"])
+            validation = {
+                "artifact_id": artifact_id,
+                "artifact_hash": evidence["artifact_hash"],
+                "evaluator_version": evidence["evaluator_version"],
+                "reviewer_id": artifact.get("reviewer_id"),
+                "candidate_hash": artifact.get("candidate_hash"),
+            }
             db.execute(
                 "UPDATE cognitive_candidates SET state='validated',validation_json=?,updated_at=? "
                 "WHERE id=? AND owner_id=? AND state='draft'",
