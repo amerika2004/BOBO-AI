@@ -283,6 +283,27 @@ class CognitiveMemoryTests(unittest.TestCase):
         )
         self.assertEqual(self.memory.retrieve_promoted("orchid database"), [])
 
+    def test_fts_index_backfills_existing_candidates_after_upgrade(self):
+        if not self.memory._fts_available:
+            self.skipTest("SQLite build does not provide FTS5")
+        self.memory.create_candidate(
+            "legacy-fts", kind="semantic_fact", title="Cedar cache indexing",
+            content="Existing candidate before FTS index rebuild",
+            provenance={"source": "test"},
+        )
+        self._promote("legacy-fts")
+        with self.memory._session() as db:
+            db.execute("DROP TRIGGER trg_cognitive_fts_insert")
+            db.execute("DROP TRIGGER trg_cognitive_fts_update")
+            db.execute("DROP TRIGGER trg_cognitive_fts_delete")
+            db.execute("DROP TABLE cognitive_candidate_fts")
+            db.execute("DROP TABLE cognitive_fts_metadata")
+        rebuilt = CognitiveMemory(self.path, owner_id="alice")
+        self.assertTrue(rebuilt._fts_available)
+        results = rebuilt.retrieve_promoted("cedar cache")
+        self.assertEqual([item["id"] for item in results], ["legacy-fts"])
+        self.assertEqual(results[0]["retrieval_reason"], "bm25+lexical")
+
     def test_retrieval_excludes_superseded_and_expands_one_graph_hop(self):
         for candidate_id, title, body in (
             ("seed", "Python deployment", "Deploy Python service safely"),
