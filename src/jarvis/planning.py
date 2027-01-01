@@ -119,10 +119,16 @@ def complete_goal(store, client, researcher, goal):
         return parsed.clarification, "clarification"
     task = create_plan(store, client, goal)
     lease = task_execution.claim_task(store, task.id, "planner")
-    steps = execute_plan(
-        store, task.id, client, researcher,
-        agent_id=lease["agent_id"], lease_token=lease["lease_token"],
-    )
+    try:
+        steps = execute_plan(
+            store, task.id, client, researcher,
+            agent_id=lease["agent_id"], lease_token=lease["lease_token"],
+        )
+    except Exception:
+        task_execution.release_task(
+            store, task.id, lease["agent_id"], lease["lease_token"], status="blocked"
+        )
+        raise
     for step in reversed(steps):
         result = json.loads(step["result"])
         if result.get("text"):
