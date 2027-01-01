@@ -1,6 +1,6 @@
 $ErrorActionPreference = 'Stop'
 $ProjectRoot = Split-Path -Parent $PSScriptRoot
-$Runner = Join-Path $ProjectRoot 'scripts\run_jarvis.cmd'
+$Runner = Join-Path $ProjectRoot 'run_jarvis.cmd'
 $TaskName = 'BoboAI Web'
 $LegacyTaskNames = @('BoboAI Voice', 'JARVIS Voice')
 $CommandPrompt = Join-Path $env:WINDIR 'System32\cmd.exe'
