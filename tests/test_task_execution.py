@@ -298,7 +298,7 @@ class TaskExecutionTests(unittest.TestCase):
             agent_id=lease["agent_id"], lease_token=lease["lease_token"],
         )
         artifacts = execution.get_task_artifacts(self.store, task.id)
-        self.assertEqual({item["artifact"].kind for item in artifacts}, {"test_report", "diff", "agent_output"})
+        self.assertEqual({item["artifact"].kind for item in artifacts}, {"test_report", "diff", "review_report"})
         contents = []
         for item in artifacts:
             path = Path(url2pathname(urlsplit(item["artifact"].uri).path))
