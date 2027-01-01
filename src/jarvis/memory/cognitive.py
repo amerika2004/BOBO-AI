@@ -25,6 +25,16 @@ class CognitiveMemoryError(ValueError):
     """Invalid cognitive-memory operation or state transition."""
 
 
+def _contains_reference(value: Any, target_id: str) -> bool:
+    if isinstance(value, str):
+        return value == target_id
+    if isinstance(value, dict):
+        return any(_contains_reference(item, target_id) for item in value.values())
+    if isinstance(value, list):
+        return any(_contains_reference(item, target_id) for item in value)
+    return False
+
+
 def _normalize_validity(value: str | None, field: str) -> str | None:
     if value is None:
         return None
@@ -500,6 +510,73 @@ class CognitiveMemory:
             {**dict(row), "links": links_by_episode[row["id"]]}
             for row in rows
         ]
+
+    def forget_episode(self, episode_id: str, *, reason: str) -> dict[str, Any]:
+        """Hard-delete one episode and its links after checking provenance dependencies."""
+        if not isinstance(episode_id, str) or not episode_id.strip():
+            raise CognitiveMemoryError("episode id is required")
+        if not isinstance(reason, str) or not reason.strip():
+            raise CognitiveMemoryError("forget reason is required")
+        reason_digest = hashlib.sha256(reason.strip().encode("utf-8")).hexdigest()
+        now = self._now()
+        with self._session() as db:
+            db.execute("BEGIN IMMEDIATE")
+            episode = db.execute(
+                "SELECT id FROM cognitive_episodes WHERE id=? AND owner_id=?",
+                (episode_id, self.owner_id),
+            ).fetchone()
+            if episode is None:
+                raise CognitiveMemoryError("episode not found")
+            dependencies = 0
+            candidate_rows = db.execute(
+                "SELECT provenance_json FROM cognitive_candidates WHERE owner_id=?",
+                (self.owner_id,),
+            ).fetchall()
+            other_episodes = db.execute(
+                "SELECT id,payload_json,provenance_json FROM cognitive_episodes "
+                "WHERE owner_id=? AND id<>?",
+                (self.owner_id, episode_id),
+            ).fetchall()
+            for row in candidate_rows:
+                try:
+                    provenance = json.loads(row["provenance_json"])
+                except (TypeError, json.JSONDecodeError) as exc:
+                    raise CognitiveMemoryError(
+                        "cannot verify episode dependencies because candidate provenance is invalid"
+                    ) from exc
+                if _contains_reference(provenance, episode_id):
+                    dependencies += 1
+            for row in other_episodes:
+                try:
+                    payload = json.loads(row["payload_json"])
+                    provenance = json.loads(row["provenance_json"])
+                except (TypeError, json.JSONDecodeError) as exc:
+                    raise CognitiveMemoryError(
+                        "cannot verify episode dependencies because episode data is invalid"
+                    ) from exc
+                if (
+                    _contains_reference(payload, episode_id)
+                    or _contains_reference(provenance, episode_id)
+                ):
+                    dependencies += 1
+            if dependencies:
+                raise CognitiveMemoryError(
+                    f"episode is referenced by {dependencies} records; forget dependent records first"
+                )
+            links = db.execute(
+                "DELETE FROM cognitive_episode_links WHERE owner_id=? "
+                "AND (source_id=? OR target_id=?)",
+                (self.owner_id, episode_id, episode_id),
+            ).rowcount
+            db.execute(
+                "DELETE FROM cognitive_episodes WHERE id=? AND owner_id=?",
+                (episode_id, self.owner_id),
+            )
+            self._audit(
+                db, "episode.forgotten", episode_id,
+                {"reason_digest": reason_digest, "links_deleted": links}, now,
+            )
+        return {"deleted": True, "links_deleted": links}
 
     def link_episodes(self, source_id: str, target_id: str, *,
                       relation: str = "related_to") -> None:
