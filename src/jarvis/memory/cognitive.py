@@ -570,11 +570,21 @@ class CognitiveMemory:
         with self._session() as db:
             db.execute("BEGIN IMMEDIATE")
             episode = db.execute(
-                "SELECT id FROM cognitive_episodes WHERE id=? AND owner_id=?",
+                "SELECT id,provenance_json FROM cognitive_episodes "
+                "WHERE id=? AND owner_id=?",
                 (episode_id, self.owner_id),
             ).fetchone()
             if episode is None:
                 raise CognitiveMemoryError("episode not found")
+            try:
+                episode_provenance = json.loads(episode["provenance_json"])
+            except (TypeError, json.JSONDecodeError) as exc:
+                raise CognitiveMemoryError(
+                    "cannot forget episode because provenance is invalid"
+                ) from exc
+            tombstones = _tombstone_fingerprints(
+                "episode", episode_id, episode_provenance,
+            )
             dependencies = 0
             candidate_rows = db.execute(
                 "SELECT provenance_json FROM cognitive_candidates WHERE owner_id=?",
@@ -611,6 +621,13 @@ class CognitiveMemory:
                 raise CognitiveMemoryError(
                     f"episode is referenced by {dependencies} records; forget dependent records first"
                 )
+            for fingerprint in tombstones:
+                db.execute(
+                    "INSERT OR IGNORE INTO cognitive_tombstones("
+                    "owner_id,record_type,fingerprint,reason_digest,created_at) "
+                    "VALUES (?,'episode',?,?,?)",
+                    (self.owner_id, fingerprint, reason_digest, now),
+                )
             links = db.execute(
                 "DELETE FROM cognitive_episode_links WHERE owner_id=? "
                 "AND (source_id=? OR target_id=?)",
@@ -622,9 +639,15 @@ class CognitiveMemory:
             )
             self._audit(
                 db, "episode.forgotten", episode_id,
-                {"reason_digest": reason_digest, "links_deleted": links}, now,
+                {
+                    "reason_digest": reason_digest, "links_deleted": links,
+                    "tombstones_created": len(tombstones),
+                }, now,
             )
-        return {"deleted": True, "links_deleted": links}
+        return {
+            "deleted": True, "links_deleted": links,
+            "tombstones_created": len(tombstones),
+        }
 
     def link_episodes(self, source_id: str, target_id: str, *,
                       relation: str = "related_to") -> None:
@@ -936,11 +959,26 @@ class CognitiveMemory:
         with self._session() as db:
             db.execute("BEGIN IMMEDIATE")
             row = db.execute(
-                "SELECT id FROM cognitive_candidates WHERE id=? AND owner_id=?",
+                "SELECT id,provenance_json FROM cognitive_candidates "
+                "WHERE id=? AND owner_id=?",
                 (candidate_id, self.owner_id),
             ).fetchone()
             if row is None:
                 raise CognitiveMemoryError("candidate not found")
+            try:
+                provenance = json.loads(row["provenance_json"])
+            except (TypeError, json.JSONDecodeError) as exc:
+                raise CognitiveMemoryError(
+                    "cannot forget candidate because provenance is invalid"
+                ) from exc
+            tombstones = _tombstone_fingerprints("candidate", candidate_id, provenance)
+            for fingerprint in tombstones:
+                db.execute(
+                    "INSERT OR IGNORE INTO cognitive_tombstones("
+                    "owner_id,record_type,fingerprint,reason_digest,created_at) "
+                    "VALUES (?,'candidate',?,?,?)",
+                    (self.owner_id, fingerprint, reason_digest, now),
+                )
             links = db.execute(
                 "DELETE FROM cognitive_links WHERE owner_id=? "
                 "AND (source_id=? OR target_id=?)",
@@ -966,11 +1004,13 @@ class CognitiveMemory:
                     "reason_sha256": reason_digest,
                     "links_deleted": links,
                     "evaluation_artifacts_deleted": artifacts,
+                    "tombstones_created": len(tombstones),
                 }, now,
             )
         return {
             "id": candidate_id, "state": "forgotten",
             "links_deleted": links, "evaluation_artifacts_deleted": artifacts,
+            "tombstones_created": len(tombstones),
         }
 
     def list_candidates(self, state: str | None = None, *,
