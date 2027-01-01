@@ -190,3 +190,13 @@
 - Expired running tasks/steps переводятся в blocked; автоматического replay после аварии нет, требуется явная проверка.
 - Добавлены 14 тестов на contention, heartbeat, ownership, fencing, expiry, legacy recovery и безопасный release. Для длительного планового выполнения добавлен keepalive heartbeat thread. Добавлен API integration test; GitHub Actions запускается для PR.
 - Engineering coding lifecycle теперь тоже использует task lease: checkpoints и finish fenced точным agent/token; активные задачи другого процесса не прерываются; model/tool loop поддерживает heartbeat keeper.
+
+
+## 2027-01-01 — Task Evidence / Artifact lifecycle (ветка feat/task-evidence-artifacts-current)
+
+- Связаны typed evidence/artifact records с фактическим завершением plan steps.
+- Research evidence сохраняет source URL/title/content hash; agent outputs сохраняются в immutable content-addressed Markdown artifacts.
+- Metadata evidence/artifact/AgentResult записывается атомарно с completed state шага.
+- API предоставляет owner-scoped evidence/artifact/result history и проверенную загрузку artifacts из task_artifacts root.
+- UI задач показывает шаги, agent summaries, источники, SHA-256 и скачивание результатов.
+- Добавлены regression tests на persistence, ownership, integrity, atomicity и HTTP API; CI этой ветки ожидается.
