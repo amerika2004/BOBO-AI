@@ -745,7 +745,7 @@ class CognitiveMemory:
             "the", "and", "for", "with", "what", "how", "are", "was",
         }
         terms = {
-            token for token in re.findall(r"[\w]+", query.casefold().replace("ё", "е"))
+            token for token in re.findall(r"[^\W_]+", query.casefold().replace("ё", "е"))
             if len(token) >= 3 and token not in stop_words
         }
         if not terms:
@@ -792,10 +792,10 @@ class CognitiveMemory:
             ranked: dict[str, dict[str, Any]] = {}
             for candidate_id, item in candidates.items():
                 title_terms = set(re.findall(
-                    r"[\w]+", item["title"].casefold().replace("ё", "е")
+                    r"[^\W_]+", item["title"].casefold().replace("ё", "е")
                 ))
                 body_terms = set(re.findall(
-                    r"[\w]+", item["content"].casefold().replace("ё", "е")
+                    r"[^\W_]+", item["content"].casefold().replace("ё", "е")
                 ))
                 title_hits = sorted(terms & title_terms)
                 body_hits = sorted(terms & body_terms)
