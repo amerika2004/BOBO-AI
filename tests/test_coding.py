@@ -69,14 +69,18 @@ class CodingTests(unittest.TestCase):
 
     def test_independent_reviewer_blocks_invalid_or_unavailable_response(self):
         client = Mock()
-        client.chat.return_value = "not structured"
         events = [{
             "tool": "git_diff", "status": "completed",
-            "result": {"diff": "diff --git a/a.py b/a.py\n+++ b/a.py\n+value = 1\n", "truncated": False},
+            "result": {"diff": "diff --git a/a.py b/a.py\\n+++ b/a.py\\n+value = 1\\n", "truncated": False},
         }]
-        result = coding.review_engineering_task(lambda: client, "Измени код", "Готово", events)
-        self.assertEqual(result["status"], "failed")
-        self.assertEqual(result["result"]["status"], "blocked")
+        for response in ("not structured", {"message": None}, []):
+            with self.subTest(response=response):
+                client.chat.return_value = response
+                result = coding.review_engineering_task(
+                    lambda: client, "Измени код", "Готово", events
+                )
+                self.assertEqual(result["status"], "failed")
+                self.assertEqual(result["result"]["status"], "blocked")
 
     def test_options_validate(self):
         self.assertEqual(coding.validate({"enabled": True, "plugins": ["language_docs"]}),
