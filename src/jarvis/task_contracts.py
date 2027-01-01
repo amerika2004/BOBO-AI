@@ -265,7 +265,7 @@ class AgentContext:
         ):
             raise ValueError("Agent context contains an unrelated dependency result")
         positions = [result.step_position for result in results]
-        if len(positions) != len(set(positions)) or any(
+        if positions != list(step.depends_on) or any(
             dependency >= position for dependency in step.depends_on
         ):
             raise ValueError("Agent context contains invalid dependency positions")
