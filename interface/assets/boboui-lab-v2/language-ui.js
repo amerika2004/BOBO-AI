@@ -153,6 +153,16 @@
       voice_device_note:"Выбор применяется после перезапуска голосового BoboAI",
       progress_accessible:"Этап обработки",
       register:"Создать учётную запись",
+      create_pin4:"Создайте PIN из 4 цифр",
+      developer_code_optional:"Код разработчика (необязательно)",
+      register_title:"Создание учётной записи",
+      register_intro:"Создайте профиль. Код разработчика можно указать отдельно.",
+      switch_to_login:"У меня уже есть учётная запись",
+      account_role_developer:"Разработчик · полный доступ",
+      account_role_user:"Пользователь",
+      checking_credentials:"Проверяю данные…",
+      developer_code_checking:"Проверяю код…",
+      developer_profile_enabled:"Профиль разработчика включён.",
       title_device:'Устройство', title_learning:'Обучение', title_vision:'Зрение'
     },
     en: {
@@ -308,6 +318,16 @@
       voice_device_note:"The selection takes effect after restarting BoboAI voice",
       progress_accessible:"Processing stage",
       register:"Create account",
+      create_pin4:"Create a 4-digit PIN",
+      developer_code_optional:"Developer code (optional)",
+      register_title:"Create an account",
+      register_intro:"Create your profile. You can enter a developer code separately.",
+      switch_to_login:"I already have an account",
+      account_role_developer:"Developer · full access",
+      account_role_user:"User",
+      checking_credentials:"Checking credentials…",
+      developer_code_checking:"Checking code…",
+      developer_profile_enabled:"Developer profile enabled.",
       title_device:'Device', title_learning:'Learning', title_vision:'Vision'
     },
     ka: {
@@ -463,6 +483,16 @@
       voice_device_note:"არჩევანი ძალაში შევა BoboAI-ის ხმოვანი რეჟიმის გადატვირთვის შემდეგ",
       progress_accessible:"დამუშავების ეტაპი",
       register:"ანგარიშის შექმნა",
+      create_pin4:"შექმენით 4-ნიშნა PIN",
+      developer_code_optional:"დეველოპერის კოდი (არასავალდებულო)",
+      register_title:"ანგარიშის შექმნა",
+      register_intro:"შექმენით პროფილი. დეველოპერის კოდის მითითება ცალკე შეგიძლიათ.",
+      switch_to_login:"უკვე მაქვს ანგარიში",
+      account_role_developer:"დეველოპერი · სრული წვდომა",
+      account_role_user:"მომხმარებელი",
+      checking_credentials:"მონაცემების შემოწმება…",
+      developer_code_checking:"კოდის შემოწმება…",
+      developer_profile_enabled:"დეველოპერის პროფილი ჩართულია.",
       title_device:'მოწყობილობა', title_learning:'სწავლა', title_vision:'ხედვა'
     }
   };
