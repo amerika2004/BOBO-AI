@@ -622,7 +622,7 @@
                 for (const entry of artifacts) {
                   const row = document.createElement('li'), link = document.createElement('a');
                   link.href = base + '/artifacts/' + entry.id;
-                  link.textContent = t('task_download') + ' (' + entry.artifact.size_bytes + ' bytes)';
+                  link.textContent = t('task_download') + ' (' + entry.artifact.size_bytes + ' ' + t('bytes') + ')';
                   row.append(link); list.append(row);
                 }
                 section.append(artifactTitle, list);
