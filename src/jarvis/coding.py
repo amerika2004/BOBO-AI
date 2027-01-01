@@ -222,6 +222,59 @@ def review_engineering_task(client_factory, request, reply, tool_events):
         }
 
 
+def completion_gate_notice(tool_events, language="ru"):
+    """Build a user-facing notice when verification prevents task completion."""
+    events = tool_events if isinstance(tool_events, list) else []
+    failed_checks = []
+    failed_reviews = []
+    for event in events:
+        if not isinstance(event, dict):
+            continue
+        result = event.get("result") if isinstance(event.get("result"), dict) else {}
+        if event.get("tool") == "run_project_check":
+            if event.get("status") == "deduplicated":
+                continue
+            if (
+                event.get("status") != "completed"
+                or result.get("status") != "passed"
+                or result.get("return_code") != 0
+            ):
+                failed_checks.append(result)
+        elif event.get("tool") == "independent_review" and event.get("status") != "skipped":
+            if (
+                event.get("status") != "completed"
+                or result.get("status") != "passed"
+                or result.get("decision") != "approve"
+            ):
+                failed_reviews.append(result)
+
+    if not failed_checks and not failed_reviews:
+        return ""
+    labels = {
+        "ru": "Задача оставлена заблокированной для проверки:",
+        "en": "The task is blocked and requires review:",
+        "ka": "ამოცანა დაბლოკილია და საჭიროებს გადამოწმებას:",
+    }
+    lines = [labels.get(language, labels["en"])]
+    for check in failed_checks:
+        name = str(check.get("check", "project check"))
+        status = str(check.get("status", "missing result"))
+        code = check.get("return_code")
+        lines.append(f"- {name}: {status}; exit code: {code}")
+    for review in failed_reviews:
+        summary = str(review.get("summary") or "Independent review did not approve the patch.")
+        lines.append(f"- {summary}")
+        for finding in review.get("findings", [])[:5]:
+            if not isinstance(finding, dict):
+                continue
+            location = str(finding.get("file") or "")
+            if finding.get("line") is not None:
+                location += f":{finding['line']}"
+            reason = str(finding.get("reason") or "")
+            lines.append(f"  - {finding.get('severity', 'major')} {location}: {reason}")
+    return "\n".join(lines)
+
+
 def route_for(message, mode="auto"):
     """Choose a model without an extra LLM call; explicit modes always win."""
     if not isinstance(message, str):
