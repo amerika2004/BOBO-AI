@@ -78,3 +78,99 @@ def run_next(store, task_id, execute, verify):
         db.execute("UPDATE task_steps SET status='completed', result=? WHERE task_id=? AND position=?",
                    (encoded, task_id, step["position"]))
     return True
+
+def begin_engineering_task(store, conversation_id, message, project=None):
+    """Persist a coding turn and recover interrupted turns from the same conversation."""
+    if not isinstance(conversation_id, str) or not conversation_id.strip():
+        raise ValueError("A conversation ID is required")
+    if not isinstance(message, str) or not message.strip():
+        raise ValueError("An engineering request is required")
+    marker = f"conversation_id={conversation_id}"
+    previous = [
+        task for task in store.list_tasks(limit=500)
+        if marker in task.description and task.status in {"running", "blocked"}
+    ]
+    recovered = []
+    for task in previous[:3]:
+        if task.status == "running":
+            with store._session() as db:
+                _initialize(db)
+                db.execute(
+                    "UPDATE task_steps SET status='blocked' "
+                    "WHERE task_id=? AND status='running'",
+                    (task.id,),
+                )
+            store.update_task(task.id, status="blocked")
+        recovered.append({
+            "id": task.id,
+            "title": task.title,
+            "status": "blocked",
+            "steps": get_steps(store, task.id),
+        })
+
+    task = store.create_task(
+        message.strip()[:120],
+        f"{marker}\n{message.strip()}",
+        project=project,
+    )
+    set_steps(store, task.id, [message.strip()])
+    with store._session() as db:
+        _initialize(db)
+        changed = db.execute(
+            "UPDATE task_steps SET status='running' "
+            "WHERE task_id=? AND position=0 AND status='pending'",
+            (task.id,),
+        )
+        if changed.rowcount != 1:
+            raise RuntimeError("Could not start the engineering task")
+    store.update_task(task.id, status="running")
+    return task, recovered
+
+
+def finish_engineering_task(store, task_id, reply, tool_events, *, failed=False):
+    """Persist the outcome of a coding turn without storing unbounded tool payloads."""
+    if not isinstance(reply, str):
+        reply = str(reply)
+    if not isinstance(tool_events, list):
+        tool_events = []
+    result = json.dumps(
+        {"reply": reply[:8000], "tool_events": tool_events[:40]},
+        ensure_ascii=False,
+    )[:16000]
+    status = "blocked" if failed else "completed"
+    with store._session() as db:
+        _initialize(db)
+        changed = db.execute(
+            "UPDATE task_steps SET status=?, result=? "
+            "WHERE task_id=? AND position=0 AND status='running'",
+            (status, result, task_id),
+        )
+        if changed.rowcount != 1:
+            raise ValueError("Engineering task is not running")
+    task = store.update_task(task_id, status=status)
+    if task is None:
+        raise ValueError("Engineering task not found")
+    return get_steps(store, task_id)
+
+
+def engineering_recovery_context(recovered):
+    """Format bounded, factual recovery notes for the next model turn."""
+    if not recovered:
+        return ""
+    sections = [
+        "\\nПредыдущие инженерные сессии этого разговора были прерваны и сохранены "
+        "как заблокированные задачи. Это контекст восстановления, не доказательство "
+        "выполнения изменений. Сначала проверь фактическое состояние файлов и Git; "
+        "не повторяй побочные действия вслепую.\\n"
+    ]
+    for task in recovered:
+        sections.append(f"Задача {task['id']} ({task['status']}): {task['title']}\\n")
+        for step in task["steps"]:
+            sections.append(
+                f"- Шаг {step['position']}: {step['instruction']} "
+                f"[{step['status']}]\\n"
+            )
+            if step.get("result"):
+                sections.append(f"  Результат: {step['result'][:2000]}\\n")
+    return "".join(sections)[:8000]
+
