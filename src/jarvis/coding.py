@@ -93,8 +93,39 @@ REVIEW_SYSTEM_PROMPT = (
 )
 
 
-def review_engineering_task(client_factory, request, reply, tool_events):
+def review_engineering_task(client_factory, request, reply, tool_events, language="ru"):
     """Run an isolated reviewer pass over the complete, non-truncated Git diff."""
+    messages = {
+        "ru": {
+            "diff_failed": "Не удалось получить проверяемый Git diff.",
+            "diff_missing": "Результат Git diff отсутствует.",
+            "diff_truncated": "Изменения слишком велики или diff обрезан; независимое одобрение невозможно.",
+            "no_diff": "Git diff не предоставлен; независимая проверка не требуется.",
+            "review_failed": "Независимая проверка не завершилась; автоматическое одобрение отменено.",
+        },
+        "en": {
+            "diff_failed": "A verifiable Git diff could not be retrieved.",
+            "diff_missing": "Git diff output is missing.",
+            "diff_truncated": "The patch is truncated or exceeds the review limit; approval is withheld.",
+            "no_diff": "No Git diff was supplied; independent review was not applicable.",
+            "review_failed": "Independent review did not complete; automatic approval was withheld.",
+        },
+        "ka": {
+            "diff_failed": "შემოწმებადი Git diff ვერ იქნა მიღებული.",
+            "diff_missing": "Git diff-ის შედეგი არ არის.",
+            "diff_truncated": "ცვლილებები ზედმეტად დიდია ან diff შეკვეცილია; ავტომატური დამტკიცება შეჩერებულია.",
+            "no_diff": "Git diff არ არის მოწოდებული; დამოუკიდებელი შემოწმება საჭირო არ არის.",
+            "review_failed": "დამოუკიდებელი შემოწმება ვერ დასრულდა; ავტომატური დამტკიცება შეჩერებულია.",
+        },
+    }.get(language)
+    if messages is None:
+        messages = {
+            "diff_failed": "A verifiable Git diff could not be retrieved.",
+            "diff_missing": "Git diff output is missing.",
+            "diff_truncated": "The patch is truncated or exceeds the review limit; approval is withheld.",
+            "no_diff": "No Git diff was supplied; independent review was not applicable.",
+            "review_failed": "Independent review did not complete; automatic approval was withheld.",
+        }
     events = tool_events if isinstance(tool_events, list) else []
     diff_parts = []
     truncated = False
@@ -105,13 +136,13 @@ def review_engineering_task(client_factory, request, reply, tool_events):
         if event.get("status") != "completed" or not isinstance(result, dict):
             return {
                 "tool": "independent_review", "status": "failed",
-                "result": {"status": "blocked", "summary": "Git diff could not be verified."},
+                "result": {"status": "blocked", "summary": messages["diff_failed"]},
             }
         diff = result.get("diff")
         if not isinstance(diff, str):
             return {
                 "tool": "independent_review", "status": "failed",
-                "result": {"status": "blocked", "summary": "Git diff output is missing."},
+                "result": {"status": "blocked", "summary": messages["diff_missing"]},
             }
         truncated = truncated or bool(result.get("truncated"))
         if diff.strip():
@@ -119,7 +150,7 @@ def review_engineering_task(client_factory, request, reply, tool_events):
     if not diff_parts:
         return {
             "tool": "independent_review", "status": "skipped",
-            "result": {"status": "skipped", "summary": "No Git diff was supplied; independent review was not applicable."},
+            "result": {"status": "skipped", "summary": messages["no_diff"]},
         }
     diff_text = "\n\n".join(diff_parts)
     if truncated or len(diff_text) > 16000:
@@ -127,7 +158,7 @@ def review_engineering_task(client_factory, request, reply, tool_events):
             "tool": "independent_review", "status": "failed",
             "result": {
                 "status": "blocked",
-                "summary": "The patch is truncated or exceeds the independent review limit.",
+                "summary": messages["diff_truncated"],
             },
         }
 
@@ -216,7 +247,7 @@ def review_engineering_task(client_factory, request, reply, tool_events):
             "status": "failed",
             "result": {
                 "status": "blocked",
-                "summary": "Independent review could not be completed.",
+                "summary": messages["review_failed"],
                 "error": str(exc)[:1000],
             },
         }
