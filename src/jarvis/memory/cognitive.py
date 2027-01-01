@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import re
 import sqlite3
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -469,6 +470,91 @@ class CognitiveMemory:
                 (self.owner_id, candidate_id, candidate_id),
             ).fetchall()
         return [dict(row) for row in rows]
+
+    def retrieve_promoted(self, query: str, *, limit: int = 5,
+                          graph_expansion: bool = True) -> list[dict[str, Any]]:
+        """Retrieve only active promoted knowledge with an explainable sparse trace.
+
+        Draft, rejected and superseded candidates are never eligible. A single
+        bounded graph hop may add promoted neighbours, but graph expansion can
+        only supplement a lexical match; it cannot create an unanchored result.
+        """
+        if not isinstance(query, str) or not query.strip():
+            raise CognitiveMemoryError("retrieval query is required")
+        if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 100:
+            raise CognitiveMemoryError("limit must be between 1 and 100")
+        stop_words = {
+            "что", "это", "как", "для", "или", "мне", "меня", "мои", "мой",
+            "моя", "про", "при", "где", "когда", "есть", "был", "была",
+            "были", "на", "по", "из", "от", "до", "за", "не", "но", "да",
+            "the", "and", "for", "with", "what", "how", "are", "was",
+        }
+        terms = {
+            token for token in re.findall(r"[\\w]+", query.casefold().replace("ё", "е"))
+            if len(token) >= 3 and token not in stop_words
+        }
+        if not terms:
+            return []
+        with self._session() as db:
+            rows = db.execute(
+                "SELECT id,kind,title,content,confidence,provenance_json,promoted_at "
+                "FROM cognitive_candidates WHERE owner_id=? AND state='promoted'",
+                (self.owner_id,),
+            ).fetchall()
+            candidates = {row["id"]: dict(row) for row in rows}
+            ranked: dict[str, dict[str, Any]] = {}
+            for candidate_id, item in candidates.items():
+                title_terms = set(re.findall(
+                    r"[\\w]+", item["title"].casefold().replace("ё", "е")
+                ))
+                body_terms = set(re.findall(
+                    r"[\\w]+", item["content"].casefold().replace("ё", "е")
+                ))
+                title_hits = sorted(terms & title_terms)
+                body_hits = sorted(terms & body_terms)
+                if not title_hits and not body_hits:
+                    continue
+                raw_score = 3 * len(title_hits) + len(body_hits)
+                score = raw_score * (0.75 + 0.25 * float(item["confidence"]))
+                ranked[candidate_id] = {
+                    **item, "retrieval_score": round(score, 6),
+                    "matched_terms": sorted(set(title_hits + body_hits)),
+                    "retrieval_reason": "lexical", "via_candidate_id": None,
+                    "via_relation": None,
+                }
+            if graph_expansion and ranked:
+                seeds = tuple(ranked)
+                placeholders = ",".join("?" for _ in seeds)
+                links = db.execute(
+                    "SELECT l.source_id,l.target_id,l.relation,c.id,c.kind,c.title,c.content,"
+                    "c.confidence,c.provenance_json,c.promoted_at "
+                    "FROM cognitive_links l JOIN cognitive_candidates c "
+                    "ON c.id=l.target_id AND c.owner_id=l.owner_id "
+                    f"WHERE l.owner_id=? AND l.source_id IN ({placeholders}) "
+                    "AND l.relation IN ('related_to','supports','derived_from') "
+                    "AND c.state='promoted'",
+                    (self.owner_id, *seeds),
+                ).fetchall()
+                for row in links:
+                    candidate_id = row["id"]
+                    if candidate_id in ranked:
+                        continue
+                    seed_score = ranked[row["source_id"]]["retrieval_score"]
+                    ranked[candidate_id] = {
+                        "id": candidate_id, "kind": row["kind"], "title": row["title"],
+                        "content": row["content"], "confidence": row["confidence"],
+                        "provenance_json": row["provenance_json"],
+                        "promoted_at": row["promoted_at"],
+                        "retrieval_score": round(seed_score * 0.35, 6),
+                        "matched_terms": [], "retrieval_reason": "graph_expansion",
+                        "via_candidate_id": row["source_id"],
+                        "via_relation": row["relation"],
+                    }
+        ordered = sorted(
+            ranked.values(),
+            key=lambda item: (-item["retrieval_score"], item["id"]),
+        )
+        return ordered[:limit]
 
     def verify_audit_chain(self) -> bool:
         with self._session() as db:
