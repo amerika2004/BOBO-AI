@@ -1,8 +1,9 @@
 import json
 import tempfile
 import unittest
-from threading import Event, Thread
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from threading import Event
 from unittest.mock import patch
 
 from jarvis import task_execution as execution
@@ -43,32 +44,27 @@ class TaskExecutionTests(unittest.TestCase):
     def test_running_step_cannot_be_resolved_while_executor_is_active(self):
         entered = Event()
         release = Event()
-        errors = []
-
         def execute(step):
             entered.set()
             if not release.wait(2):
                 raise TimeoutError("Test executor was not released")
             return step.upper()
 
-        def worker():
+        with ThreadPoolExecutor(max_workers=1) as executor:
+            future = executor.submit(
+                execution.run_next,
+                self.store,
+                self.task.id,
+                execute,
+                lambda step, result: result == step.upper(),
+            )
+            self.assertTrue(entered.wait(2))
             try:
-                execution.run_next(self.store, self.task.id, execute, lambda step, result: result == step.upper())
-            except Exception as exc:  # surfaced in the main test thread
-                errors.append(exc)
-
-        thread = Thread(target=worker)
-        thread.start()
-        self.assertTrue(entered.wait(2))
-        try:
-            with self.assertRaises(ValueError):
-                execution.resolve_step(self.store, self.task.id, 0, completed=False)
-        finally:
-            release.set()
-        thread.join(2)
-
-        self.assertFalse(thread.is_alive())
-        self.assertEqual(errors, [])
+                with self.assertRaises(ValueError):
+                    execution.resolve_step(self.store, self.task.id, 0, completed=False)
+            finally:
+                release.set()
+            self.assertTrue(future.result(timeout=2))
         self.assertEqual(execution.get_steps(self.store, self.task.id)[0]["status"], "completed")
 
     def test_engineering_task_lifecycle_persists_completion(self):
