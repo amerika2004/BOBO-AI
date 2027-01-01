@@ -198,19 +198,15 @@ def review_engineering_task(client_factory, request, reply, tool_events, languag
             "stdout": str(result.get("stdout", ""))[:1000],
             "stderr": str(result.get("stderr", ""))[:1000],
         })
-    from jarvis.task_execution import redact_sensitive_text
+    from jarvis.task_execution import redact_sensitive_data
 
-    payload = {
+    payload = redact_sensitive_data({
         "response_language": language,
-        "task": redact_sensitive_text(str(request)[:5000]),
-        "author_summary": redact_sensitive_text(str(reply)[:3000]),
+        "task": str(request)[:5000],
+        "author_summary": str(reply)[:3000],
         "project_checks": checks[:3],
-        "git_diff": redact_sensitive_text(diff_text),
-    }
-    for check in payload["project_checks"]:
-        for key in ("stdout", "stderr", "command"):
-            if isinstance(check.get(key), str):
-                check[key] = redact_sensitive_text(check[key])
+        "git_diff": diff_text,
+    })
     try:
         client = client_factory()
         raw = client.chat([
@@ -444,13 +440,13 @@ def build_repair_prompt(tool_events, language="ru"):
     if latest_review is not None:
         findings = latest_review[1].get("findings", [])[:15]
         review_summary = str(latest_review[1].get("summary", review_summary))
-    from jarvis.task_execution import redact_sensitive_text
+    from jarvis.task_execution import redact_sensitive_data
 
-    payload = redact_sensitive_text(json.dumps({
+    payload = json.dumps(redact_sensitive_data({
         "failed_checks": failures,
         "review_summary": review_summary,
         "review_findings": findings,
-    }, ensure_ascii=False))
+    }), ensure_ascii=False)
     instructions = {
         "ru": (
             "Это единственная автоматическая попытка исправления (1/1). Исправь только "
