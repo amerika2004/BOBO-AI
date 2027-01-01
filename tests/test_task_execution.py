@@ -201,6 +201,16 @@ class TaskExecutionTests(unittest.TestCase):
             execution.record_task_artifact(self.store, artifact)
         self.assertEqual(execution.get_task_artifacts(self.store, self.task.id), [])
 
+    def test_recursive_redaction_covers_nested_json_and_output_values(self):
+        safe = execution.redact_sensitive_data({
+            "stdout": '{"status":"failed","note":"API_KEY=nested-output-secret"}',
+            "config": {"api_key": "nested-key-secret"},
+        })
+        serialized = json.dumps(safe, ensure_ascii=False)
+        self.assertNotIn("nested-output-secret", serialized)
+        self.assertNotIn("nested-key-secret", serialized)
+        self.assertIn("[REDACTED]", serialized)
+
     def test_task_artifact_storage_redacts_credentials(self):
         artifact = execution.prepare_task_artifact(
             self.store, self.task.id, "writer", 0,
