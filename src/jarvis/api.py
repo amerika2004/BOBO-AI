@@ -1461,8 +1461,6 @@ def make_handler(
                     emit({"type": "error", "error": str(exc)})
                 except OSError:
                     pass
-            except OSError:
-                pass
 
         def _stream_chat(self, payload, messages, conversation_id, ollama, tool_registry):
             self.send_response(200)
