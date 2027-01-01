@@ -41,6 +41,8 @@
 - trace completeness (included and excluded candidates);
 - retrieval utilization instrumentation.
 
+- chat-context integration includes only owner-scoped promoted candidates, treats stored text as data rather than instructions, and respects a hard character budget;
+
 ### Consolidation and learning
 - judge uncertainty and conflicting judgments;
 - success strategy extraction vs failure guardrail extraction;
