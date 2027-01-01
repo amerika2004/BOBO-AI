@@ -46,14 +46,23 @@ def _normalize_validity(value: str | None, field: str) -> str | None:
 class CognitiveMemory:
     """Owner-scoped SQLite store for episodes, candidates, links and audit events."""
 
-    def __init__(self, path: str | Path, *, owner_id: str) -> None:
+    def __init__(
+        self, path: str | Path, *, owner_id: str, initialize: bool = True
+    ) -> None:
         if not isinstance(owner_id, str) or not owner_id.strip():
             raise CognitiveMemoryError("owner_id is required")
+        if not isinstance(initialize, bool):
+            raise CognitiveMemoryError("initialize must be a boolean")
         self.path = Path(path).expanduser().resolve()
         self.owner_id = owner_id.strip()
         self._fts_available = False
+        self._schema_available = False
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        self._initialize()
+        if initialize:
+            self._initialize()
+            self._schema_available = True
+        else:
+            self._detect_schema()
 
     def _connect(self) -> sqlite3.Connection:
         db = sqlite3.connect(self.path, timeout=10)
@@ -70,6 +79,28 @@ class CognitiveMemory:
                 yield db
         finally:
             db.close()
+
+    def _detect_schema(self) -> None:
+        """Detect an already initialized cognitive store without performing DDL."""
+        if not self.path.is_file():
+            return
+        with self._session() as db:
+            tables = {
+                row[0] for row in db.execute(
+                    "SELECT name FROM sqlite_master WHERE type='table'"
+                ).fetchall()
+            }
+            if "cognitive_candidates" not in tables:
+                return
+            columns = {
+                row["name"] for row in db.execute(
+                    "PRAGMA table_info(cognitive_candidates)"
+                ).fetchall()
+            }
+            self._schema_available = {"valid_from", "valid_until"}.issubset(columns)
+            self._fts_available = (
+                self._schema_available and "cognitive_candidate_fts" in tables
+            )
 
     def _initialize(self) -> None:
         with self._session() as db:
@@ -703,6 +734,8 @@ class CognitiveMemory:
         """
         if not isinstance(query, str) or not query.strip():
             raise CognitiveMemoryError("retrieval query is required")
+        if not self._schema_available:
+            return []
         if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 100:
             raise CognitiveMemoryError("limit must be between 1 and 100")
         stop_words = {
