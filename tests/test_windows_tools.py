@@ -177,7 +177,7 @@ class ProjectCheckRunnerTests(unittest.TestCase):
                 output = WindowsTools([root]).run_project_check(str(root), "ruff")
             self.assertEqual(output["status"], "passed")
             args, kwargs = run.call_args
-            self.assertEqual(args[0][-5:], ["ruff", "check", "src", "tests"][-5:])
+            self.assertEqual(args[0][-4:], ["ruff", "check", "src", "tests"])
             self.assertEqual(kwargs["cwd"], root.resolve())
             self.assertFalse(kwargs["shell"])
             self.assertEqual(kwargs["timeout"], 180)
