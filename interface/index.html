@@ -40,7 +40,7 @@
     </details>
     <nav id="threads" aria-label="История чатов" data-i18n-aria-label="chat_history"></nav>
     <div class="sidebar-bottom">
-      <div class="profile"><div class="profile-avatar">B</div><div><strong id="profile-name" data-i18n="local_profile">Локальный профиль</strong><small data-i18n="local_runtime">Ollama · локально</small></div><i></i></div>
+      <div class="profile"><div class="profile-avatar">B</div><div><strong id="profile-name">Локальный профиль</strong><small data-i18n="local_runtime">Ollama · локально</small></div><i></i></div>
       <button id="open-settings" data-i18n="settings">⚙ Настройки</button>
     </div>
   </aside>
@@ -97,7 +97,7 @@
       <h1 data-i18n="title_memory">Память</h1>
       <div id="project-index-panel" hidden>
         <button id="project-index-refresh" type="button" data-i18n="project_index_refresh">Обновить индекс файлов BoboAI</button>
-        <p id="project-index-status" aria-live="polite" data-i18n="project_index_desc">Исходники и документация проекта</p>
+        <p id="project-index-status" aria-live="polite">Исходники и документация проекта</p>
       </div>
       <input id="memory-search" class="search-box" placeholder="Поиск по сохранённым сведениям" data-i18n-placeholder="search_saved" aria-label="Поиск по памяти" data-i18n-aria-label="search_saved">
       <select id="memory-filter" aria-label="Тип записи" data-i18n-aria-label="memory_type"><option value="" data-i18n="all_types">Все типы</option><option value="long_term" data-i18n="about_user">О пользователе</option><option value="project" data-i18n="project">Проект</option><option value="knowledge" data-i18n="knowledge">Знание</option><option value="experience" data-i18n="experience">Опыт</option></select>
@@ -155,7 +155,7 @@
           <h1 data-i18n="title_vision">Зрение</h1><p data-i18n="vision_desc">Анализ изображения и поиск информации в интернете.</p></div>
       </header>
       <div id="vision-progress" class="vision-progress" hidden aria-live="polite">
-        <div class="vision-progress-top"><strong id="vision-stage" data-i18n="preparing">Подготовка</strong><span id="vision-percent">0%</span></div>
+        <div class="vision-progress-top"><strong id="vision-stage">Подготовка</strong><span id="vision-percent">0%</span></div>
         <div class="vision-progress-track" role="progressbar" aria-label="Этап обработки" data-i18n-aria-label="progress_accessible" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="vision-progress-fill"></div></div>
         <small id="vision-time"></small>
       </div>
@@ -188,7 +188,7 @@
         <div class="vision-output">
           <section class="vision-result-card">
             <h2 data-i18n="analysis_result">Результат анализа</h2>
-            <p id="vision-status" aria-live="polite" data-i18n="vision_result_placeholder">Здесь появится описание изображения и результаты анализа лиц.</p>
+            <p id="vision-status" aria-live="polite">Здесь появится описание изображения и результаты анализа лиц.</p>
           </section>
           <section class="vision-result-card">
             <h2 data-i18n="web_search">Поиск в интернете</h2>
@@ -214,7 +214,7 @@
 <dialog id="settings">
     <div class="dialog-head"><h2 data-i18n="settings_title">Настройки BoboAI</h2><button id="close-settings" data-i18n="close">Закрыть</button></div>
     <div class="dialog-body">
-      <div class="setting-row"><div><strong id="account-label" data-i18n="account">Учётная запись</strong><small id="account-role"></small></div><button id="logout" data-i18n="logout">Выйти</button></div>
+      <div class="setting-row"><div><strong id="account-label">Учётная запись</strong><small id="account-role"></small></div><button id="logout" data-i18n="logout">Выйти</button></div>
       <details class="settings-disclosure" open>
         <summary data-i18n="language_section">Язык и локализация</summary>
         <label for="pref-language" data-i18n="language_label">Язык интерфейса, ответов и обращений</label>
@@ -246,8 +246,8 @@
         <p data-i18n="shared_note">Импорт создаёт личную копию. Удаление публикации не удаляет уже импортированные копии.</p>
         <p data-i18n="personal_note">Личные чаты автоматически не публикуются. Перед публикацией можно изменить текст и подпись.</p>
       </details>
-      <div class="setting-row"><div><strong data-i18n="model">Модель</strong><small id="model-name" data-i18n="checking_connection">Проверяю подключение…</small></div><button id="refresh-status" data-i18n="refresh">Обновить состояние</button></div>
-      <div class="setting-row"><label for="voice-device"><strong data-i18n="input_device">Устройство ввода</strong><small id="voice-device-note" data-i18n="voice_device_note">Выбор применяется после перезапуска голосового BoboAI</small></label><select id="voice-device"></select></div>
+      <div class="setting-row"><div><strong data-i18n="model">Модель</strong><small id="model-name">Проверяю подключение…</small></div><button id="refresh-status" data-i18n="refresh">Обновить состояние</button></div>
+      <div class="setting-row"><label for="voice-device"><strong data-i18n="input_device">Устройство ввода</strong><small id="voice-device-note">Выбор применяется после перезапуска голосового BoboAI</small></label><select id="voice-device"></select></div>
       <button id="save-voice-device" data-i18n="save_microphone">Сохранить микрофон</button>
       <details class="settings-disclosure" open><summary data-i18n="voice_input">Голос и ввод</summary>
       <label><input id="pref-read_aloud" type="checkbox" checked> <span data-i18n="read_aloud">Озвучивать ответы в голосовом режиме</span></label>
@@ -256,8 +256,8 @@
       <button id="save-preferences" type="button" data-i18n="save_preferences">Сохранить личные настройки</button>
       <p id="preferences-status" aria-live="polite"></p>
       <details class="settings-disclosure"><summary data-i18n="diagnostics">Диагностика и журнал</summary>
-      <div><strong data-i18n="services_status">Состояние служб и компьютера</strong><pre class="setting-output" id="system-output" data-i18n="refresh_status_prompt">Нажмите «Обновить состояние».</pre></div>
-      <div><div class="setting-row"><strong data-i18n="audit_log">Журнал действий BoboAI</strong><button id="refresh-audit" data-i18n="refresh_audit">Обновить журнал</button></div><pre class="setting-output" id="audit-output" data-i18n="audit_empty">Действия инструментов будут появляться здесь.</pre></div>
+      <div><strong data-i18n="services_status">Состояние служб и компьютера</strong><pre class="setting-output" id="system-output">Нажмите «Обновить состояние».</pre></div>
+      <div><div class="setting-row"><strong data-i18n="audit_log">Журнал действий BoboAI</strong><button id="refresh-audit" data-i18n="refresh_audit">Обновить журнал</button></div><pre class="setting-output" id="audit-output">Действия инструментов будут появляться здесь.</pre></div>
       </details>
     </div>
   </dialog>
