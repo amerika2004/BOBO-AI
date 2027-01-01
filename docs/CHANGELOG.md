@@ -1,3 +1,7 @@
+## 2027-01-01 — durable AgentResult storage
+
+- feat(agents): сохранять AgentResult в SQLite — добавлена таблица agent_results, owner-scoped запись, идемпотентность по SHA-256 payload hash, проверка целостности и metadata при чтении, фильтр по agent_id. Автоматический agent handoff ещё не подключён. Изменение ожидает CI.
+
 ## 2027-01-01 — durable TaskPlan persistence
 
 - `feat(tasks): сохранять полный TaskPlan в SQLite` — добавлены `task_plans`, `set_plan` и `get_plan`. Полный schema v1 envelope и упорядоченные pending steps записываются одной транзакцией; повторная запись запрещена; чтение повторно валидирует payload и версию. Legacy step-only задачи продолжают читаться. GitHub Actions run #169: Ruff, 210 unit-тестов (25 optional voice tests skipped) и PowerShell parsing — успешно на Windows/Python 3.12.
