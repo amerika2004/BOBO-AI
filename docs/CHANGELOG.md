@@ -190,3 +190,12 @@
 - Expired running tasks/steps переводятся в blocked; автоматического replay после аварии нет, требуется явная проверка.
 - Добавлены 14 тестов на contention, heartbeat, ownership, fencing, expiry, legacy recovery и безопасный release. Для длительного планового выполнения добавлен keepalive heartbeat thread. Добавлен API integration test; GitHub Actions запускается для PR.
 - Engineering coding lifecycle теперь тоже использует task lease: checkpoints и finish fenced точным agent/token; активные задачи другого процесса не прерываются; model/tool loop поддерживает heartbeat keeper.
+
+
+## 2027-01-01 — Device locale negotiation hardening
+
+- Устройство передаёт упорядоченный список navigator.languages; backend выбирает первую поддерживаемую локаль (RU/EN/KA), а не только первый язык браузера.
+- Сохранена совместимость со старым device_language; ручная настройка профиля имеет приоритет над всеми locale hints.
+- Персональные инструкции обращения и приветствий теперь формируются на языке выбранного профиля.
+- Прогресс Task Monitor и даты heartbeat форматируются на текущей локали.
+- Добавлены regression tests на fallback списка локалей, приоритет профиля и локализованный account context.
