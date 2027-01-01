@@ -147,12 +147,18 @@ def review_engineering_task(client_factory, request, reply, tool_events):
             "stdout": str(result.get("stdout", ""))[:1000],
             "stderr": str(result.get("stderr", ""))[:1000],
         })
+    from jarvis.task_execution import redact_sensitive_text
+
     payload = {
-        "task": str(request)[:5000],
-        "author_summary": str(reply)[:3000],
+        "task": redact_sensitive_text(str(request)[:5000]),
+        "author_summary": redact_sensitive_text(str(reply)[:3000]),
         "project_checks": checks[:3],
-        "git_diff": diff_text,
+        "git_diff": redact_sensitive_text(diff_text),
     }
+    for check in payload["project_checks"]:
+        for key in ("stdout", "stderr", "command"):
+            if isinstance(check.get(key), str):
+                check[key] = redact_sensitive_text(check[key])
     try:
         client = client_factory()
         raw = client.chat([
