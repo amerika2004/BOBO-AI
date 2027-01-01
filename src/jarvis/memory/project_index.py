@@ -120,11 +120,12 @@ def refresh(root, index, *, force=False):
     finally:
         _LOCK.release()
 
-def search(root, index, query, limit=4):
+def search(root, index, query, limit=4, *, refresh_index=True):
     words = sorted(_query_words(query), key=lambda w: (-len(w), w))[:20]
     if not words or not 1 <= limit <= 12:
         return []
-    refresh(root, index)
+    if refresh_index:
+        refresh(root, index)
     index = Path(index)
     if not index.exists():
         return []
@@ -156,8 +157,16 @@ def _excerpt(row, query, max_chars):
     return row["first_line"] + start, row["first_line"] + end, content
 
 
-def source_context(root, index, query, budget=3000, client=None):
-    if client is None:
+def source_context(root, index, query, budget=3000, client=None, *, refresh_async=False):
+    if refresh_async:
+        # Never scan a project tree on the interactive chat request path.
+        threading.Thread(target=refresh, args=(root, index), daemon=True).start()
+        if client is None:
+            rows = search(root, index, query, refresh_index=False)
+        else:
+            from jarvis.memory.project_semantic import hybrid_search
+            rows = hybrid_search(root, index, query, client, refresh_index=False)
+    elif client is None:
         rows = search(root, index, query)
     else:
         from jarvis.memory.project_semantic import hybrid_search
