@@ -184,5 +184,57 @@ class ReplayEvaluationTests(unittest.TestCase):
             )
 
 
+    def test_structured_reviewer_decision_is_persisted_and_verified(self):
+        result = self.pipeline.evaluate(
+            "reviewed-candidate",
+            "narrow candidate",
+            [ReplayCase("case", "input", "expected")],
+            replay=lambda candidate, value: "expected",
+            regression=lambda: True,
+            independent_review=lambda candidate, outcomes: {
+                "approved": True,
+                "rationale": "Source and replay evidence agree.",
+                "risks": [],
+            },
+            reviewer_id="critic-v2",
+        )
+        with sqlite3.connect(self.database) as db:
+            payload = json.loads(db.execute(
+                "SELECT artifact_json FROM cognitive_evaluations WHERE artifact_id=?",
+                (result.artifact_id,),
+            ).fetchone()[0])
+        self.assertEqual(payload["reviewer_decision"], {
+            "approved": True,
+            "rationale": "Source and replay evidence agree.",
+            "risks": [],
+        })
+        self.assertTrue(self.pipeline.verify(
+            result.artifact_id,
+            candidate_id="reviewed-candidate",
+            candidate_text="narrow candidate",
+        ))
+
+    def test_structured_reviewer_risks_block_promotion_evidence(self):
+        result = self.pipeline.evaluate(
+            "risky-candidate",
+            "candidate with risk",
+            [ReplayCase("case", "input", "expected")],
+            replay=lambda candidate, value: "expected",
+            regression=lambda: True,
+            independent_review=lambda candidate, outcomes: {
+                "approved": True,
+                "rationale": "A concern remains.",
+                "risks": ["unverified source"],
+            },
+            reviewer_id="critic-v2",
+        )
+        self.assertFalse(result.independent_review_passed)
+        self.assertTrue(self.pipeline.verify(
+            result.artifact_id,
+            candidate_id="risky-candidate",
+            candidate_text="candidate with risk",
+        ))
+
+
 if __name__ == "__main__":
     unittest.main()
