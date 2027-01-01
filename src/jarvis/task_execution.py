@@ -563,8 +563,13 @@ def run_next(store, task_id, execute, verify, agent_result_factory=None, *, agen
                 raise ValueError("Step state changed before completion")
     except Exception:
         with store._session() as db:
-            db.execute("UPDATE task_steps SET status='blocked' WHERE task_id=? AND position=? "
-                       "AND status='running'", (task_id, step["position"]))
+            if lease_token is not None:
+                _require_active_lease(db, store, task_id, agent_id.strip(), lease_token)
+            db.execute(
+                "UPDATE task_steps SET status='blocked' "
+                "WHERE task_id=? AND position=? AND status='running'",
+                (task_id, step["position"]),
+            )
         raise
     return True
 
