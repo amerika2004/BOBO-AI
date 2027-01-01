@@ -965,16 +965,21 @@ class CognitiveMemory:
                 raw_score = 3 * len(title_hits) + len(body_hits)
                 match = fts_matches.get(candidate_id)
                 fts_bonus = 1.0 / int(match["rank"]) if match else 0.0
-                score = (
-                    raw_score * (0.75 + 0.25 * float(item["confidence"]))
-                    + fts_bonus
-                )
+                confidence_multiplier = 0.75 + 0.25 * float(item["confidence"])
+                score = raw_score * confidence_multiplier + fts_bonus
                 ranked[candidate_id] = {
                     **item, "retrieval_score": round(score, 6),
                     "matched_terms": sorted(set(title_hits + body_hits)),
                     "retrieval_reason": "bm25+lexical" if match else "lexical",
                     "bm25_rank": match["rank"] if match else None,
                     "bm25_score": round(float(match["bm25_score"]), 8) if match else None,
+                    "score_components": {
+                        "title_term_hits": len(title_hits),
+                        "body_term_hits": len(body_hits),
+                        "lexical_score": raw_score,
+                        "confidence_multiplier": round(confidence_multiplier, 4),
+                        "bm25_rank_bonus": round(fts_bonus, 6),
+                    },
                     "via_candidate_id": None, "via_relation": None,
                 }
             if graph_expansion and ranked:
@@ -1012,6 +1017,10 @@ class CognitiveMemory:
                         "retrieval_score": round(seed_score * 0.35, 6),
                         "matched_terms": [], "retrieval_reason": "graph_expansion",
                         "bm25_rank": None, "bm25_score": None,
+                        "score_components": {
+                            "graph_seed_weight": 0.35,
+                            "seed_score": round(seed_score, 6),
+                        },
                         "via_candidate_id": row["source_id"],
                         "via_relation": row["relation"],
                     }
