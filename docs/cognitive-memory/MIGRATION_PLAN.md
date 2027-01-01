@@ -42,4 +42,4 @@ The target specification is normative. Existing runtime behavior is not preserve
 
 ## Current implementation boundary
 
-The first cognitive foundation module adds a separate owner-scoped schema for episodes, candidates, links and hash-chained audit events. It is not yet wired into API routes, legacy workers or user-facing retrieval. Existing data has not been migrated. No legacy tables or records have been modified.
+The cognitive foundation adds a separate owner-scoped schema for episodes, candidates, links and hash-chained audit events. The background worker now captures completed-task episodes and stages source-backed/dialogue drafts without auto-promotion. Read-only owner-scoped API endpoints and a basic Learning UI panel expose episodes and drafts. Existing data has not been bulk-migrated; legacy tables remain as staging inputs, and no legacy records have been deleted.
