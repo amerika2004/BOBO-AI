@@ -35,4 +35,4 @@
 
 **Безопасность миграции:** сначала фиксируются schema/data migration и rollback strategy; миграции должны быть версионированы, идемпотентны, проверять целостность и сохранять owner/profile boundaries. Никакое массовое удаление или необратимое преобразование пользовательских данных не выполняется без отдельного безопасного механизма.
 
-**Текущая точка:** baseline-аудит выявил существенный разрыв между legacy auto-accept consolidation и целевым validation/replay/promotion pipeline. Следующий инженерный этап — построение versioned cognitive schema и gated learning pipeline; реализация должна идти по новой модели, а не латать старую.
+**Текущая точка:** в рабочей ветке создана versioned cognitive schema v2, legacy auto-accept заменён на capture/staging-only worker, добавлены owner-scoped read/reject API, базовая Learning UI и read-only legacy migration inventory. Независимый evaluator/replay pipeline, полная миграция legacy данных, hybrid retrieval и полный release gate ещё не завершены.
