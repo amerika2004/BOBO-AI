@@ -290,6 +290,16 @@ def completion_gate_notice(tool_events, language="ru"):
         "en": "Independent review was not performed.",
         "ka": "ცვლილებების დამოუკიდებელი შემოწმება არ ჩატარებულა.",
     }.get(language, "Independent review was not performed.")
+    missing_diff = {
+        "ru": "Полный Git diff не получен; невозможно подтвердить отсутствие изменений.",
+        "en": "A complete Git diff was not captured; the absence of changes cannot be verified.",
+        "ka": "სრული Git diff არ დაფიქსირებულა; ცვლილებების არარსებობა ვერ დასტურდება.",
+    }.get(language, "A complete Git diff was not captured.")
+    truncated_diff = {
+        "ru": "Git diff неполный или обрезан; независимое одобрение невозможно.",
+        "en": "The Git diff is incomplete or truncated; approval is withheld.",
+        "ka": "Git diff არასრულია ან შეკვეცილია; დამტკიცება შეჩერებულია.",
+    }.get(language, "The Git diff is incomplete or truncated.")
     for event in events:
         if not isinstance(event, dict):
             continue
@@ -321,16 +331,27 @@ def completion_gate_notice(tool_events, language="ru"):
     if has_diff and not checks:
         failed_checks.append({"check": "verification", "status": "not run", "return_code": None})
     failed_reviews = []
-    if latest_review is not None:
-        event, result = latest_review
+    if latest_diff is None:
+        failed_reviews.append({"summary": missing_diff})
+    else:
+        diff_event, diff_result = latest_diff
         if (
-            event.get("status") != "completed"
-            or result.get("status") != "passed"
-            or result.get("decision") != "approve"
+            diff_event.get("status") != "completed"
+            or not isinstance(diff_result.get("diff"), str)
         ):
-            failed_reviews.append(result)
-    elif has_diff:
-        failed_reviews.append({"summary": missing_review})
+            failed_reviews.append({"summary": missing_diff})
+        elif diff_result.get("truncated"):
+            failed_reviews.append({"summary": truncated_diff})
+        elif latest_review is not None:
+            event, result = latest_review
+            if (
+                event.get("status") != "completed"
+                or result.get("status") != "passed"
+                or result.get("decision") != "approve"
+            ):
+                failed_reviews.append(result)
+        elif has_diff:
+            failed_reviews.append({"summary": missing_review})
     if not failed_checks and not failed_reviews:
         return ""
     labels = {
