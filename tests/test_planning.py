@@ -99,7 +99,7 @@ class PlanningTests(unittest.TestCase):
             stored = task_execution.get_steps(store, task.id)[0]["instruction"]
             self.assertEqual(
                 planning.deserialize_step(stored),
-                {"kind": "write", "instruction": "Draft"},
+                {"kind": "write", "instruction": "Draft", "depends_on": []},
             )
             self.assertIn('"schema_version": 1', stored)
             plan = task_execution.get_plan(store, task.id)
@@ -110,7 +110,7 @@ class PlanningTests(unittest.TestCase):
         legacy = '{"kind": "analyze", "instruction": "Compare"}'
         self.assertEqual(
             planning.deserialize_step(legacy),
-            {"kind": "analyze", "instruction": "Compare"},
+            {"kind": "analyze", "instruction": "Compare", "depends_on": []},
         )
 
     def test_rejects_unsupported_plan_schema_version(self):
