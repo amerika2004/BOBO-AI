@@ -2,9 +2,10 @@ name: BoboAI checks
 
 on:
   push:
-    branches: [main]
+    branches: [main, cognitive-memory-modernization]
   pull_request:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
