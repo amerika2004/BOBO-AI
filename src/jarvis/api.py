@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import hashlib
 import json
 import os
 import secrets
@@ -14,7 +15,8 @@ from http.cookies import CookieError, SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
-from urllib.parse import parse_qs, unquote, urlsplit
+from urllib.parse import parse_qs, quote, unquote, urlsplit
+from urllib.request import url2pathname
 
 from jarvis import community, learning, planning, task_execution, vision
 from jarvis.accounts import AccountError, AccountStore
@@ -488,16 +490,19 @@ def make_handler(
 
                 quality_model = model_router.coding.settings.model
                 fast_model = model_router.primary.settings.model
+                reviewer_model = os.getenv("JARVIS_REVIEWER_MODEL", "").strip() or fast_model
                 try:
                     installed_models = {name.removesuffix(":latest") for name in ollama.list_models()}
                     quality_installed = quality_model.removesuffix(":latest") in installed_models
                     fast_installed = fast_model.removesuffix(":latest") in installed_models
+                    reviewer_installed = reviewer_model.removesuffix(":latest") in installed_models
                 except OllamaError:
-                    quality_installed = fast_installed = None
+                    quality_installed = fast_installed = reviewer_installed = None
                 self._send_json(200, {
                     "model": quality_model, "installed": quality_installed,
                     "fast_model": fast_model, "fast_installed": fast_installed,
                     "quality_model": quality_model, "quality_installed": quality_installed,
+                    "reviewer_model": reviewer_model, "reviewer_installed": reviewer_installed,
                     "default_mode": "auto",
                     "docs_ready": (coding.coding_docs.ROOT / "index.sqlite3").exists(),
                     "plugins": coding.catalog(),
@@ -628,6 +633,73 @@ def make_handler(
                     # Fencing tokens are secrets: only expose lease status, never the token.
                     lease.pop("lease_token", None)
                     self._send_json(200, {"lease": lease})
+                return
+            if request.path.startswith("/tasks/") and "/artifacts/" in request.path and not request.query:
+                parts = request.path.split("/")
+                if len(parts) != 5 or parts[3] != "artifacts":
+                    self._send_json(404, {"error": "not_found"})
+                    return
+                task_id = unquote(parts[2])
+                try:
+                    artifact_id = int(parts[4])
+                    records = task_execution.get_task_artifacts(self.user_memory, task_id)
+                    record = next((item for item in records if item["id"] == artifact_id), None)
+                    if record is None:
+                        self._send_json(404, {"error": "artifact_not_found"})
+                        return
+                    artifact = record["artifact"]
+                    parsed = urlsplit(artifact.uri)
+                    if parsed.scheme != "file" or parsed.netloc:
+                        self._send_json(404, {"error": "artifact_not_available"})
+                        return
+                    parent = Path(self.user_memory.path).resolve().parent
+                    root_candidate = parent / "task_artifacts"
+                    if root_candidate.is_symlink():
+                        self._send_json(404, {"error": "artifact_not_found"})
+                        return
+                    artifact_root = root_candidate.resolve()
+                    candidate = Path(url2pathname(unquote(parsed.path)))
+                    if candidate.is_symlink():
+                        self._send_json(404, {"error": "artifact_not_found"})
+                        return
+                    artifact_path = candidate.resolve()
+                    artifact_path.relative_to(artifact_root)
+                    if not artifact_path.is_file():
+                        self._send_json(404, {"error": "artifact_not_found"})
+                        return
+                    content = artifact_path.read_bytes()
+                    if (
+                        len(content) != artifact.size_bytes
+                        or hashlib.sha256(content).hexdigest() != artifact.content_hash
+                    ):
+                        self._send_json(409, {"error": "artifact_integrity_failed"})
+                        return
+                except (ValueError, OSError):
+                    self._send_json(404, {"error": "artifact_not_found"})
+                    return
+                self.send_response(200)
+                self.send_header("Content-Type", artifact.media_type)
+                self.send_header("Content-Length", str(len(content)))
+                self.send_header(
+                    "Content-Disposition",
+                    "attachment; filename*=UTF-8''" + quote(artifact_path.name),
+                )
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(content)
+                return
+            if request.path.startswith("/tasks/") and request.path.endswith("/results"):
+                task_id = request.path[len("/tasks/"):-len("/results")]
+                try:
+                    items = task_execution.get_agent_results(self.user_memory, task_id)
+                except ValueError as exc:
+                    self._send_invalid(exc)
+                    return
+                self._send_json(200, {"items": [
+                    {"id": item["id"], "created_at": item["created_at"],
+                     "result": asdict(item["result"])}
+                    for item in items
+                ]})
                 return
             if request.path.startswith("/tasks/") and request.path.endswith("/evidence"):
                 task_id = request.path[len("/tasks/"):-len("/evidence")]
@@ -1443,7 +1515,7 @@ def make_handler(
                     if "application/x-ndjson" in self.headers.get("Accept", ""):
                         self._stream_coding_chat(
                             messages, conversation_id, payload["message"], coding_client,
-                            plugins, context_options, coding_registry, route,
+                            plugins, context_options, coding_registry, route, response_language,
                         )
                         return
                     engineering_task, recovered_tasks = task_execution.begin_engineering_task(
@@ -1468,6 +1540,36 @@ def make_handler(
                                 max_rounds=coding.CODING_TOOL_ROUNDS,
                                 conversation_id=conversation_id,
                             )
+                            review_event = coding.review_engineering_task(
+                                lambda: model_router.provider("reviewer"),
+                                payload["message"], reply, tool_events, response_language,
+                            )
+                            tool_events.append(review_event)
+                            if coding.should_attempt_repair(tool_events):
+                                messages.append({
+                                    "role": "user",
+                                    "content": coding.build_repair_prompt(
+                                        tool_events, response_language
+                                    ),
+                                })
+                                repair_reply, repair_events = run_tool_chat(
+                                    coding_client, messages, coding_registry,
+                                    max_rounds=coding.CODING_TOOL_ROUNDS,
+                                    conversation_id=conversation_id,
+                                )
+                                tool_events.extend(repair_events)
+                                if repair_reply:
+                                    reply = repair_reply
+                                repair_review = coding.review_engineering_task(
+                                    lambda: model_router.provider("reviewer"),
+                                    payload["message"], reply, tool_events, response_language,
+                                )
+                                tool_events.append(repair_review)
+                            gate_notice = coding.completion_gate_notice(
+                                tool_events, response_language
+                            )
+                            if gate_notice:
+                                reply = (reply + "\n\n" + gate_notice).strip()
                     except OllamaError as exc:
                         try:
                             task_execution.finish_engineering_task(
@@ -1557,7 +1659,10 @@ def make_handler(
                 },
             )
 
-        def _stream_coding_chat(self, messages, conversation_id, message, client, plugins, context_options, registry, route):
+        def _stream_coding_chat(
+            self, messages, conversation_id, message, client, plugins,
+            context_options, registry, route, response_language="ru",
+        ):
             self.send_response(200)
             self.send_header("Content-Type", "application/x-ndjson; charset=utf-8")
             self.send_header("Cache-Control", "no-store")
@@ -1608,6 +1713,90 @@ def make_handler(
                             emit({"type": "tool", "event": value})
                         elif kind == "done":
                             reply, tool_events = value
+                        elif kind == "error":
+                            raise RuntimeError(
+                                value.get("error", "Coding tool loop failed")
+                                if isinstance(value, dict) else str(value)
+                            )
+                    review_status = {
+                        "ru": "Выполняю независимую проверку изменений",
+                        "en": "Running independent code review",
+                        "ka": "ცვლილებების დამოუკიდებელი შემოწმება მიმდინარეობს",
+                    }.get(response_language, "Running independent code review")
+                    emit({"type": "status", "text": review_status})
+                    review_event = coding.review_engineering_task(
+                        lambda: model_router.provider("reviewer"),
+                        message, reply, tool_events, response_language,
+                    )
+                    tool_events.append(review_event)
+                    emit({"type": "tool", "event": review_event})
+                    task_execution.record_engineering_progress(
+                        self.user_memory, engineering_task.id, reply, tool_events,
+                        agent_id=engineering_agent_id, lease_token=engineering_lease_token,
+                    )
+                    if coding.should_attempt_repair(tool_events):
+                        repair_status = {
+                            "ru": "Исправляю замечания — одна попытка",
+                            "en": "Attempting one bounded repair",
+                            "ka": "ხარვეზების გამოსწორების ერთი მცდელობა",
+                        }.get(response_language, "Attempting one bounded repair")
+                        emit({"type": "status", "text": repair_status})
+                        messages.append({
+                            "role": "user",
+                            "content": coding.build_repair_prompt(
+                                tool_events, response_language
+                            ),
+                        })
+                        repair_reply = ""
+                        repair_events = []
+                        try:
+                            for kind, value in run_tool_chat_stream(
+                                client, messages, registry,
+                                max_rounds=coding.CODING_TOOL_ROUNDS,
+                                conversation_id=conversation_id,
+                            ):
+                                if kind == "token":
+                                    repair_reply += value
+                                    emit({"type": "token", "text": value})
+                                elif kind == "tool":
+                                    repair_events.append(value)
+                                    task_execution.record_engineering_progress(
+                                        self.user_memory, engineering_task.id,
+                                        reply + "\n\n" + repair_reply,
+                                        tool_events + repair_events,
+                                        agent_id=engineering_agent_id,
+                                        lease_token=engineering_lease_token,
+                                    )
+                                    emit({"type": "tool", "event": value})
+                                elif kind == "status":
+                                    emit({"type": "status", "text": value})
+                                elif kind == "done":
+                                    repair_reply, repair_events = value
+                                elif kind == "error":
+                                    raise RuntimeError(
+                                        value.get("error", "Coding repair loop failed")
+                                        if isinstance(value, dict) else str(value)
+                                    )
+                        except Exception:
+                            tool_events.extend(repair_events)
+                            raise
+                        tool_events.extend(repair_events)
+                        if repair_reply:
+                            reply = repair_reply
+                        repair_review = coding.review_engineering_task(
+                            lambda: model_router.provider("reviewer"),
+                            message, reply, tool_events, response_language,
+                        )
+                        tool_events.append(repair_review)
+                        emit({"type": "tool", "event": repair_review})
+                    gate_notice = coding.completion_gate_notice(tool_events, response_language)
+                    if gate_notice:
+                        reply = (reply + "\n\n" + gate_notice).strip()
+                        emit({"type": "token", "text": "\n\n" + gate_notice})
+                    task_execution.record_engineering_progress(
+                        self.user_memory, engineering_task.id, reply, tool_events,
+                        agent_id=engineering_agent_id, lease_token=engineering_lease_token,
+                    )
                 task_execution.finish_engineering_task(
                     self.user_memory, engineering_task.id, reply, tool_events,
                     agent_id=engineering_agent_id, lease_token=engineering_lease_token,

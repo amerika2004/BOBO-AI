@@ -115,7 +115,7 @@ class ModelRouter:
             )
 
     def provider(self, role: str = "primary") -> OllamaProvider:
-        if role not in {"primary", "coding", "embeddings"}:
+        if role not in {"primary", "coding", "embeddings", "reviewer"}:
             raise ValueError(f"Unknown model role: {role}")
         if role not in self._providers:
             configured = self.settings
@@ -138,6 +138,19 @@ class ModelRouter:
                 if not model:
                     raise ValueError("Не задана embedding-модель.")
                 configured = replace(self.settings, model=model)
+            elif role == "reviewer":
+                model = os.getenv("JARVIS_REVIEWER_MODEL", "").strip()
+                if not model or model == self.settings.model:
+                    return self.provider("primary")
+                timeout = float(os.getenv("JARVIS_REVIEWER_TIMEOUT", "600"))
+                configured = replace(
+                    self.settings,
+                    model=model,
+                    timeout_seconds=timeout,
+                    context_tokens=8192,
+                    response_tokens=2048,
+                )
+                keep_alive = "60s"
             self._providers[role] = OllamaProvider(
                 OllamaClient(configured, keep_alive=keep_alive),
                 resource_manager=self.resources,
@@ -171,12 +184,17 @@ class ModelRouter:
                     "primary": {"model": self.settings.model, "installed": None},
                     "coding": {"model": os.getenv("JARVIS_CODING_MODEL", "qwen3-coder:30b").strip(), "installed": None},
                     "embeddings": {"model": self.settings.embedding_model, "installed": None},
+                    "reviewer": {
+                        "model": os.getenv("JARVIS_REVIEWER_MODEL", "").strip() or self.settings.model,
+                        "installed": None,
+                    },
                 },
             }
         roles = {
             "primary": self.settings.model,
             "coding": os.getenv("JARVIS_CODING_MODEL", "qwen3-coder:30b").strip(),
             "embeddings": self.settings.embedding_model,
+            "reviewer": os.getenv("JARVIS_REVIEWER_MODEL", "").strip() or self.settings.model,
         }
         return {
             "ollama": True,

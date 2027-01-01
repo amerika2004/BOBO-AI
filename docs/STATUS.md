@@ -177,3 +177,13 @@ TaskStep теперь содержит depends_on — ограниченный �
 ### Дополнение: локализация интерфейса и web voice
 
 Основные статические разделы интерфейса и динамические состояния чата, памяти, задач, исследований, устройств, Coding Mode, Composer, Vision, Community и журнала действий переведены на RU/EN/KA. Изменение языка обновляет открытые динамические представления. Web STT теперь получает язык профиля (ru/en/ka); XTTS синтезирует ru/en, а для ka используется браузерный SpeechSynthesis, если он доступен. Если в браузере нет голоса для выбранного языка, показывается локализованная ошибка. Это не меняет отдельный локальный desktop voice manager.
+
+## Task Evidence / Artifact lifecycle — 2027-01-01
+
+Добавлены typed TaskEvidence/TaskArtifact contracts schema v1, owner-scoped SQLite metadata и SHA-256 payload integrity. Research steps сохраняют URL/title/content hash; результаты research/analyze/write сохраняются как immutable content-addressed Markdown artifacts. Metadata AgentResult/evidence/artifact фиксируются одной транзакцией с завершением шага. API предоставляет owner-scoped metadata для evidence/artifacts/results и integrity-checked download из выделенного task_artifacts root. UI задач показывает шаги, agent summaries, источники, hashes и скачивание результатов.
+
+Engineering coding сохраняет полные project check reports (точная команда, exit code, duration, stdout/stderr) и Git diff artifacts. Git diff теперь включает HEAD revision и SHA-256 содержимого изменённых staged/working-tree файлов; если file hash недоступен, сохраняется hash diff-секции. Неуспешные/timeout проверки блокируют задачу. Перед сохранением артефактов и checkpoints выполняется redaction credentials/bearer/private-key. MIME type проверяется перед выдачей HTTP Content-Type, а agent_id evidence/artifact обязан совпадать с владельцем активной lease.
+
+Добавлен независимый reviewer pass: полный Git diff, user request, author summary и project check outputs; reviewer возвращает строгий JSON approve/block с findings. Любой непустой diff требует успешный project check и approve reviewer; malformed response, provider failure, truncated diff и major/blocker finding блокируют задачу. Отчёт сохраняется как review_report.
+
+GitHub Actions run #478 прошёл: JavaScript syntax, Ruff, 277 unit tests (25 optional voice tests skipped) и PowerShell parsing. Локальный Windows/browser E2E пользователя ещё не выполнялся.

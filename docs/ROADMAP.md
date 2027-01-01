@@ -143,3 +143,9 @@ Backend принимает упорядоченные browser/device locales и 
 ### Language support — follow-up
 
 Основные web UI views и динамические статусы локализованы на RU/EN/KA; Web STT следует выбранной локали, TTS использует XTTS для RU/EN и браузерный fallback для KA. Осталось проверить все редкие ветви UI и voice на Windows/browser E2E, проверить наличие грузинского системного голоса в целевых браузерах и при необходимости расширить набор локалей/голосовых моделей.
+
+### Task Evidence / Artifact lifecycle — 2027-01-01
+
+Реализованы typed AgentResult/TaskEvidence/TaskArtifact, owner-scoped API и integrity-checked downloads; Task UI показывает шаги, источники, summaries и артефакты. Engineering coding сохраняет project check reports и Git diff; независимый reviewer блокирует завершение при failed checks, malformed/truncated diff или major/blocker findings. Git diff evidence привязан к HEAD revision и SHA-256 файлов staged/working tree, с diff-section hash fallback. MIME headers и provenance agent_id fenced активной lease.
+
+Осталось: browser E2E на локальном Windows экземпляре, line-range provenance для repo evidence, безопасное включение untracked files в diff evidence и оценка reviewer quality на regression set.

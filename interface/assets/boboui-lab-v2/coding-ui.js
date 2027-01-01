@@ -26,6 +26,11 @@
       const data = await response.json(); catalog = data.plugins;
       status.textContent = data.model + ' · ' + (data.installed === true ? t('model_installed') :
         data.installed === false ? t('model_not_installed').replace('{model}', data.model) : t('ollama_unavailable'));
+      if (data.reviewer_model) {
+        const reviewerState = data.reviewer_installed === true ? t('model_installed') :
+          data.reviewer_installed === false ? t('model_not_installed').replace('{model}', data.reviewer_model) : t('ollama_unavailable');
+        status.textContent += ' · ' + t('reviewer_model') + ': ' + data.reviewer_model + ' (' + reviewerState + ')';
+      }
       if (!data.docs_ready) status.textContent += ' · ' + t('docs_not_installed');
       enabled.checked = options.enabled;
       modelMode.value = options.mode || 'auto';

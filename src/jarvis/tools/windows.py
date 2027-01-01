@@ -10,6 +10,7 @@ import platform
 import re
 import shutil
 import subprocess
+import time
 import webbrowser
 import xml.etree.ElementTree as ET
 from ctypes import wintypes
@@ -960,6 +961,8 @@ class WindowsTools:
             root / "src" / "jarvis"
         ).is_dir():
             raise WindowsToolError("The path is not a recognized BoboAI Python project root")
+        started = time.perf_counter()
+        command = subprocess.list2cmdline(commands[check])
         try:
             result = subprocess.run(
                 commands[check],
@@ -984,6 +987,8 @@ class WindowsTools:
                 "check": check, "status": "timeout", "return_code": None,
                 "stdout": stdout[-12000:], "stderr": stderr[-12000:],
                 "timeout_seconds": timeout, "path": str(root),
+                "command": command,
+                "duration_ms": int((time.perf_counter() - started) * 1000),
             }
         except OSError as exc:
             raise WindowsToolError(f"Could not start project check: {exc}") from exc
@@ -995,6 +1000,8 @@ class WindowsTools:
             "stderr": result.stderr[-12000:],
             "timeout_seconds": timeout,
             "path": str(root),
+            "command": command,
+            "duration_ms": int((time.perf_counter() - started) * 1000),
         }
 
     def resolve_allowed_path(self, value: str) -> Path:
