@@ -6,7 +6,7 @@ import re
 from dataclasses import asdict
 
 from jarvis import intent, learning, research_analysis, task_execution
-from jarvis.task_contracts import AgentContext, CONTRACT_SCHEMA_VERSION, AgentResult, TaskPlan, TaskStep
+from jarvis.task_contracts import AgentContext, AgentResult, CONTRACT_SCHEMA_VERSION, TaskPlan, TaskStep
 
 PLAN_SCHEMA_VERSION = CONTRACT_SCHEMA_VERSION
 _KINDS = {"research", "analyze", "write"}
@@ -35,7 +35,12 @@ PLAN_SCHEMA = {
                 "properties": {
                     "kind": {"type": "string", "enum": sorted(_KINDS)},
                     "instruction": {"type": "string"},
-                    "depends_on": {"type": "array", "items": {"type": "integer", "minimum": 0}, "maxItems": 5, "uniqueItems": True},
+                    "depends_on": {
+                        "type": "array",
+                        "items": {"type": "integer", "minimum": 0},
+                        "maxItems": 5,
+                        "uniqueItems": True,
+                    },
                 },
                 "required": ["kind", "instruction", "depends_on"],
                 "additionalProperties": False,
