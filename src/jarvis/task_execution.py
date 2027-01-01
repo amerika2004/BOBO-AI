@@ -2,6 +2,10 @@
 from __future__ import annotations
 
 import json
+import uuid
+
+
+_PROCESS_INSTANCE = uuid.uuid4().hex
 
 
 def _initialize(db):
@@ -97,6 +101,8 @@ def begin_engineering_task(store, conversation_id, message, project=None):
     recovered = []
     for task in previous[:3]:
         if task.status == "running":
+            if f"process_instance={_PROCESS_INSTANCE}" in task.description:
+                continue
             with store._session() as db:
                 _initialize(db)
                 db.execute(
@@ -114,7 +120,7 @@ def begin_engineering_task(store, conversation_id, message, project=None):
 
     task = store.create_task(
         message.strip()[:120],
-        f"{marker}\n{message.strip()}",
+        f"{marker}\\nprocess_instance={_PROCESS_INSTANCE}\\n{message.strip()}",
         project=project,
     )
     set_steps(store, task.id, [message.strip()])
