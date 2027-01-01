@@ -1132,8 +1132,15 @@ def _persist_engineering_diff_evidence(
         if not isinstance(event, dict) or event.get("tool") != "git_diff":
             continue
         result = event.get("result")
-        if not isinstance(result, dict) or not isinstance(result.get("diff"), str):
+        if (
+            not isinstance(result, dict)
+            or not isinstance(result.get("diff"), str)
+            or result.get("truncated")
+        ):
             continue
+        file_hashes = result.get("file_hashes")
+        if not isinstance(file_hashes, dict):
+            file_hashes = {}
         sections = re.split(r"(?m)(?=^diff --git )", result["diff"])
         for section in sections:
             match = re.search(r"(?m)^\+\+\+ b/(.+)$", section)
@@ -1153,7 +1160,7 @@ def _persist_engineering_diff_evidence(
                 "kind": "file",
                 "uri": "repo://" + file_path,
                 "title": file_path,
-                "content_hash": hashlib.sha256(
+                "content_hash": file_hashes.get(file_path) or hashlib.sha256(
                     redact_sensitive_text(section).encode("utf-8")
                 ).hexdigest(),
                 "source_revision": result.get("head_sha"),
