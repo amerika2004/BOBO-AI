@@ -518,3 +518,29 @@ class TaskExecutionTests(unittest.TestCase):
         )
         self.assertEqual(self.store.get_task(task.id).status, "blocked")
         self.assertIsNone(execution.get_task_lease(self.store, task.id, now=101))
+
+
+    def test_unleased_legacy_running_task_is_blocked_not_claimed(self):
+        task = self.store.create_task("Legacy active task")
+        self.store.update_task(task.id, status="running")
+        with self.store._session() as db:
+            db.execute(
+                "UPDATE task_steps SET status='running' WHERE task_id=? AND position=0",
+                (task.id,),
+            )
+        with self.assertRaisesRegex(ValueError, "missing task lease"):
+            execution.claim_task(self.store, task.id, "new-agent", now=100)
+        self.assertEqual(self.store.get_task(task.id).status, "blocked")
+        self.assertEqual(execution.get_steps(self.store, task.id)[0]["status"], "blocked")
+        self.assertIsNone(execution.get_task_lease(self.store, task.id, now=100))
+
+    def test_release_cannot_mark_task_completed_with_unfinished_steps(self):
+        task = self.store.create_task("No false completion")
+        lease = execution.claim_task(self.store, task.id, "worker", now=100)
+        with self.assertRaisesRegex(ValueError, "unfinished steps"):
+            execution.release_task(
+                self.store, task.id, "worker", lease["lease_token"],
+                status="completed", now=101,
+            )
+        self.assertEqual(self.store.get_task(task.id).status, "running")
+        self.assertIsNotNone(execution.get_task_lease(self.store, task.id, now=101))
