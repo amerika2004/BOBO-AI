@@ -153,4 +153,4 @@
 - Добавлен строгий AgentContext schema v1 и необязательная привязка AgentResult к позиции шага.
 - Planner передаёт агентам только успешные типизированные результаты объявленных зависимостей; независимые результаты исключены из контекста.
 - Добавлены тесты графа зависимостей, legacy compatibility, ownership/position validation и выборочной передачи контекста.
-- Изменение в feature/dependency-aware-agent-context; CI ожидается.
+- GitHub Actions run #196: Ruff, 224 unit-теста (25 optional voice tests skipped) и PowerShell parsing прошли на Windows/Python 3.12.
