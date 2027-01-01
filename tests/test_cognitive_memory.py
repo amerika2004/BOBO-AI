@@ -55,6 +55,50 @@ class CognitiveMemoryTests(unittest.TestCase):
         self.assertTrue(self.memory.verify_audit_chain())
         self.assertTrue(other.verify_audit_chain())
 
+    def test_episode_forget_deletes_links_and_audits_reason_digest(self):
+        for episode_id in ("forget-source", "forget-target"):
+            self.memory.record_episode(
+                episode_id, event_type="task.completed", payload={},
+                provenance={"source": "test"},
+                occurred_at="2027-01-02T00:00:00Z",
+            )
+        self.memory.link_episodes(
+            "forget-source", "forget-target", relation="followed_by",
+        )
+        result = self.memory.forget_episode(
+            "forget-source", reason="User requested deletion",
+        )
+        self.assertEqual(result, {"deleted": True, "links_deleted": 1})
+        self.assertEqual(
+            [item["id"] for item in self.memory.list_episodes()],
+            ["forget-target"],
+        )
+        self.assertEqual(self.memory.list_episode_links("forget-target"), [])
+        self.assertTrue(self.memory.verify_audit_chain())
+
+    def test_episode_forget_blocks_when_candidate_provenance_depends_on_it(self):
+        self.memory.record_episode(
+            "source-episode", event_type="task.completed", payload={},
+            provenance={"source": "test"},
+            occurred_at="2027-01-02T00:00:00Z",
+        )
+        self.memory.create_candidate(
+            "dependent-candidate", kind="semantic_fact", title="Derived fact",
+            content="Fact derived from source episode.",
+            provenance={"episode_ids": ["source-episode"]},
+        )
+        with self.assertRaises(CognitiveMemoryError):
+            self.memory.forget_episode(
+                "source-episode", reason="Remove source event",
+            )
+        self.memory.forget_candidate(
+            "dependent-candidate", reason="Remove dependent knowledge first",
+        )
+        result = self.memory.forget_episode(
+            "source-episode", reason="Remove source event",
+        )
+        self.assertTrue(result["deleted"])
+
     def test_episode_links_are_owner_scoped_idempotent_and_audited(self):
         for episode_id in ("step-a", "step-b"):
             self.memory.record_episode(
