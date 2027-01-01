@@ -11,6 +11,8 @@ class CodingTests(unittest.TestCase):
     def test_options_validate(self):
         self.assertEqual(coding.validate({"enabled": True, "plugins": ["language_docs"]}),
                          (True, ["language_docs"]))
+        self.assertEqual(coding.validate({"enabled": True}),
+                         (True, ["language_docs", "project_context"]))
         with self.assertRaises(ValueError):
             coding.validate({"enabled": True, "plugins": ["missing"]})
 
@@ -84,6 +86,22 @@ class CodingTests(unittest.TestCase):
             )
             self.assertIn("Project overview", result)
             self.assertEqual(coding.context("Python functions", [], project_root=root), "")
+
+    def test_project_context_default_plugin_schedules_background_refresh(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            data_dir = root / "data"
+            data_dir.mkdir()
+            with patch("jarvis.memory.project_index.source_context", return_value="indexed source") as source:
+                result = coding.context(
+                    "Найди обработчик авторизации",
+                    ["project_context"],
+                    project_root=root,
+                    project="BoboAI",
+                    data_dir=data_dir,
+                )
+        self.assertEqual(result, "indexed source")
+        self.assertTrue(source.call_args.kwargs["refresh_async"])
 
     def test_project_documentation_not_added_without_project_access(self):
         self.assertEqual(coding.context("Документация проекта", [], project_root=None), "")
