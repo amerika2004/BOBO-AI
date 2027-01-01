@@ -1376,6 +1376,10 @@
       const value = catalog[element.dataset.i18nTitle];
       if (value !== undefined) element.title = value;
     });
+    document.querySelectorAll('[data-i18n-alt]').forEach(element => {
+      const value = catalog[element.dataset.i18nAlt];
+      if (value !== undefined) element.alt = value;
+    });
     document.dispatchEvent(new CustomEvent('boboai:language-changed', {detail:{language}}));
     return language;
   }
