@@ -749,7 +749,8 @@ class CognitiveMemory:
         return [dict(row) for row in rows]
 
     def retrieve_promoted(self, query: str, *, limit: int = 5,
-                          graph_expansion: bool = True) -> list[dict[str, Any]]:
+                          graph_expansion: bool = True,
+                          project: str | None = None) -> list[dict[str, Any]]:
         """Retrieve only active promoted knowledge with an explainable sparse trace.
 
         Draft, rejected and superseded candidates are never eligible. A single
@@ -760,6 +761,10 @@ class CognitiveMemory:
             raise CognitiveMemoryError("retrieval query is required")
         if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 100:
             raise CognitiveMemoryError("limit must be between 1 and 100")
+        if project is not None and (
+            not isinstance(project, str) or not project.strip()
+        ):
+            raise CognitiveMemoryError("project must be a non-empty string or None")
         if not self._schema_available:
             return []
         stop_words = {
@@ -781,17 +786,18 @@ class CognitiveMemory:
                 fts_query = " OR ".join(f'"{term}"' for term in sorted(terms))
                 try:
                     fts_rows = db.execute(
-                        "SELECT c.id,c.kind,c.title,c.content,c.confidence,"
+                        "SELECT c.id,c.kind,c.title,c.content,c.project,c.confidence,"
                         "c.provenance_json,c.promoted_at,c.valid_from,c.valid_until,"
                         "bm25(cognitive_candidate_fts,0.0,0.0,5.0,1.0) AS bm25_score "
                         "FROM cognitive_candidate_fts "
                         "JOIN cognitive_candidates c ON c.rowid=cognitive_candidate_fts.rowid "
                         "WHERE cognitive_candidate_fts MATCH ? AND c.owner_id=? "
                         "AND c.state='promoted' "
+                        "AND (? IS NULL OR c.project IS NULL OR c.project=?) "
                         "AND (c.valid_from IS NULL OR c.valid_from <= ?) "
                         "AND (c.valid_until IS NULL OR c.valid_until > ?) "
                         "ORDER BY bm25_score,c.id",
-                        (fts_query, self.owner_id, self._now(), self._now()),
+                        (fts_query, self.owner_id, project, project, self._now(), self._now()),
                     ).fetchall()
                     if fts_rows:
                         rows = fts_rows
@@ -805,12 +811,13 @@ class CognitiveMemory:
                     fts_matches = {}
             if rows is None:
                 rows = db.execute(
-                    "SELECT id,kind,title,content,confidence,provenance_json,promoted_at,"
+                    "SELECT id,kind,title,content,project,confidence,provenance_json,promoted_at,"
                     "valid_from,valid_until FROM cognitive_candidates "
                     "WHERE owner_id=? AND state='promoted' "
+                    "AND (? IS NULL OR project IS NULL OR project=?) "
                     "AND (valid_from IS NULL OR valid_from <= ?) "
                     "AND (valid_until IS NULL OR valid_until > ?)",
-                    (self.owner_id, self._now(), self._now()),
+                    (self.owner_id, project, project, self._now(), self._now()),
                 ).fetchall()
             candidates = {row["id"]: dict(row) for row in rows}
             ranked: dict[str, dict[str, Any]] = {}
@@ -849,15 +856,16 @@ class CognitiveMemory:
                 placeholders = ",".join("?" for _ in seeds)
                 links = db.execute(
                     "SELECT l.source_id,l.target_id,l.relation,c.id,c.kind,c.title,c.content,"
-                    "c.confidence,c.provenance_json,c.promoted_at,c.valid_from,c.valid_until "
-                    "FROM cognitive_links l JOIN cognitive_candidates c "
+                    "c.confidence,c.provenance_json,c.promoted_at,c.valid_from,c.valid_until,"
+                    "c.project FROM cognitive_links l JOIN cognitive_candidates c "
                     "ON c.id=l.target_id AND c.owner_id=l.owner_id "
                     f"WHERE l.owner_id=? AND l.source_id IN ({placeholders}) "
                     "AND l.relation IN ('related_to','supports','derived_from') "
                     "AND c.state='promoted' "
+                    "AND (? IS NULL OR c.project IS NULL OR c.project=?) "
                     "AND (c.valid_from IS NULL OR c.valid_from <= ?) "
                     "AND (c.valid_until IS NULL OR c.valid_until > ?)",
-                    (self.owner_id, *seeds, self._now(), self._now()),
+                    (self.owner_id, *seeds, project, project, self._now(), self._now()),
                 ).fetchall()
                 for row in links:
                     candidate_id = row["id"]
@@ -870,7 +878,7 @@ class CognitiveMemory:
                         "provenance_json": row["provenance_json"],
                         "promoted_at": row["promoted_at"],
                         "valid_from": row["valid_from"],
-                        "valid_until": row["valid_until"],
+                        "valid_until": row["valid_until"], "project": row["project"],
                         "retrieval_score": round(seed_score * 0.35, 6),
                         "matched_terms": [], "retrieval_reason": "graph_expansion",
                         "bm25_rank": None, "bm25_score": None,
