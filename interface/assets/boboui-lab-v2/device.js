@@ -3,7 +3,8 @@
   const $ = id => document.getElementById(id);
   const t = key => window.boboLanguage?.t(key) || key;
   let timer = null, active = false, loading = false, last = null;
-  const labels = {
+  function buildLabels() {
+    const labels = {
     computer:t('device_computer'), cpu:t('device_cpu'), memory:t('device_memory'),
     graphics:t('device_graphics'), disks:t('device_disks'), volumes:t('device_volumes'),
     board:t('device_board'), bios:t('device_bios'), os:t('device_os'), audio:t('device_audio'),
@@ -12,7 +13,7 @@
     runtime:t('device_runtime'), hardwareSensors:t('device_hardware_sensors'),
     nvidia:t('device_nvidia'), browser:t('device_browser')
   };
-  const fields = {
+    const fields = {
     Name:t('device_name'), Manufacturer:t('device_manufacturer'), Model:t('device_model'),
     SystemType:t('device_system_type'), TotalPhysicalMemory:t('device_total_memory'),
     NumberOfCores:t('device_cores'), NumberOfLogicalProcessors:t('device_threads'),
@@ -41,6 +42,9 @@
     BrowserPixelDensity:t('device_pixel_density'), BrowserColorDepth:t('device_color_depth'),
     BrowserName:t('device_browser_name')
   };
+    return {labels, fields};
+  }
+  let {labels, fields} = buildLabels();
   async function browserInfo() {
     const data = {BrowserPlatform:navigator.platform, BrowserLanguage:navigator.language,
       BrowserLogicalProcessors:navigator.hardwareConcurrency || t('device_unavailable'),
@@ -153,6 +157,7 @@
     window.addEventListener('pagehide', () => clearInterval(timer));
   });
   document.addEventListener('boboai:language-changed', () => {
+    ({labels, fields} = buildLabels());
     for (const entry of cards.values()) entry.signature = null;
     if (active) { draw(); refresh(); }
   });
