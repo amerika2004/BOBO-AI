@@ -1449,6 +1449,18 @@ def make_handler(
                     emit({"type": "error", "error": str(exc)})
                 except OSError:
                     pass
+            except Exception as exc:
+                if "engineering_task" in locals():
+                    try:
+                        task_execution.finish_engineering_task(
+                            self.user_memory, engineering_task.id, str(exc), [], failed=True
+                        )
+                    except (ValueError, RuntimeError):
+                        pass
+                try:
+                    emit({"type": "error", "error": str(exc)})
+                except OSError:
+                    pass
             except OSError:
                 pass
 
