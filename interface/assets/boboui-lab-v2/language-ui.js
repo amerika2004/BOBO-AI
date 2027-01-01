@@ -138,4 +138,5 @@
     return t(keys[name] || name);
   }
   window.boboLanguage = {apply, deviceLanguage, resolve, t, viewTitle};
+  apply('device');
 })();
