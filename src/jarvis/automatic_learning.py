@@ -90,7 +90,9 @@ def consolidate(store: MemoryStore) -> None:
             content=item["content"],
             provenance={
                 "source_type": "dialogue_quote",
+                "legacy_kind": item["kind"],
                 "quote": item["quote"],
+                "related_memory_ids": [memory["id"] for memory in item["related"]],
                 "suggestion_id": item["id"],
             },
             confidence=0.5,
