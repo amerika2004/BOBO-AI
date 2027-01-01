@@ -1,7 +1,7 @@
 # Состояние проекта BoboAI
 
 Обновлено: 1 января 2027 г.  
-Последняя локально проверенная кодовая ревизия: 283ca92 (ветка main). Пользователь подтвердил на Windows: Ruff прошёл, 190 unit-тестов прошли, `ALL QUALITY CHECKS PASSED`. После этой проверки добавлены versioned step schema и типизированные TaskStep/TaskPlan/AgentResult schema v1. GitHub Actions run #142 подтвердил versioned steps; run #162 подтвердил текущие изменения: Ruff, 203 unit-теста и PowerShell parsing прошли. Локальный Windows-прогон этих новых изменений отдельно ещё не выполнялся.
+Последняя локально проверенная кодовая ревизия: 283ca92 (ветка main). Пользователь подтвердил на Windows: Ruff прошёл, 190 unit-тестов прошли, `ALL QUALITY CHECKS PASSED`. После этой проверки добавлены versioned step schema и типизированные TaskStep/TaskPlan/AgentResult schema v1. GitHub Actions run #142 подтвердил versioned steps; run #162 подтвердил typed contracts: Ruff, 203 unit-теста и PowerShell parsing прошли. Затем добавлено durable SQLite-хранение полного TaskPlan и ordered steps; этот новый increment ожидает CI. Локальный Windows-прогон новых изменений отдельно не заявляется.
 
 Это единственная актуальная сводка реализации. История изменений находится в CHANGELOG.md, целевая архитектура автономного инженера — в BOBOAI_AUTONOMOUS_ENGINEERING_BLUEPRINT.md, последовательность работ — в ROADMAP.md.
 
