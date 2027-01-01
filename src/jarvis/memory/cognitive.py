@@ -327,6 +327,61 @@ class CognitiveMemory:
             self._audit(db, "candidate.promoted", candidate_id, validation, now)
         return {"id": candidate_id, "state": "promoted"}
 
+    def reject_candidate(self, candidate_id: str, reason: str) -> dict[str, str]:
+        if not isinstance(candidate_id, str) or not candidate_id.strip():
+            raise CognitiveMemoryError("candidate id is required")
+        if not isinstance(reason, str) or not reason.strip():
+            raise CognitiveMemoryError("a rejection reason is required")
+        now = self._now()
+        details = {"reason": reason.strip()[:1000]}
+        with self._session() as db:
+            db.execute("BEGIN IMMEDIATE")
+            cursor = db.execute(
+                "UPDATE cognitive_candidates SET state='rejected',validation_json=?,updated_at=? "
+                "WHERE id=? AND owner_id=? AND state='draft'",
+                (self._json(details), now, candidate_id, self.owner_id),
+            )
+            if cursor.rowcount != 1:
+                raise CognitiveMemoryError("only an owned draft candidate can be rejected")
+            self._audit(db, "candidate.rejected", candidate_id, details, now)
+        return {"id": candidate_id, "state": "rejected"}
+
+    def supersede_candidate(self, candidate_id: str, superseded_id: str, *,
+                            reason: str) -> dict[str, str]:
+        if not isinstance(candidate_id, str) or not candidate_id.strip():
+            raise CognitiveMemoryError("replacement candidate id is required")
+        if not isinstance(superseded_id, str) or not superseded_id.strip():
+            raise CognitiveMemoryError("superseded candidate id is required")
+        if candidate_id == superseded_id:
+            raise CognitiveMemoryError("a candidate cannot supersede itself")
+        if not isinstance(reason, str) or not reason.strip():
+            raise CognitiveMemoryError("a supersession reason is required")
+        now = self._now()
+        details = {"superseded_id": superseded_id, "reason": reason.strip()[:1000]}
+        with self._session() as db:
+            db.execute("BEGIN IMMEDIATE")
+            rows = db.execute(
+                "SELECT id,state FROM cognitive_candidates WHERE owner_id=? AND id IN (?,?)",
+                (self.owner_id, candidate_id, superseded_id),
+            ).fetchall()
+            states = {row["id"]: row["state"] for row in rows}
+            if states.get(candidate_id) != "promoted":
+                raise CognitiveMemoryError("replacement candidate must already be promoted")
+            if states.get(superseded_id) != "promoted":
+                raise CognitiveMemoryError("only an active promoted candidate can be superseded")
+            db.execute(
+                "UPDATE cognitive_candidates SET state='superseded',updated_at=? "
+                "WHERE id=? AND owner_id=? AND state='promoted'",
+                (now, superseded_id, self.owner_id),
+            )
+            db.execute(
+                "INSERT INTO cognitive_links(owner_id,source_id,target_id,relation,created_at) "
+                "VALUES (?,?,?,'supersedes',?)",
+                (self.owner_id, candidate_id, superseded_id, now),
+            )
+            self._audit(db, "candidate.superseded", superseded_id, details, now)
+        return {"id": superseded_id, "state": "superseded"}
+
     def list_candidates(self, state: str | None = None, *,
                         limit: int = 100) -> list[dict[str, Any]]:
         if state is not None and state not in CANDIDATE_STATES:
