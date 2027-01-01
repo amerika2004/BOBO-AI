@@ -9,9 +9,9 @@
 |---|---|---|
 | Документационная структура и ТЗ | **ГОТОВО** | Пакет документации создан и связан из `docs/README.md` |
 | Этап 0: baseline-аудит памяти | **В ПРОЦЕССЕ** | Core, project index, часть UI, API routes и расширенный набор тестов просмотрены; полный lifecycle/security audit продолжается |
-| Этап 1: Memory Foundation | **В ПРОЦЕССЕ** | Episodes/candidates/links, owner scope, audit chain, worker и read/reject API подключены; безопасный promotion пока не завершён |
+| Этап 1: Memory Foundation | **В ПРОЦЕССЕ** | Episodes/candidates/links, owner scope, audit chain, worker, read/reject API и persisted-artifact gated promotion подключены; production evaluator policy ещё не завершена |
 | Этап 2: Retrieval & Governance | **В ПРОЦЕССЕ** | Добавлен изолированный sparse retrieval promoted candidates с one-hop graph expansion, trace и temporal validity; нет dense fusion, chat integration и полного governance |
-| Этап 3: Consolidation & Scaffold Learning | **В ПРОЦЕССЕ** | Worker работает в capture/staging-only; добавлен отдельный candidate-bound replay artifact prototype, интеграция с promotion и production evaluator ещё не завершены |
+| Этап 3: Consolidation & Scaffold Learning | **В ПРОЦЕССЕ** | Worker работает в capture/staging-only; candidate-bound replay artifacts связаны с promotion, но production-grade independent reviewer orchestration ещё не завершена |
 | Этап 4: Operations UI | **НЕ ГОТОВО** | Есть базовые Memory и Learning views; расширенные cognitive/observability panels отсутствуют в просмотренной разметке |
 | Этап 5: Sleep / Parameter Learning | **НЕ ГОТОВО** | Периодический consolidation worker есть; parameter-level learning не обнаружено |
 | Этап 6: Recursive Harness Improvement | **НЕ ГОТОВО** | Поздний этап после устойчивых regression/security gates |
@@ -40,7 +40,7 @@
 - Project index refresh удаляет stale chunks/files и использует lock; semantic indexing выполняется background thread. Это отдельный source-code index, не персональная память.
 - Chat context ограничен бюджетом по символам (default 2400) и включает durable memories, community/style context и optional project source context.
 - `learning.py` создаёт source-backed candidates из web/task. Ручной accept требует confirmed=True и выполняется в транзакции.
-- `automatic_learning.py` запускается из API startup и повторяет consolidation примерно каждые 60 секунд. В текущей ветке worker больше не auto-accept: он только пишет task episodes и переносит pending knowledge/dialogue suggestions в draft candidates. Replay/regression/independent evaluator pipeline пока не реализован.
+- `automatic_learning.py` запускается из API startup и повторяет consolidation примерно каждые 60 секунд. В текущей ветке worker больше не auto-accept: он только пишет task episodes и переносит pending knowledge/dialogue suggestions в draft candidates. Replay/regression/independent-review artifact foundation реализована; production adapters и reviewer isolation остаются незавершёнными.
 - `suggestions.review_suggestion` исправлена: pending/owner check, memory insert/update и status transition выполняются внутри `BEGIN IMMEDIATE`; добавлены конкурентные accept/reject regression tests.
 - UI-разметка содержит базовые Memory и Learning views, поиск/тип/архив, project index refresh и learning status filter. В просмотренной разметке нет Memory Explorer/Knowledge Graph/Retrieval Debugger/Audit/Consolidation dashboards.
 - API содержит routes для memory, suggestions, learning, archive, project index и task lifecycle. Важно пройти полный auth/scope path и все handlers, не ограничиваясь route inventory.
@@ -66,7 +66,6 @@
 - `learning.review()` уже использует `BEGIN IMMEDIATE` и в одной транзакции вставляет memory и переводит candidate в accepted/rejected. Это положительный образец для исправления `review_suggestion`.
 - `community.shared_knowledge` намеренно общая между профилями: публикации видны всем, `mine` отмечает владельца; импорт создаёт независимую personal copy. `profile_preferences` изолированы по owner. Shared context прямо маркирует публикации как непроверенные — это важная trust boundary, которую надо сохранить.
 - Удаление разговора имеет отдельную `conversation_records` копию; тест `test_deleted_conversation_keeps_host_record` подтверждает, что удаление чата не означает стирание исторического host record. Это должно быть явно описано в UX/forget policy.
-- `suggestions.review_suggestion` подтверждённо неатомарна: SELECT pending, запись memory через отдельный метод/session, затем UPDATE status в ещё одной session. Параллельные accept могут оба пройти предварительную проверку и создать дубликат; reject/accept также могут состязаться. Исправление должно выполнять claim/status transition и memory write в одном `BEGIN IMMEDIATE` transaction.
 
 ## Дополнительные результаты lifecycle/delete прохода
 
@@ -78,6 +77,6 @@
 
 ## Следующий этап
 
-Следующий этап: довести evaluator/replay artifact pipeline до проверяемого доверенного контура и связать его с транзакционным promotion по хешу полной версии candidate. Нынешний evaluation.py — foundation: replay получает canonical snapshot кандидата и входной fixture; artifacts хранятся неизменяемо и проверяются перед promotion. Regression и independent-review callbacks пока внедряются вызывающей стороной, поэтому реальная изоляция reviewer, evaluator orchestration и production policy ещё не готовы. Затем — dense+sparse fusion, chat integration, forget propagation, HTTP/UI integration и миграция legacy memories с dry-run/verification. Автоматический accept отключён.
+Следующий этап: заменить тестовые/injected evaluation callbacks на изолированные production adapters, задать воспроизводимые regression suites и независимый critic boundary, затем расширить dense+sparse retrieval и подключить cognitive recall к chat context. Параллельно продолжить полный forget propagation для episode provenance, legacy memories, caches и derived indexes; после этого — controlled legacy migration с dry-run/verification. Автоматический accept отключён.
 
-Локальный baseline до начала изменений был предоставлен пользователем: `run_jarvis.cmd --check` — Ruff PASS, 284 tests OK (25 skipped из-за optional dependencies). На commit `71116cfd` GitHub Actions PR run #584 прошёл: JavaScript syntax, Ruff, Python unit tests и PowerShell parse — SUCCESS. На актуальной ветке были добавлены UTC normalization, candidate-bound replay prototype и его тесты. CI последнего SHA требуется подтвердить после запуска; локальный Windows gate не запускался.
+Локальный baseline до начала изменений был предоставлен пользователем: `run_jarvis.cmd --check` — Ruff PASS, 284 tests OK (25 skipped из-за optional dependencies). На commit `71116cfd` GitHub Actions PR run #584 прошёл: JavaScript syntax, Ruff, Python unit tests и PowerShell parse — SUCCESS. На актуальной ветке добавлены UTC normalization, candidate-bound replay artifacts, expiry, immutable update guard, promotion integration и forget propagation для evaluation artifacts. CI для каждого commit запускается автоматически; итог текущего head ожидается. Локальный Windows gate не запускался.
