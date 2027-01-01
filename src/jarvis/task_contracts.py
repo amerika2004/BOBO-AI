@@ -117,7 +117,7 @@ class TaskPlan:
         steps = []
         for position, raw_step in enumerate(raw_steps):
             if not isinstance(raw_step, dict):
-                raise ValueError("Invalid task step structure")
+                raise TypeError("Task plan steps must be objects")
             step_payload = dict(raw_step)
             if "depends_on" not in step_payload and position:
                 step_payload["depends_on"] = [position - 1]
