@@ -296,3 +296,13 @@
 - Добавлены tests на полное удаление связей, owner isolation, минимизацию audit details и целостность hash chain.
 
 **Ограничения:** cognitive candidate vectors/caches пока не существуют; после появления производных индексов forget propagation должна расшириться на них. Эпизоды, которые могут упоминать candidate ID в provenance, пока не редактируются автоматически; отдельная политика episode redaction нужна до полного forget cutover.
+
+
+## 2027-01-02 — replay artifact prototype и timestamp normalization
+
+- Нормализованы timestamps эпизодов к UTC до записи и сравнения при идемпотентном повторе; добавлен timezone regression test.
+- Добавлен модуль memory/evaluation.py: replay получает и текст candidate, и входной пример; artifact связывает candidate content hash, evaluator version, reviewer identity, case outcome hashes и три результата (replay/regression/independent review).
+- verify() перепроверяет artifact digest, owner/candidate binding, candidate content hash и согласованность JSON с relational pass flags.
+- Добавлен tests/test_cognitive_evaluation.py для candidate binding, content mutation, owner isolation, tamper detection и fail-closed results.
+- Важно: pipeline пока не интегрирован с CognitiveMemory.promote_candidate; callbacks остаются доверенными локальными адаптерами, поэтому независимость reviewer и production promotion gate ещё не подтверждены. Не считать prototype завершённой системой promotion.
+- Исправлена устаревшая документация о неатомарности suggestions.review_suggestion: текущая реализация и конкурентные тесты используют одну транзакцию.
