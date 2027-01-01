@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import difflib
 import hashlib
 import os
 import shutil
@@ -130,33 +131,129 @@ class GitTools:
         except (OSError, RuntimeError):
             return None
 
+    @staticmethod
+    def _untracked_file_diff(root: Path, relative_path: str) -> tuple[str, str | None, bool]:
+        relative = PurePosixPath(relative_path)
+        header = f"diff --git a/{relative_path} b/{relative_path}\nnew file mode 100644\n"
+        if relative.is_absolute() or not relative.parts or ".." in relative.parts:
+            return header + "Untracked path rejected; review is incomplete.\n", None, True
+        candidate = root.joinpath(*relative.parts)
+        try:
+            if candidate.is_symlink():
+                return header + "Untracked symlink omitted; review is incomplete.\n", None, True
+            resolved = candidate.resolve(strict=True)
+            if resolved != root and root not in resolved.parents:
+                return header + "Untracked path escapes repository; review is incomplete.\n", None, True
+            if not resolved.is_file():
+                return header + "Untracked non-file omitted; review is incomplete.\n", None, True
+            if resolved.stat().st_size > 50 * 1024 * 1024:
+                return header + "Untracked file exceeds the 50 MiB review limit.\n", None, True
+            data = resolved.read_bytes()
+        except (OSError, RuntimeError):
+            return header + "Untracked file could not be read; review is incomplete.\n", None, True
+
+        digest = hashlib.sha256(data).hexdigest()
+        if b"\0" in data:
+            return header + "Binary untracked file omitted; review is incomplete.\n", digest, True
+        try:
+            text = data.decode("utf-8")
+        except UnicodeDecodeError:
+            return header + "Non-UTF-8 untracked file omitted; review is incomplete.\n", digest, True
+        lines = text.splitlines(keepends=True)
+        patch = "".join(
+            difflib.unified_diff([], lines, fromfile="/dev/null", tofile=f"b/{relative_path}", n=3)
+        )
+        result = header + patch
+        if result and not result.endswith("\n"):
+            result += "\n"
+        return result, digest, False
+
     def diff(self, path: str, staged: bool = False) -> dict[str, Any]:
         root = self._repository(path)
         executable = shutil.which("git") or "git"
-        arguments = ["diff", "--no-ext-diff", "--no-textconv", "--unified=3"]
+        try:
+            head_sha = self._run_raw(
+                executable, root, ["rev-parse", "--verify", "HEAD"]
+            ).strip()
+        except GitToolError:
+            head_sha = None
+
+        diff_arguments = ["diff", "--no-ext-diff", "--no-textconv", "--unified=3"]
         names_arguments = ["diff", "--name-only", "-z"]
         if staged:
-            arguments.append("--cached")
+            diff_arguments.append("--cached")
             names_arguments.append("--cached")
-        content = self._run_raw(executable, root, arguments)
-        names = self._run_raw(executable, root, names_arguments)
+            content = self._run_raw(executable, root, diff_arguments)
+            names = self._run_raw(executable, root, names_arguments)
+        elif head_sha:
+            content = self._run_raw(executable, root, ["diff", "HEAD", *diff_arguments[1:]])
+            names = self._run_raw(executable, root, ["diff", "HEAD", *names_arguments[1:]])
+        else:
+            unstaged = self._run_raw(executable, root, diff_arguments)
+            staged_diff = self._run_raw(
+                executable, root, ["diff", "--cached", "--no-ext-diff", "--no-textconv", "--unified=3"]
+            )
+            content = unstaged + staged_diff
+            unstaged_names = self._run_raw(executable, root, names_arguments)
+            staged_names = self._run_raw(
+                executable, root, ["diff", "--cached", "--name-only", "-z"]
+            )
+            names = unstaged_names + "\0" + staged_names
+
+        untracked_raw = ""
+        if not staged:
+            untracked_raw = self._run_raw(
+                executable, root, ["ls-files", "--others", "--exclude-standard", "-z"]
+            )
+        tracked_paths = [item for item in names.split("\0") if item]
+        untracked_paths = [item for item in untracked_raw.split("\0") if item]
         file_hashes = {}
-        paths = [item for item in names.split("\0") if item]
-        for relative_path in paths[:100]:
+        for relative_path in dict.fromkeys(tracked_paths):
+            if len(file_hashes) >= 100:
+                break
             digest = self._file_hash(executable, root, relative_path, staged=staged)
             if digest:
                 file_hashes[relative_path.replace("\\", "/")] = digest
-        try:
-            head_sha = self._run_raw(executable, root, ["rev-parse", "--verify", "HEAD"]).strip()
-        except GitToolError:
-            head_sha = None
+
+        untracked_diffs = []
+        untracked_review_blocked = False
+        for relative_path in untracked_paths[:100]:
+            patch, digest, blocked = self._untracked_file_diff(root, relative_path)
+            untracked_diffs.append(patch)
+            untracked_review_blocked = untracked_review_blocked or blocked
+            if digest:
+                file_hashes[relative_path.replace("\\", "/")] = digest
+
+        content_limit = MAX_GIT_OUTPUT_CHARS
+        combined = content
+        truncated = len(content) >= content_limit or untracked_review_blocked
+        for patch in untracked_diffs:
+            remaining = content_limit - len(combined)
+            if remaining <= 0:
+                truncated = True
+                break
+            if len(patch) > remaining:
+                combined += patch[:remaining]
+                truncated = True
+                break
+            combined += patch
+
         return {
             "repository": str(root),
-            "diff": content,
-            "truncated": len(content) >= MAX_GIT_OUTPUT_CHARS,
+            "diff": combined,
+            "truncated": truncated,
             "head_sha": head_sha,
             "file_hashes": file_hashes,
-            "file_hashes_truncated": len(names) >= MAX_GIT_OUTPUT_CHARS or len(paths) > 100,
+            "file_hashes_truncated": (
+                len(names) >= MAX_GIT_OUTPUT_CHARS
+                or len(untracked_raw) >= MAX_GIT_OUTPUT_CHARS
+                or len(tracked_paths) + len(untracked_paths) > 100
+            ),
+            "staged": staged,
+            "untracked_files": untracked_paths[:100],
+            "untracked_files_truncated": (
+                len(untracked_raw) >= MAX_GIT_OUTPUT_CHARS or len(untracked_paths) > 100
+            ),
         }
 
     def recent_commits(self, path: str, limit: int = 10) -> dict[str, Any]:
