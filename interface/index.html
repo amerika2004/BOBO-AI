@@ -155,6 +155,13 @@
           <button id="cognitive-refresh" type="button">Обновить</button>
         </div>
         <p id="cognitive-status" aria-live="polite"></p>
+        <div class="device-toolbar">
+          <label for="cognitive-query">Проверка поиска по активной памяти</label>
+          <input id="cognitive-query" type="search" placeholder="Введите запрос для retrieval debugger">
+          <button id="cognitive-retrieve" type="button">Проверить retrieval</button>
+        </div>
+        <p id="cognitive-retrieval-status" aria-live="polite"></p>
+        <div id="cognitive-retrieval-results"></div>
         <div id="cognitive-candidates"></div>
         <div id="cognitive-episodes"></div>
       </section>
