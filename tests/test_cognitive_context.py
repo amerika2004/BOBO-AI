@@ -82,6 +82,23 @@ class CognitiveContextTests(unittest.TestCase):
         result = cognitive_memory_context(self.store, "database preference", budget=220)
         self.assertLessEqual(len(result), 220)
 
+    def test_chat_recall_does_not_initialize_absent_cognitive_schema(self):
+        plain_path = Path(self.temp.name) / "legacy-only.sqlite3"
+        plain = MemoryStore(plain_path, owner_id="alice")
+        with plain._session() as db:
+            before = db.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' "
+                "AND name='cognitive_candidates'"
+            ).fetchone()
+        self.assertIsNone(before)
+        self.assertEqual(cognitive_memory_context(plain, "anything relevant"), "")
+        with plain._session() as db:
+            after = db.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' "
+                "AND name='cognitive_candidates'"
+            ).fetchone()
+        self.assertIsNone(after)
+
     def test_unowned_store_uses_default_cognitive_owner(self):
         store = MemoryStore(self.path)
         conversation_id = store.create_conversation()
