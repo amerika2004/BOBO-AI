@@ -27,6 +27,7 @@ def _tool_call_key(name: str, arguments: Any) -> str:
 
 
 TOOL_DEFINITIONS: list[dict[str, Any]] = [
+    {"type": "function", "function": {"name": "run_project_check", "description": "Запустить только один из фиксированных read-only проверочных наборов проекта: Ruff, unittest или pytest. Выполняется внутри разрешённого корня с тайм-аутом; произвольные команды запрещены.", "parameters": {"type": "object", "properties": {"path": _string("path", "Корень локального Python-проекта BoboAI"), "check": {"type": "string", "enum": ["ruff", "unittest", "pytest"]}, "timeout": {"type": "integer", "minimum": 1, "maximum": 300}}, "required": ["path", "check"]}}},
     {"type": "function", "function": {"name": "system_status", "description": "Проверить актуальное состояние компьютера, ОЗУ и дисков.", "parameters": {"type": "object", "properties": {}, "required": []}}},
     {"type": "function", "function": {"name": "list_processes", "description": "Получить текущие процессы компьютера.", "parameters": {"type": "object", "properties": {"limit": {"type": "integer", "minimum": 1, "maximum": 50}}, "required": []}}},
     {"type": "function", "function": {"name": "open_target", "description": "Открыть явно запрошенное приложение, разрешённый файл/каталог или URL.", "parameters": {"type": "object", "properties": {"target": _string("target", "Приложение, путь или адрес, который попросил открыть пользователь")}, "required": ["target"]}}},
@@ -184,6 +185,8 @@ class ToolRegistry:
             if item is None:
                 raise ValueError("Задача с таким ID не найдена")
             return {"item": asdict(item)}
+        if name == "run_project_check" and set(arguments) <= {"path", "check", "timeout"} and {"path", "check"} <= set(arguments) and isinstance(arguments["path"], str) and isinstance(arguments["check"], str) and ("timeout" not in arguments or (isinstance(arguments["timeout"], int) and not isinstance(arguments["timeout"], bool))):
+            return self.windows.run_project_check(arguments["path"], arguments["check"], arguments.get("timeout", 180))
         if name == "git_status" and set(arguments) == {"path"} and isinstance(arguments["path"], str):
             return self.git.status(arguments["path"])
         if name == "git_diff" and set(arguments) <= {"path", "staged"} and isinstance(arguments.get("path"), str) and isinstance(arguments.get("staged", False), bool):
