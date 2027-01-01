@@ -324,3 +324,14 @@
 - Structured risks блокируют passing review даже при approved=true. Некорректные/неподдерживаемые ответы преобразуются в fail-closed rejection с безопасной диагностикой.
 - Добавлены тесты на сохранение rationale/risks, tamper-resistant verification и блокировку review с рисками.
 - Production orchestration всё ещё не подключена: callbacks остаются внутренними доверенными адаптерами, поэтому это не объявляется завершённым production promotion service.
+
+
+## 2027-01-02 — RET-004 — Owner-scoped FTS5/BM25 retrieval
+
+- Добавлен FTS5 индекс cognitive_candidate_fts для candidate title/content; candidate ID и owner ID хранятся как unindexed fields.
+- Insert/update/delete triggers синхронизируют индекс в той же SQLite транзакции, что и основную запись. Initial backfill выполняется один раз через cognitive_fts_metadata.
+- Retrieval использует FTS5 BM25 с повышенным весом title и комбинирует BM25 rank с прежним title/body lexical score и confidence. Trace включает bm25_rank, bm25_score, matched terms и reason.
+- Owner, promoted state и temporal validity применяются в SQL до выдачи FTS hits. Graph expansion остаётся ограниченным одним hop и не создаёт unanchored results.
+- При SQLite build без FTS5 или operational error сохраняется lexical fallback; FTS5 не становится обязательной runtime dependency.
+- Candidate forgetting очищает FTS row через delete trigger в той же транзакции; добавлен тест на owner isolation и индексный lifecycle.
+- Dense retrieval, calibrated hybrid fusion, live chat integration и retrieval quality benchmarks остаются открытыми задачами.
