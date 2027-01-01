@@ -118,7 +118,11 @@ def complete_goal(store, client, researcher, goal):
     if parsed.clarification:
         return parsed.clarification, "clarification"
     task = create_plan(store, client, goal)
-    steps = execute_plan(store, task.id, client, researcher)
+    lease = task_execution.claim_task(store, task.id, "planner")
+    steps = execute_plan(
+        store, task.id, client, researcher,
+        agent_id=lease["agent_id"], lease_token=lease["lease_token"],
+    )
     for step in reversed(steps):
         result = json.loads(step["result"])
         if result.get("text"):
