@@ -119,8 +119,8 @@ def _query_vector(client, model, query):
     return vectors[0]
 
 
-def hybrid_search(root, index, query, client=None, limit=4):
-    lexical = search(root, index, query, max(limit, 8)) if 1 <= limit <= 12 else []
+def hybrid_search(root, index, query, client=None, limit=4, *, refresh_index=True):
+    lexical = search(root, index, query, max(limit, 8), refresh_index=refresh_index) if 1 <= limit <= 12 else []
     if not 1 <= limit <= 12:
         return []
     if client is None or not hasattr(client, "embed") or not Path(index).exists():
