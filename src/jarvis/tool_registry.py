@@ -207,6 +207,73 @@ class ToolRegistry:
         self.memory.log_tool_action(name or "unknown", status, keys, summary, conversation_id)
 
 
+def _direct_project_check_request(
+    message: str, registry: ToolRegistry, conversation_id: str | None
+) -> tuple[str, list[dict[str, Any]]] | None:
+    """Run an explicitly requested Ruff check without relying on model tool selection."""
+    if not isinstance(message, str):
+        return None
+    normalized = " ".join(message.casefold().split())
+    if "run_project_check" not in normalized and not (
+        "ruff" in normalized
+        and any(term in normalized for term in ("провер", "запуст", "check", "линтер"))
+    ):
+        return None
+    exposed = {item["function"]["name"] for item in registry.definitions}
+    if "run_project_check" not in exposed:
+        return None
+
+    roots = [Path(item).expanduser() for item in getattr(registry.windows, "allowed_roots", ())]
+    requested_path = next(
+        (str(root) for root in roots
+         if str(root).casefold().rstrip("\\/") in normalized),
+        None,
+    )
+    if requested_path is None:
+        requested_path = next(
+            (str(root) for root in roots
+             if root.is_dir() and (root / "pyproject.toml").is_file()
+             and (root / "src" / "jarvis").is_dir()),
+            None,
+        )
+    if requested_path is None:
+        return (
+            "Не найден разрешённый корень проекта BoboAI.",
+            [{"tool": "run_project_check", "status": "failed",
+              "execution": "direct", "error": "No configured BoboAI project root."}],
+        )
+
+    arguments = {"path": requested_path, "check": "ruff", "timeout": 180}
+    try:
+        result = registry.execute("run_project_check", arguments)
+        status = str(result.get("status", "unknown"))
+        registry.audit(
+            "run_project_check", "completed" if status == "passed" else "failed",
+            arguments, f"Ruff завершился со статусом {status}.", conversation_id,
+        )
+        event = {
+            "tool": "run_project_check",
+            "status": "completed" if status == "passed" else status,
+            "execution": "direct",
+            "result": result,
+        }
+        reply = (
+            f"Проверка Ruff: {status.upper()}\n"
+            f"Проект: {result.get('path', requested_path)}\n"
+            f"Код завершения: {result.get('return_code')}\n"
+            f"{result.get('stdout', '')}{result.get('stderr', '')}"
+        ).strip()
+        return reply, [event]
+    except (ValueError, TypeError, OSError, RuntimeError, KeyError) as exc:
+        error = str(exc)[:1000]
+        registry.audit("run_project_check", "failed", arguments, error, conversation_id)
+        return (
+            f"Не удалось запустить Ruff: {error}",
+            [{"tool": "run_project_check", "status": "failed",
+              "execution": "direct", "error": error}],
+        )
+
+
 def _project_root_listing_request(message: str, registry: ToolRegistry) -> str | None:
     """Resolve explicit project-root listing requests to the allowlisted directory tool."""
     if not isinstance(message, str):
@@ -268,9 +335,11 @@ def run_tool_chat(
     conversation_id: str | None = None,
 ) -> tuple[str, list[dict[str, Any]]]:
     """Run a bounded model/tool loop shared by chat and voice interfaces."""
-    direct_result = _run_direct_project_listing(
-        messages[-1].get("content", "") if messages else "", registry, conversation_id
-    )
+    user_message = messages[-1].get("content", "") if messages else ""
+    direct_check = _direct_project_check_request(user_message, registry, conversation_id)
+    if direct_check is not None:
+        return direct_check
+    direct_result = _run_direct_project_listing(user_message, registry, conversation_id)
     if direct_result is not None:
         return direct_result
     events: list[dict[str, Any]] = []
@@ -317,9 +386,15 @@ def run_tool_chat(
 
 def run_tool_chat_stream(client, messages, registry, conversation_id=None, max_rounds=4):
     """Yield text and tool events while Ollama generates the final answer."""
-    direct_result = _run_direct_project_listing(
-        messages[-1].get("content", "") if messages else "", registry, conversation_id
-    )
+    user_message = messages[-1].get("content", "") if messages else ""
+    direct_check = _direct_project_check_request(user_message, registry, conversation_id)
+    if direct_check is not None:
+        reply, events = direct_check
+        yield "tool", events[0]
+        yield "token", reply
+        yield "done", (reply, events)
+        return
+    direct_result = _run_direct_project_listing(user_message, registry, conversation_id)
     if direct_result is not None:
         reply, events = direct_result
         yield "tool", events[0]
