@@ -1,6 +1,7 @@
 (() => {
   const catalogs = {
     ru: {
+      app_title:'BoboAI — чат', page_device:'Характеристики устройства',
       chat:'Чат', memory:'Память', shared:'Общие знания', tasks:'Задачи',
       research:'Исследовать', learning:'Обучение', vision:'Зрение', device:'Устройство',
       workspace:'Рабочее пространство', new_chat:'＋ Новый чат', settings:'⚙ Настройки',
@@ -30,6 +31,7 @@
       title_device:'Устройство', title_learning:'Обучение', title_vision:'Зрение'
     },
     en: {
+      app_title:'BoboAI — chat', page_device:'Device specifications',
       chat:'Chat', memory:'Memory', shared:'Shared knowledge', tasks:'Tasks',
       research:'Research', learning:'Learning', vision:'Vision', device:'Device',
       workspace:'Workspace', new_chat:'＋ New chat', settings:'⚙ Settings',
@@ -59,6 +61,7 @@
       title_device:'Device', title_learning:'Learning', title_vision:'Vision'
     },
     ka: {
+      app_title:'BoboAI — ჩატი', page_device:'მოწყობილობის მახასიათებლები',
       chat:'ჩატი', memory:'მეხსიერება', shared:'საერთო ცოდნა', tasks:'ამოცანები',
       research:'კვლევა', learning:'სწავლა', vision:'ხედვა', device:'მოწყობილობა',
       workspace:'სამუშაო სივრცე', new_chat:'＋ ახალი ჩატი', settings:'⚙ პარამეტრები',
@@ -106,6 +109,7 @@
     const catalog = catalogs[language];
     document.documentElement.lang = language === 'ru' ? 'ru-RU' : language;
     document.documentElement.dataset.language = language;
+    document.title = catalog.app_title;
     document.querySelectorAll('[data-i18n]').forEach(element => {
       const value = catalog[element.dataset.i18n];
       if (value !== undefined) element.textContent = value;
