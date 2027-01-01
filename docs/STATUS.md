@@ -165,3 +165,10 @@ TaskStep теперь содержит depends_on — ограниченный �
 Добавлено 14 unit-тестов на конкурентный claim, owner/agent/token fencing, heartbeat, истечение, recovery, legacy running tasks и release. Для долгих плановых шагов включён keepalive thread.  Проверки GitHub Actions и локальный Windows прогон для этой ветки пока не заявляются.
 
 Дополнительно подключён тот же lease/fencing к инженерному coding lifecycle: begin_engineering_task захватывает lease; streaming checkpoints и finish требуют точный agent/token; старые running tasks без lease блокируются для review, а активные lease другого процесса не прерываются. Для non-stream и streaming coding chat запущен keepalive heartbeat на время модели/tool loop; tool checkpoints также продлевают аренду.
+
+
+## Language preference hardening — 2027-01-01 (ветка fix/device-language-negotiation)
+
+Уточнено определение языка устройства: клиент передаёт упорядоченный список navigator.languages, сервер проверяет до 10 локалей и выбирает первую поддерживаемую (ru/en/ka), не переходя преждевременно на English из-за неподдерживаемого первого языка. Сохранена совместимость со старым одиночным device_language; пустой список использует legacy значение. Ручной выбор профиля всегда имеет приоритет. Контекст пользователя, приветствия и формы обращения добавляются в system prompt на том же языке, что и ответ. Прогресс Task Monitor и даты heartbeat форматируются на выбранной локали.
+
+Настройка уже хранится в owner-scoped SQLite profile_preferences и переживает очистку кеша после повторного входа. PR #10 с Task Monitor и базовой индивидуальной локализацией смержен; GitHub Actions run #273 прошёл. Эта ветка закрывает fallback локалей и язык персонального обращения; её CI ещё ожидается. Ручной browser E2E на локальном экземпляре не заявляется.
