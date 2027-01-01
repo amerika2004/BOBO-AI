@@ -1,5 +1,21 @@
 # Журнал инженерных действий
 
+## 2027-01-02 — IMPL-003 — Candidate lifecycle и UI review boundary
+
+**Статус:** В ПРОЦЕССЕ; lifecycle primitives и reject path реализованы, release gate не запускался.
+
+**Изменено:**
+- `cognitive.py`: добавлены атомарные reject/supersede переходы с audit; supersession фиксируется графовой связью `supersedes`; promotion gates проверяют именно boolean `True`; provenance обязателен и не может быть пустым; episode timestamp требует ISO-8601 timezone; JSON сериализация запрещает NaN/Infinity.
+- `api.py`: добавлен owner-scoped POST `/cognitive-memory/candidates/{id}/reject`; read endpoints возвращают только данные профиля.
+- `interface/index.html` и `app.js`: Learning view показывает когнитивные кандидаты/эпизоды и позволяет явно отклонить draft; активная promotion из UI/API недоступна.
+- `tests/test_cognitive_memory.py`: добавлены проверки idempotency/collision, timestamp timezone, строгих promotion gates и reject/supersede transitions.
+
+**Граница безопасности:** независимый evaluator/replay pipeline ещё отсутствует, поэтому promotion не предоставлен через HTTP. UI не может активировать непроверенный candidate.
+
+**Проверки:** GitHub diff и changed-file list просмотрены. GitHub Actions runs не появились; локальные Ruff, unittest, JavaScript syntax и Windows full gate не запускались.
+
+---
+
 ## 2027-01-02 — IMPL-002 — Capture-only consolidation и идемпотентная когнитивная запись
 
 **Статус:** В ПРОЦЕССЕ; кодовая интеграция worker выполнена, локальный/CI release gate ещё не подтверждён.
