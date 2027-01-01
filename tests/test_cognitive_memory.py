@@ -3,10 +3,12 @@ from __future__ import annotations
 
 import tempfile
 import unittest
+from types import SimpleNamespace
 from pathlib import Path
 
 from jarvis.memory.cognitive import CognitiveMemory, CognitiveMemoryError
 from jarvis.memory.evaluation import ReplayCase, ReplayEvaluationPipeline
+from jarvis.memory.semantic import index_cognitive_candidates
 
 
 class CognitiveMemoryTests(unittest.TestCase):
@@ -394,6 +396,40 @@ class CognitiveMemoryTests(unittest.TestCase):
         results = rebuilt.retrieve_promoted("cedar cache")
         self.assertEqual([item["id"] for item in results], ["legacy-fts"])
         self.assertEqual(results[0]["retrieval_reason"], "bm25+lexical")
+
+    def test_dense_retrieval_adds_semantic_candidates_and_forget_clears_vectors(self):
+        self.memory.create_candidate(
+            "dense-only", kind="semantic_fact", title="Orchid protocol",
+            content="A distinct semantic description.",
+            provenance={"source": "test"}, confidence=0.9,
+        )
+        self._promote("dense-only")
+
+        class FakeEmbeddingClient:
+            settings = SimpleNamespace(embedding_model="test-embedding-v1")
+
+            @staticmethod
+            def embed(texts, timeout=15):
+                return [[1.0, 0.0] for _ in texts]
+
+        client = FakeEmbeddingClient()
+        self.assertEqual(index_cognitive_candidates(self.memory, client), 1)
+        results = self.memory.retrieve_promoted(
+            "unrelated terminology", embedding_client=client,
+        )
+        self.assertEqual([item["id"] for item in results], ["dense-only"])
+        self.assertEqual(results[0]["retrieval_reason"], "dense")
+        self.assertEqual(results[0]["dense_similarity"], 1.0)
+        self.memory.forget_candidate(
+            "dense-only", reason="Remove vectorized candidate",
+        )
+        with self.memory._session() as db:
+            cached = db.execute(
+                "SELECT 1 FROM cognitive_candidate_vectors "
+                "WHERE owner_id=? AND candidate_id=?",
+                ("alice", "dense-only"),
+            ).fetchone()
+        self.assertIsNone(cached)
 
     def test_retrieval_excludes_superseded_and_expands_one_graph_hop(self):
         for candidate_id, title, body in (
