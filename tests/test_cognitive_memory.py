@@ -25,8 +25,11 @@ class CognitiveMemoryTests(unittest.TestCase):
         )
         result = pipeline.evaluate(
             candidate_id,
-            candidate["content"],
-            [ReplayCase("fixture-1", "input", candidate["content"] + ":input")],
+            memory.candidate_evaluation_text(candidate),
+            [ReplayCase(
+                "fixture-1", "input",
+                memory.candidate_evaluation_text(candidate) + ":input",
+            )],
             replay=lambda text, value: text + ":" + value,
             regression=lambda: regression,
             independent_review=lambda text, outcomes: review,
