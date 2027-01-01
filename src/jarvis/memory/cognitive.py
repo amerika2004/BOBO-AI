@@ -380,6 +380,17 @@ class CognitiveMemory:
             "valid_until": normalized_until,
         }
 
+    @classmethod
+    def candidate_evaluation_text(cls, candidate: dict[str, Any]) -> str:
+        """Canonical snapshot of every field that can change candidate meaning."""
+        fields = (
+            "id", "kind", "title", "content", "provenance_json",
+            "confidence", "valid_from", "valid_until",
+        )
+        if any(field not in candidate for field in fields):
+            raise CognitiveMemoryError("candidate snapshot is incomplete")
+        return cls._json({field: candidate[field] for field in fields})
+
     def promote_candidate(self, candidate_id: str, artifact_id: str) -> dict[str, str]:
         """Promote only against a persisted, verified, passing evaluation artifact."""
         if not isinstance(candidate_id, str) or not candidate_id.strip():
@@ -395,7 +406,8 @@ class CognitiveMemory:
         with self._session() as db:
             db.execute("BEGIN IMMEDIATE")
             row = db.execute(
-                "SELECT state,content FROM cognitive_candidates "
+                "SELECT id,kind,title,content,provenance_json,confidence,"
+                "valid_from,valid_until,state FROM cognitive_candidates "
                 "WHERE id=? AND owner_id=?",
                 (candidate_id, self.owner_id),
             ).fetchone()
@@ -404,7 +416,8 @@ class CognitiveMemory:
             if row["state"] != "draft":
                 raise CognitiveMemoryError("only draft candidates can be promoted")
             if not pipeline.verify(
-                artifact_id, candidate_id=candidate_id, candidate_text=row["content"]
+                artifact_id, candidate_id=candidate_id,
+                candidate_text=self.candidate_evaluation_text(dict(row))
             ):
                 raise CognitiveMemoryError(
                     "promotion requires a valid persisted artifact bound to this candidate version"
