@@ -39,7 +39,7 @@ class CodingTests(unittest.TestCase):
             "decision": "approve",
             "summary": "Есть проблема.",
             "findings": [{
-                "severity": "major", "file": "src/a.py", "line": 12,
+                "severity": "major", "file": "a.py", "line": 12,
                 "reason": "Потеря данных при повторном запросе.",
                 "suggestion": "Добавить атомарную проверку.",
             }],
@@ -69,6 +69,23 @@ class CodingTests(unittest.TestCase):
         result = coding.review_engineering_task(factory, "Аудит", "Отчёт", [])
         self.assertEqual(result["status"], "skipped")
         factory.assert_not_called()
+
+    def test_independent_reviewer_rejects_findings_for_files_outside_diff(self):
+        client = Mock()
+        client.chat.return_value = json.dumps({
+            "decision": "approve", "summary": "No issues.",
+            "findings": [{
+                "severity": "minor", "file": "unrelated.py",
+                "reason": "This file was not included in the patch.",
+            }],
+        })
+        events = [{
+            "tool": "git_diff", "status": "completed",
+            "result": {"diff": "diff --git a/a.py b/a.py\n+++ b/a.py\n+value = 1\n", "truncated": False},
+        }]
+        result = coding.review_engineering_task(lambda: client, "Change code", "Done", events)
+        self.assertEqual(result["status"], "failed")
+        self.assertEqual(result["result"]["status"], "blocked")
 
     def test_independent_reviewer_fails_closed_on_unknown_finding_severity(self):
         client = Mock()
