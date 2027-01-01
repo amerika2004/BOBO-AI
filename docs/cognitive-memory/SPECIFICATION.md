@@ -38,7 +38,7 @@
 - timestamp и temporal validity (valid_from / valid_until или эквивалент);
 - provenance: источник, канал (текст/речь/зрение/действие/tool), автор/компонент и ссылка на исходное событие;
 - confidence и trust metadata;
-- outcome, связи с задачей/шагом/артефактом;
+- outcome, связи с задачей/шагом/артефактом; owner-scoped episode relations `followed_by`, `caused_by`, `part_of`, `related_to`;
 - append-only историю событий; исправления и supersession не должны бесследно переписывать историю.
 
 Сырые траектории не превращаются автоматически в исполняемые инструкции.
