@@ -107,6 +107,10 @@ class CognitiveMemoryTests(unittest.TestCase):
             self.memory.promote_candidate("candidate", PromotionEvidence(
                 True, True, True, ("",), "critic",
             ))
+        with self.assertRaises(CognitiveMemoryError):
+            self.memory.promote_candidate("candidate", PromotionEvidence(
+                "yes", True, True, ("eval:1",), "critic",
+            ))
 
     def test_episode_and_candidate_retries_are_idempotent(self):
         self.memory.record_episode(
