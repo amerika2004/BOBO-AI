@@ -1,0 +1,700 @@
+﻿=== CURRENT GIT STATE ===
+## main...origin/main
+?? scripts/run_jarvis.cmd.backup_20261230_115145
+?? scripts/start_caddy.ps1.backup_20261230_115758
+?? src/jarvis/api.py.backup_20261230_121017
+?? src/jarvis/api.py.backup_20261230_122407
+?? src/jarvis/api.py.backup_highlight_20261230_113433
+?? src/jarvis/api.py.backup_mimefix_20261230_113645
+?? src/jarvis/api_backup_static_20261230_112643.py
+HEAD: ed6e15890ce1d8cedb97e729df59d6b55a9bc81d
+BRANCH: main
+
+=== FILE INVENTORY ===
+Tracked files: 136
+.env.example
+.github/workflows/tests.yml
+.gitignore
+README.md
+boboai_message_markup.txt
+boboui-v2-source.txt
+boboui_dom.txt
+boboui_structure.txt
+config/projects.example.json
+config/voice.json
+data/.gitkeep
+docs/ARCHITECTURE.md
+docs/BOBOAI_AUTONOMOUS_ENGINEERING_BLUEPRINT.md
+docs/CHANGELOG.md
+docs/DEVELOPMENT.md
+docs/MODULAR_ARCHITECTURE.md
+docs/OPERATIONS.md
+docs/QUALITY.md
+docs/README.md
+docs/REQUIREMENTS.md
+docs/ROADMAP.md
+docs/STATUS.md
+install_account_isolation.ps1
+interface/assets/boboui-lab-v2/app.css
+interface/assets/boboui-lab-v2/app.js
+interface/assets/boboui-lab-v2/coding-ui.js
+interface/assets/boboui-lab-v2/community-ui.js
+interface/assets/boboui-lab-v2/composer-ui.js
+interface/assets/boboui-lab-v2/device.js
+interface/assets/boboui-lab-v2/highlight.min.js
+interface/assets/boboui-lab-v2/vision-ui.js
+interface/assets/boboui-lab-v2/voice-capture.js
+interface/assets/boboui-lab-v2/voice-web.js
+interface/assets/boboui-lab-v2/work-log.js
+interface/index.html
+logs/.gitkeep
+pyproject.toml
+run_jarvis.cmd
+scripts/disable_lan.ps1
+scripts/download_face_model.py
+scripts/enable_lan.ps1
+scripts/evaluate_memory.py
+scripts/evaluate_models.py
+scripts/install_account_isolation.ps1
+scripts/install_autostart.ps1
+scripts/migrate_data.py
+scripts/run_jarvis_impl.cmd
+scripts/run_voice.ps1
+scripts/setup_code_docs.py
+scripts/setup_face_model.ps1
+scripts/setup_voice_models.ps1
+scripts/start_caddy.ps1
+scripts/uninstall_autostart.ps1
+src/jarvis/__init__.py
+src/jarvis/__main__.py
+src/jarvis/accounts.py
+src/jarvis/api.py
+src/jarvis/automatic_learning.py
+src/jarvis/build_info.py
+src/jarvis/coding.py
+src/jarvis/coding_docs.py
+src/jarvis/community.py
+src/jarvis/config.py
+src/jarvis/device_specs.py
+src/jarvis/intent.py
+src/jarvis/launcher.py
+src/jarvis/learning.py
+src/jarvis/lifecycle.py
+src/jarvis/memory/__init__.py
+src/jarvis/memory/commands.py
+src/jarvis/memory/context.py
+src/jarvis/memory/project_index.py
+src/jarvis/memory/project_semantic.py
+src/jarvis/memory/retrieval.py
+src/jarvis/memory/semantic.py
+src/jarvis/memory/store.py
+src/jarvis/memory/suggestions.py
+src/jarvis/model_router.py
+src/jarvis/ollama.py
+src/jarvis/planning.py
+src/jarvis/portable.py
+src/jarvis/research_analysis.py
+src/jarvis/researcher.py
+src/jarvis/resource_manager.py
+src/jarvis/task_contracts.py
+src/jarvis/task_execution.py
+src/jarvis/tool_registry.py
+src/jarvis/tools/__init__.py
+src/jarvis/tools/git.py
+src/jarvis/tools/windows.py
+src/jarvis/vision/__init__.py
+src/jarvis/vision/__main__.py
+src/jarvis/vision/faces.py
+src/jarvis/vision/progress.py
+src/jarvis/voice/__init__.py
+src/jarvis/voice/__main__.py
+src/jarvis/voice/manager.py
+src/jarvis/voice/quality.py
+src/jarvis/voice/web_service.py
+src/jarvis/web_preview.py
+src/jarvis/windows_job.py
+stop_jarvis.cmd
+tests/test_api_security.py
+tests/test_automatic_learning.py
+tests/test_brain.py
+tests/test_coding.py
+tests/test_community.py
+tests/test_faces.py
+tests/test_git_tools.py
+tests/test_learning.py
+tests/test_lifecycle.py
+tests/test_memory.py
+tests/test_memory_advanced.py
+tests/test_memory_history.py
+tests/test_memory_page.py
+tests/test_memory_retrieval.py
+tests/test_model_router.py
+tests/test_ollama_options.py
+tests/test_planning.py
+tests/test_portable.py
+tests/test_project_context.py
+tests/test_project_index_refresh.py
+tests/test_project_semantic.py
+tests/test_research_analysis.py
+tests/test_researcher.py
+tests/test_resource_manager.py
+tests/test_task_contracts.py
+tests/test_task_execution.py
+tests/test_tool_loop_deduplication.py
+tests/test_tool_registry_scope.py
+tests/test_vision.py
+tests/test_vision_progress.py
+tests/test_voice.py
+tests/test_voice_quality.py
+tests/test_web_voice.py
+tests/test_windows_tools.py
+
+=== JARVIS REFERENCES ===
+.env.example:2:JARVIS_OLLAMA_URL=http://127.0.0.1:11434
+.env.example:3:JARVIS_MODEL=qwen3:8b
+.env.example:4:JARVIS_TIMEOUT_SECONDS=120
+.env.example:5:JARVIS_HOST=127.0.0.1
+.env.example:7:JARVIS_PORT=8765
+.env.example:8:JARVIS_DATA_DIR=./data
+.env.example:9:JARVIS_LOG_LEVEL=INFO
+.env.example:10:JARVIS_VOICE_DEVICE=
+.env.example:11:JARVIS_VOICE_MODEL=base
+.env.example:12:JARVIS_VOICE_LANGUAGE=ru
+.env.example:13:JARVIS_VOICE_THRESHOLD=0.012
+.env.example:14:JARVIS_VOICE_END_SILENCE=0.4
+.env.example:15:JARVIS_VOICE_IDLE_SECONDS=15
+.env.example:16:JARVIS_VOICE_MODELS_DIR=D:/JARVIS/models/voice
+.env.example:17:JARVIS_WAKE_MODEL_DIR=D:/JARVIS/models/voice/wake-ru
+.env.example:18:JARVIS_WHISPER_MODEL_DIR=D:/JARVIS/models/voice/whisper
+.env.example:19:OLLAMA_MODELS=D:/JARVIS/models/ollama
+.env.example:20:TTS_HOME=D:/JARVIS/models/voice/xtts
+.env.example:21:JARVIS_TTS_SPEAKER=Viktor Eka
+.env.example:22:JARVIS_TTS_DEVICE=auto
+.env.example:25:JARVIS_VISION_MODEL=qwen2.5vl:7b
+README.md:19:| `run_jarvis.cmd` | ╨Ч╨░╨┐╤Г╤Б╤В╨╕╤В╤М ╨▓╨╡╨▒-╨╕╨╜╤В╨╡╤А╤Д╨╡╨╣╤Б/API ╨▒╨╡╨╖ ╨│╨╛╨╗╨╛╤Б╨╛╨▓╨╛╨│╨╛ ╤А╨╡╨╢╨╕╨╝╨░ |
+README.md:20:| `run_jarvis.cmd --desktop-voice` | ╨Ч╨░╨┐╤Г╤Б╤В╨╕╤В╤М ╨┐╤А╨╕╨╗╨╛╨╢╨╡╨╜╨╕╨╡ ╤Б ╨│╨╛╨╗╨╛╤Б╨╛╨▓╤Л╨╝ ╤А╨╡╨╢╨╕╨╝╨╛╨╝ |
+README.md:21:| `stop_jarvis.cmd` | ╨Ъ╨╛╤А╤А╨╡╨║╤В╨╜╨╛ ╨╛╤Б╤В╨░╨╜╨╛╨▓╨╕╤В╤М ╨┐╤А╨╛╤Ж╨╡╤Б╤Б╤Л BoboAI |
+README.md:22:| `run_jarvis.cmd --status` | ╨Я╨╛╨║╨░╨╖╨░╤В╤М ╤Б╨╛╤Б╤В╨╛╤П╨╜╨╕╨╡ ╨┐╤А╨╛╤Ж╨╡╤Б╤Б╨╛╨▓ ╨╕ ╨╜╨░╨╗╨╕╤З╨╕╨╡ ╨▓╨╜╨╡╤И╨╜╨╕╤Е ╨║╨╛╨╝╨┐╨╛╨╜╨╡╨╜╤В╨╛╨▓ |
+README.md:23:| `run_jarvis.cmd --check` | ╨Т╤Л╨┐╨╛╨╗╨╜╨╕╤В╤М ╨┐╨╛╨╗╨╜╤Л╨╣ ╨╜╨░╨▒╨╛╤А ╨╗╨╛╨║╨░╨╗╤М╨╜╤Л╤Е ╨┐╤А╨╛╨▓╨╡╤А╨╛╨║ |
+README.md:24:| `run_jarvis.cmd --ruff` | ╨Ч╨░╨┐╤Г╤Б╤В╨╕╤В╤М Ruff ╨┤╨╗╤П `src` ╨╕ `tests` |
+README.md:25:| `run_jarvis.cmd --tests` | ╨Ч╨░╨┐╤Г╤Б╤В╨╕╤В╤М unit-╤В╨╡╤Б╤В╤Л ╤З╨╡╤А╨╡╨╖ unittest |
+README.md:26:| `run_jarvis.cmd --check-coding` | ╨Я╤А╨╛╨▓╨╡╤А╨╕╤В╤М ╤Г╤Б╤В╨░╨╜╨╛╨▓╨╗╨╡╨╜╨╜╤Г╤О coding-╨╝╨╛╨┤╨╡╨╗╤М ╨╕ ╨│╨╡╨╜╨╡╤А╨░╤Ж╨╕╤О |
+README.md:37:- `src/jarvis/` тАФ ╨┐╤А╨╕╨╗╨╛╨╢╨╡╨╜╨╕╨╡ ╨╕ ╨┐╨╛╨┤╤Б╨╕╤Б╤В╨╡╨╝╤Л.
+docs/ARCHITECTURE.md:5:BoboAI тАФ ╨╗╨╛╨║╨░╨╗╤М╨╜╤Л╨╣ ╨┐╨╛╨╝╨╛╤Й╨╜╨╕╨║ ╨┤╨╗╤П Windows ╤Б ╨▓╨╡╨▒-╨╕╨╜╤В╨╡╤А╤Д╨╡╨╣╤Б╨╛╨╝, ╨│╨╛╨╗╨╛╤Б╨╛╨▓╤Л╨╝ ╤Ж╨╕╨║╨╗╨╛╨╝, Ollama ╨╕ SQLite. ╨Т ╨╕╤Б╤Е╨╛╨┤╨╜╨╕╨║╨░╤Е ╨┐╨░╨║╨╡╤В ╨╜╨░╨╖╤Л╨▓╨░╨╡╤В╤Б╤П jarvis. ╨Ф╨╛╨║╤Г╨╝╨╡╨╜╤В ╨╛╨┐╨╕╤Б╤Л╨▓╨░╨╡╤В ╨╜╨░╨▒╨╗╤О╨┤╨░╨╡╨╝╤Г╤О ╤Б╤В╤А╤Г╨║╤В╤Г╤А╤Г ╨╕ ╤Д╤Г╨╜╨║╤Ж╨╕╨╛╨╜╨░╨╗╤М╨╜╨╛╤Б╤В╤М. ╨Я╨╛╨╗╨╜╨╛╤Ж╨╡╨╜╨╜╨░╤П ╨┐╤А╨╛╨▓╨╡╤А╨║╨░ ╨▒╨╡╨╖╨╛╨┐╨░╤Б╨╜╨╛╤Б╤В╨╕ ╨╕ ╨║╨╛╨╜╤В╤А╨╛╨╗╤П ╨┤╨╛╤Б╤В╤Г╨┐╨░ ╨▓ ╤Н╤В╨╛╤В ╨╛╨▒╨╖╨╛╤А ╨╜╨╡ ╨▓╤Е╨╛╨┤╨╕╤В. ╨а╨░╨▒╨╛╤В╨╛╤Б╨┐╨╛╤Б╨╛╨▒╨╜╨╛╤Б╤В╤М ╨╜╨░ ╨║╨╛╨╜╨║╤А╨╡╤В╨╜╨╛╨╝ ╨╛╨▒╨╛╤А╤Г╨┤╨╛╨▓╨░╨╜╨╕╨╕ ╤В╤А╨╡╨▒╤Г╨╡╤В ╨╛╤В╨┤╨╡╨╗╤М╨╜╨╛╨│╨╛ ╨╖╨░╨┐╤Г╤Б╨║╨░.
+docs/ARCHITECTURE.md:11:| src/jarvis/config.py | ╨Э╨╡╨╕╨╖╨╝╨╡╨╜╤П╨╡╨╝╤Л╨╡ ╨╜╨░╤Б╤В╤А╨╛╨╣╨║╨╕ Settings, ╨╖╨╜╨░╤З╨╡╨╜╨╕╤П ╨╛╨║╤А╤Г╨╢╨╡╨╜╨╕╤П ╨╕ ╨┐╤А╨╛╨▓╨╡╤А╨║╨░ ╨┐╨░╤А╨░╨╝╨╡╤В╤А╨╛╨▓ |
+docs/ARCHITECTURE.md:55:╨Ы╨╛╨║╨░╨╗╤М╨╜╤Л╨╣ ╤Ж╨╕╨║╨╗ ╨╕╤Б╨┐╨╛╨╗╤М╨╖╤Г╨╡╤В Vosk, faster-whisper ╨╕ XTTS-v2 ╤Б╨╛╨│╨╗╨░╤Б╨╜╨╛ ╨╢╤Г╤А╨╜╨░╨╗╤Г ╨┐╤А╨╛╨╡╨║╤В╨░. ╨Т╨╡╨▒-╨│╨╛╨╗╨╛╤Б ╨╖╨░╨│╤А╤Г╨╢╨░╨╡╤В ╨║╨╛╨╝╨┐╨╛╨╜╨╡╨╜╤В╤Л ╨┐╨╛ ╤В╤А╨╡╨▒╨╛╨▓╨░╨╜╨╕╤О. ╨Т ╨┤╨╛╨║╤Г╨╝╨╡╨╜╤В╨░╤Ж╨╕╨╕ ╨╖╨░╤Д╨╕╨║╤Б╨╕╤А╨╛╨▓╨░╨╜ ╨░╨▓╤В╨╛╨╖╨░╨┐╤Г╤Б╨║ ╨▓╨╡╨▒-╤А╨╡╨╢╨╕╨╝╨░ ╤Б --no-voice. ╨Ф╨╗╤П ╨│╨╛╨╗╨╛╤Б╨╛╨▓╨╛╨│╨╛ ╨╖╨░╨┐╤Г╤Б╨║╨░ ╨┐╤А╨╡╨┤╤Г╤Б╨╝╨╛╤В╤А╨╡╨╜ scripts/run_jarvis.cmd ╨▒╨╡╨╖ ╤Н╤В╨╛╨│╨╛ ╨┐╨░╤А╨░╨╝╨╡╤В╤А╨░.
+docs/ARCHITECTURE.md:59:╨Ю╤Б╨╜╨╛╨▓╨╜╤Л╨╡ ╨╖╨╜╨░╤З╨╡╨╜╨╕╤П ╨┐╨╛ ╤Г╨╝╨╛╨╗╤З╨░╨╜╨╕╤О ╨▓ Settings тАФ qwen3:8b, bge-m3, Ollama ╨╜╨░ 127.0.0.1:11434 ╨╕ API ╨╜╨░ 127.0.0.1:8765. ╨Я╨░╤А╨░╨╝╨╡╤В╤А╤Л ╨╖╨░╨┤╨░╤О╤В╤Б╤П ╤З╨╡╤А╨╡╨╖ JARVIS_MODEL, JARVIS_EMBED_MODEL, JARVIS_OLLAMA_URL, JARVIS_HOST, JARVIS_PORT, JARVIS_TIMEOUT_SECONDS. ╨У╨╛╨╗╨╛╤Б╨╛╨▓╤Л╨╡ ╨╜╨░╤Б╤В╤А╨╛╨╣╨║╨╕ ╨╜╨░╤Е╨╛╨┤╤П╤В╤Б╤П ╨▓ config/voice.json.
+docs/ARCHITECTURE.md:66:.\scripts\run_jarvis.cmd
+docs/ARCHITECTURE.md:93:╨а╨╡╨░╨╗╨╕╨╖╨░╤Ж╨╕╤П: src/jarvis/task_execution.py; streaming ╨╕╨╜╤В╨╡╨│╤А╨░╤Ж╨╕╤П: src/jarvis/api.py; ╤В╨╡╤Б╤В╤Л: tests/test_task_execution.py.
+docs/ARCHITECTURE.md:122:╨Ь╨╛╨┤╤Г╨╗╤М `jarvis.task_contracts` ╤Б╨╛╨┤╨╡╤А╨╢╨╕╤В provider-neutral immutable dataclasses:
+docs/BOBOAI_AUTONOMOUS_ENGINEERING_BLUEPRINT.md:719:- run_jarvis.cmd --check: ALL QUALITY CHECKS PASSED.
+docs/BOBOAI_AUTONOMOUS_ENGINEERING_BLUEPRINT.md:744:The new `jarvis.task_contracts` module defines immutable, versioned TaskStep, TaskPlan and AgentResult contracts without adding dependencies. Validation rejects unsupported schema versions, unknown fields, invalid step kinds/statuses, empty required text and oversized collections. TaskPlan and AgentResult support JSON round-trips. The planner validates the model-generated TaskPlan before creating a task and persisting its steps.
+docs/CHANGELOG.md:32:- ╨Я╨╛╨▓╤В╨╛╤А╨╜╤Л╨╣ ╨╗╨╛╨║╨░╨╗╤М╨╜╤Л╨╣ Ruff ╨┐╨╛╤Б╨╗╨╡ ╨╕╤Б╨┐╤А╨░╨▓╨╗╨╡╨╜╨╕╤П ╨╡╤Й╤С ╨╜╨╡ ╨▓╤Л╨┐╨╛╨╗╨╜╨╡╨╜. ╨Э╨╡ ╤Б╤З╨╕╤В╨░╤В╤М lint ╨┐╨╛╨┤╤В╨▓╨╡╤А╨╢╨┤╤С╨╜╨╜╤Л╨╝ ╨┤╨╛ ╤Б╨╗╨╡╨┤╤Г╤О╤Й╨╡╨│╨╛ ╨╖╨░╨┐╤Г╤Б╨║╨░ `.
+un_jarvis.cmd --check`.
+docs/CHANGELOG.md:43:- ╨Ы╨╛╨║╨░╨╗╤М╨╜╨░╤П ╨┐╤А╨╛╨▓╨╡╤А╨║╨░ ╨┐╨╛╨╗╤М╨╖╨╛╨▓╨░╤В╨╡╨╗╤П ╨┐╨╛╤Б╨╗╨╡ `git pull --ff-only origin main`: Ruff ╨┐╤А╨╛╤И╤С╨╗; unittest тАФ 189 ╤В╨╡╤Б╤В╨╛╨▓, OK; `run_jarvis.cmd --check` ╨╖╨░╨▓╨╡╤А╤И╨╕╨╗╤Б╤П ╤Б╨╛╨╛╨▒╤Й╨╡╨╜╨╕╨╡╨╝ `ALL QUALITY CHECKS PASSED` ╨╜╨░ ╤А╨╡╨▓╨╕╨╖╨╕╨╕ `c759180`.
+docs/CHANGELOG.md:52:- `chore(repo): ╨╜╨╛╤А╨╝╨░╨╗╨╕╨╖╨╛╨▓╨░╤В╤М ╨╖╨░╨┐╤Г╤Б╨║ ╨╕ ╨┐╤А╨╛╨▓╨╡╤А╨║╨╕` тАФ ╨╛╤Б╤В╨░╨▓╨╗╨╡╨╜ ╨╛╨┤╨╕╨╜ ╨┐╤Г╨▒╨╗╨╕╤З╨╜╤Л╨╣ ╨╖╨░╨┐╤Г╤Б╨║╨░╤В╨╛╤А `run_jarvis.cmd`; ╤А╨╡╨░╨╗╨╕╨╖╨░╤Ж╨╕╤П ╨┐╨╡╤А╨╡╨╜╨╡╤Б╨╡╨╜╨░ ╨▓ `scripts/run_jarvis_impl.cmd`. ╨Ю╨▒╨╜╨╛╨▓╨╗╨╡╨╜╤Л ╨░╨▓╤В╨╛╨╖╨░╨┐╤Г╤Б╨║ Windows, README ╨╕ ╤Н╨║╤Б╨┐╨╗╤Г╨░╤В╨░╤Ж╨╕╨╛╨╜╨╜╨░╤П ╨┤╨╛╨║╤Г╨╝╨╡╨╜╤В╨░╤Ж╨╕╤П. ╨Ф╨╛╨▒╨░╨▓╨╗╨╡╨╜╤Л ╨║╨╛╨╝╨░╨╜╨┤╤Л `--check` (Ruff + unittest), `--ruff`, `--tests`, `--status` ╨╕ ╨╡╨┤╨╕╨╜╤Л╨╣ ╨▓╤Л╨▓╨╛╨┤ CMD.
+docs/CHANGELOG.md:60:- `feat(startup): ╨┐╨╛╨║╨░╨╖╨░╤В╤М ╤Н╤В╨░╨┐╤Л ╨╖╨░╨┐╤Г╤Б╨║╨░ BoboAI` тАФ ╨╛╨┤╨╕╨╜ `scripts\run_jarvis.cmd` ╨╖╨░╨┐╤Г╤Б╨║╨░╨╡╤В API ╤Б╨║╤А╤Л╤В╨╛ ╨╕ ╨╛╤Б╤В╨░╨▓╨╗╤П╨╡╤В ╨│╨╛╨╗╨╛╤Б╨╛╨▓╨╛╨╣ ╤Ж╨╕╨║╨╗ ╨▓ ╨╛╨┤╨╜╨╛╨╝ ╨╛╨║╨╜╨╡; launcher ╨▓╤Л╨▓╨╛╨┤╨╕╤В ╤Н╤В╨░╨┐╤Л ╨┐╤А╨╛╨▓╨╡╤А╨║╨╕ Ollama, ╨┐╤А╨╛╨│╤А╨╡╨▓╨░ ╨╝╨╛╨┤╨╡╨╗╨╕, ╨╖╨░╨┐╤Г╤Б╨║╨░ API ╨╕ ╨│╨╛╨╗╨╛╤Б╨░. ╨в╤П╨╢╤С╨╗╤Л╨╣ ╨│╨╛╨╗╨╛╤Б╨╛╨▓╨╛╨╣ ╤Б╤В╨╡╨║ ╨╕╨╝╨┐╨╛╤А╤В╨╕╤А╤Г╨╡╤В╤Б╤П ╨┐╨╛╤Б╨╗╨╡ ╤Б╤В╨░╤В╤Г╤Б╨░. ╨Я╤А╨╛╨▓╨╡╤А╨║╨╕: Ruff ╨╕ 69 ╤В╨╡╤Б╤В╨╛╨▓ ╨┐╤А╨╛╤И╨╗╨╕.
+docs/CHANGELOG.md:62:- `fix(startup): ╨┐╨╡╤А╨╡╨║╨╗╤О╤З╨╕╤В╤М ╨░╨▓╤В╨╛╨╖╨░╨┐╤Г╤Б╨║ ╨╜╨░ CMD launcher` тАФ ╤Г╨┤╨░╨╗╨╡╨╜╨░ ╤Б╤В╨░╤А╨░╤П ╨╖╨░╨┤╨░╤З╨░ `JARVIS Voice`, ╨╖╨░╤А╨╡╨│╨╕╤Б╤В╤А╨╕╤А╨╛╨▓╨░╨╜╨░ ╨╕ ╨╖╨░╨┐╤Г╤Й╨╡╨╜╨░ `BoboAI Voice` ╤Б `cmd.exe /c scripts\run_jarvis.cmd`. ╨Ю╤Б╤В╨░╨╜╨╛╨▓╨╗╨╡╨╜╤Л ╤Б╤В╨░╤А╤Л╨╡ API ╤Н╨║╨╖╨╡╨╝╨┐╨╗╤П╤А╤Л; ╨╖╨░╨┤╨░╤З╨░ ╨┐╨╛╨┤╨╜╤П╨╗╨░ launcher ╨╕ API ╨╕╨╖ ╨░╨║╤В╤Г╨░╨╗╤М╨╜╨╛╨│╨╛ ╨║╨╛╨┤╨░. ╨Я╤А╨╛╨▓╨╡╤А╨╡╨╜╨╛: ╨╖╨░╨┤╨░╤З╨░ Running, Web UI `/` ╨╕ `/auth/status` HTTP 200, login ╨┐╤А╨╕╨╜╨╕╨╝╨░╨╡╤В ╤В╨╛╨╗╤М╨║╨╛ ╨╕╨╝╤П/PIN ╨╕ ╨╛╤В╨▓╨╡╤А╨│╨░╨╡╤В ╨┤╨░╤В╤Г ╤А╨╛╨╢╨┤╨╡╨╜╨╕╤П HTTP 400.
+docs/CHANGELOG.md:66:- `feat(security): ╨╖╨░╨╝╨╡╨╜╨╕╤В╤М LAN-╤В╨╛╨║╨╡╨╜ ╨╜╨░ ╤И╨╡╤Б╤В╨╕╨╖╨╜╨░╤З╨╜╤Л╨╣ ╨║╨╛╨┤` тАФ ╨│╨╡╨╜╨╡╤А╨░╤В╨╛╤А ╤Б╨╛╤Е╤А╨░╨╜╤П╨╡╤В ╤Б╨╗╤Г╤З╨░╨╣╨╜╤Л╨╣ ╤И╨╡╤Б╤В╨╕╨╖╨╜╨░╤З╨╜╤Л╨╣ ╨║╨╛╨┤; ╤Д╨╛╤А╨╝╨░ ╨┐╤А╨╕╨╜╨╕╨╝╨░╨╡╤В ╤Ж╨╕╤Д╤А╤Л; ╤Б╨╡╤А╨▓╨╡╤А ╨╛╨│╤А╨░╨╜╨╕╤З╨╕╨▓╨░╨╡╤В ╨┐╤П╤В╤М ╨┐╨╛╨┐╤Л╤В╨╛╨║ ╨▓╤Е╨╛╨┤╨░ ╨▓ ╨╝╨╕╨╜╤Г╤В╤Г ╤Б ╨╛╨┤╨╜╨╛╨│╨╛ IP ╨╕ ╨▓╨╛╨╖╨▓╤А╨░╤Й╨░╨╡╤В ╨▓╤А╨╡╨╝╤П ╨╛╨╢╨╕╨┤╨░╨╜╨╕╤П. ╨Ъ╨╛╨┤ ╨▓ `config\lan.json` ╤Г╨╢╨╡ ╨╖╨░╨╝╨╡╨╜╤С╨╜; ╨┤╨╗╤П ╨░╨║╤В╨╕╨▓╨░╤Ж╨╕╨╕ ╨╜╤Г╨╢╨╜╨╛ ╨┐╨╡╤А╨╡╨╖╨░╨┐╤Г╤Б╤В╨╕╤В╤М JARVIS. ╨Я╤А╨╛╨▓╨╡╤А╨║╨╕: Ruff, 68 ╤В╨╡╤Б╤В╨╛╨▓, `pip check`, JavaScript ╨╕ PowerShell parser ╨┐╤А╨╛╤И╨╗╨╕.
+docs/CHANGELOG.md:71:- `chore: ╨▓╤Л╨╜╨╡╤Б╤В╨╕ ╨╝╨╛╨┤╨╡╨╗╨╕ ╨╜╨░ D:` тАФ Ollama-╨╝╨╛╨┤╨╡╨╗╤М ╨╜╨░╤Е╨╛╨┤╨╕╤В╤Б╤П ╨▓ `D:\JARVIS\models\ollama`, ╨│╨╛╨╗╨╛╤Б╨╛╨▓╤Л╨╡ ╨╝╨╛╨┤╨╡╨╗╨╕ тАФ ╨▓ `D:\JARVIS\models\voice`.
+docs/CHANGELOG.md:88:- `test(memory): ╨┐╨╛╨┤╤В╨▓╨╡╤А╨┤╨╕╤В╤М ╨│╨╛╨╗╨╛╤Б╨╛╨▓╨╛╨╡ ╤Б╨╛╤Е╤А╨░╨╜╨╡╨╜╨╕╨╡ ╨┐╤А╨╡╨┤╨┐╨╛╤З╤В╨╡╨╜╨╕╨╣` тАФ ╨┐╨╛╨╗╤М╨╖╨╛╨▓╨░╤В╨╡╨╗╤М ╨┐╤А╨╛╨▓╨╡╤А╨╕╨╗ ╨╕╨╖╨╝╨╡╨╜╨╡╨╜╨╕╤П ╨╜╨░ ╨╖╨░╨┐╤Г╤Й╨╡╨╜╨╜╨╛╨╝ JARVIS ╨╕ ╤Б╨╛╨╛╨▒╤Й╨╕╨╗, ╤З╤В╨╛ ╤Д╤Г╨╜╨║╤Ж╨╕╤П ╤А╨░╨▒╨╛╤В╨░╨╡╤В.
+docs/CHANGELOG.md:98:- `fix(voice): ╤А╨░╤Б╨┐╨╛╨╖╨╜╨░╨▓╨░╤В╤М ╨┐╤А╨╡╤А╤Л╨▓╨░╨╜╨╕╨╡ ╨▓ ╤А╨╡╨╢╨╕╨╝╨╡ ╨┤╨╕╨░╨╗╨╛╨│╨░` тАФ ┬л╤Е╨▓╨░╤В╨╕╤В/╨┐╤А╨╡╤А╨▓╨╕/╨╝╨╛╨╗╤З╨╕┬╗ ╤В╨╡╨┐╨╡╤А╤М ╨╛╨▒╤А╨░╨▒╨░╤В╤Л╨▓╨░╤О╤В╤Б╤П ╨╕ ╨║╨╛╨│╨┤╨░ JARVIS ╤Г╨╢╨╡ ╨╖╨░╨║╨╛╨╜╤З╨╕╨╗ ╨│╨╛╨▓╨╛╤А╨╕╤В╤М ╨╕ ╤Б╨╗╤Г╤И╨░╨╡╤В ╤Б╨╗╨╡╨┤╤Г╤О╤Й╤Г╤О ╤А╨╡╨┐╨╗╨╕╨║╤Г: ╨║╨╛╨╜╤В╨╡╨║╤Б╤В ╨╖╨░╨║╤А╤Л╨▓╨░╨╡╤В╤Б╤П, ╤Б╨╕╤Б╤В╨╡╨╝╨░ ╨▒╨╡╨╖ ╨╛╤В╨▓╨╡╤В╨░ ╨▓╨╛╨╖╨▓╤А╨░╤Й╨░╨╡╤В╤Б╤П ╨║ wake word. ┬л╨б╤В╨╛╨┐┬╗ ╨┐╨╛-╨┐╤А╨╡╨╢╨╜╨╡╨╝╤Г ╨▓╤Л╨║╨╗╤О╤З╨░╨╡╤В ╨╝╨╕╨║╤А╨╛╤Д╨╛╨╜. Ruff ╨┐╤А╨╛╤Е╨╛╨┤╨╕╤В.
+docs/CHANGELOG.md:101:- `feat(windows): ╨┤╨╛╨▒╨░╨▓╨╕╤В╤М ╨┤╨╕╨░╨│╨╜╨╛╤Б╤В╨╕╨║╤Г JARVIS` тАФ ╤Б╤Ж╨╡╨╜╨░╤А╨╕╨╣ ╨┐╤А╨╛╨▓╨╡╤А╤П╨╡╤В ╨╗╨╛╨║╨░╨╗╤М╨╜╤Г╤О ╨┤╨╛╤Б╤В╤Г╨┐╨╜╨╛╤Б╤В╤М Ollama, ╤Г╤Б╤В╨░╨╜╨╛╨▓╨║╤Г/╨╖╨░╨│╤А╤Г╨╖╨║╤Г ╨▓╤Л╨▒╤А╨░╨╜╨╜╨╛╨╣ ╨╝╨╛╨┤╨╡╨╗╨╕, ╤Г╤Б╤В╤А╨╛╨╣╤Б╤В╨▓╨╛ ╨▓╨▓╨╛╨┤╨░, ╨│╨╛╨╗╨╛╤Б╨╛╨▓╤Л╨╡ ╨╝╨╛╨┤╨╡╨╗╨╕ ╨╕ SQLite. ╨Э╨░ ╤Н╤В╨╛╨╝ ╨║╨╛╨╝╨┐╤М╤О╤В╨╡╤А╨╡ ╨┐╤А╨╛╨▓╨╡╤А╨║╨╕ ╨┐╤А╨╛╤Е╨╛╨┤╤П╤В; API ╨╕ ╨│╨╛╨╗╨╛╤Б╨╛╨▓╨░╤П ╨║╨╛╨╝╨░╨╜╨┤╨░ ┬л╨┐╤А╨╛╨▓╨╡╤А╤М ╤Б╨╛╤Б╤В╨╛╤П╨╜╨╕╨╡ ╨Ф╨╢╨░╤А╨▓╨╕╤Б╨░┬╗ ╨┐╨╛╨┤╨║╨╗╤О╤З╨╡╨╜╤Л. Ruff ╨┐╤А╨╛╤Е╨╛╨┤╨╕╤В, ╨┐╨╛╨╗╨╜╤Л╨╣ ╨╜╨░╨▒╨╛╤А ╤В╨╡╤Б╤В╨╛╨▓ ╨╜╨╡ ╨╖╨░╨┐╤Г╤Б╨║╨░╨╗╤Б╤П.
+docs/CHANGELOG.md:106:- `feat(chat): ╨┤╨╛╨▒╨░╨▓╨╕╤В╤М ╨╗╨╛╨║╨░╨╗╤М╨╜╤Л╨╣ ╤З╨░╤В ╤Б ╨▓╤Л╨╖╨╛╨▓╨╛╨╝ ╨╕╨╜╤Б╤В╤А╤Г╨╝╨╡╨╜╤В╨╛╨▓` тАФ ╤Б╨╛╨╖╨┤╨░╨╜ Web UI ╤Б ╨╕╤Б╤В╨╛╤А╨╕╨╡╨╣ ╤З╨░╤В╨╛╨▓ ╨▓ ╨▒╤А╨░╤Г╨╖╨╡╤А╨╡, ╨╛╤В╨┐╤А╨░╨▓╨║╨╛╨╣ ╤Б╨╛╨╛╨▒╤Й╨╡╨╜╨╕╨╣, ╨╜╨░╤Б╤В╤А╨╛╨╣╨║╨╛╨╣ ╨╛╤В╨┐╤А╨░╨▓╨║╨╕ ╨┐╨╛ Enter ╨╕ ╨┐╨░╨╜╨╡╨╗╤М╤О ╤Б╨╛╤Б╤В╨╛╤П╨╜╨╕╤П JARVIS/Windows. API ╨╛╨▒╤Б╨╗╤Г╨╢╨╕╨▓╨░╨╡╤В ╨╕╨╜╤В╨╡╤А╤Д╨╡╨╣╤Б ╨╕ ╨┤╨░╤С╤В ╨╝╨╛╨┤╨╡╨╗╨╕ ╤Б╤В╤А╤Г╨║╤В╤Г╤А╨╕╤А╨╛╨▓╨░╨╜╨╜╤Л╨╣ ╨║╨░╤В╨░╨╗╨╛╨│ ╨╕╨╜╤Б╤В╤А╤Г╨╝╨╡╨╜╤В╨╛╨▓: ╤Б╨╕╤Б╤В╨╡╨╝╨╜╤Л╨╣ ╤Б╤В╨░╤В╤Г╤Б, ╨┐╤А╨╛╤Ж╨╡╤Б╤Б╤Л, ╨╛╤В╨║╤А╤Л╤В╨╕╨╡ ╤Ж╨╡╨╗╨╕, ╤Д╨░╨╣╨╗╤Л, ╨▓╨╡╨▒-╨╕╤Б╤Б╨╗╨╡╨┤╨╛╨▓╨░╨╜╨╕╨╡ ╨╕ ╨┐╨╛╨╕╤Б╨║ ╨┐╨░╨╝╤П╤В╨╕. ╨Т╤Л╨╖╨╛╨▓╤Л ╨┐╤А╨╛╨▓╨╡╤А╤П╤О╤В╤Б╤П ╨┐╨╛ allowlist; ╨┤╨╛╨▒╨░╨▓╨╗╨╡╨╜ ╨╝╨╡╤Е╨░╨╜╨╕╨╖╨╝ ╤А╨╡╨│╨╕╤Б╤В╤А╨░╤Ж╨╕╨╕ ╨╜╨╛╨▓╤Л╤Е ╤А╨░╤Б╤И╨╕╤А╨╡╨╜╨╕╨╣. ╨Я╤А╨╛╨▓╨╡╤А╨╡╨╜╨╛ ╨╜╨░ ╤А╨╡╨░╨╗╤М╨╜╨╛╨╝ Ollama/Qwen3:8b тАФ ╨╝╨╛╨┤╨╡╨╗╤М ╨▓╤Л╨╖╨▓╨░╨╗╨░ `list_processes`, ╨╕╨╜╤Б╤В╤А╤Г╨╝╨╡╨╜╤В ╨▓╨╡╤А╨╜╤Г╨╗ ╨╢╨╕╨▓╤Л╨╡ ╨┐╤А╨╛╤Ж╨╡╤Б╤Б╤Л ╨╕ ╨╝╨╛╨┤╨╡╨╗╤М ╤Б╤Д╨╛╤А╨╝╨╕╤А╨╛╨▓╨░╨╗╨░ ╨╛╤В╨▓╨╡╤В. ╨Ш╤Б╨┐╤А╨░╨▓╨╗╨╡╨╜╤Л ╨┤╨▓╨░ ╨┤╨╡╤Д╨╡╨║╤В╨░ ╨╕╨╖╨▓╨╗╨╡╤З╨╡╨╜╨╕╤П ╨┐╨╛╨╕╤Б╨║╨╛╨▓╤Л╤Е ╤Б╨╜╨╕╨┐╨┐╨╡╤В╨╛╨▓. ╨Я╤А╨╛╨▓╨╡╤А╨║╨╕: Ruff, 59 ╤В╨╡╤Б╤В╨╛╨▓ ╨╕ `pip check` ╨┐╤А╨╛╤И╨╗╨╕.
+docs/CHANGELOG.md:107:- `refactor(core): ╨╛╨▒╤К╨╡╨┤╨╕╨╜╨╕╤В╤М ╨▓╤Л╨╖╨╛╨▓ ╨╕╨╜╤Б╤В╤А╤Г╨╝╨╡╨╜╤В╨╛╨▓ ╨▓ ╤З╨░╤В╨╡ ╨╕ ╨│╨╛╨╗╨╛╤Б╨╡` тАФ ╨╛╨▒╨░ ╨╕╨╜╤В╨╡╤А╤Д╨╡╨╣╤Б╨░ ╤В╨╡╨┐╨╡╤А╤М ╨╕╤Б╨┐╨╛╨╗╤М╨╖╤Г╤О╤В ╨╛╨▒╤Й╨╕╨╣ ╤Ж╨╕╨║╨╗ Ollama тЖТ allowlisted tool registry тЖТ Ollama. ╨Т ╨║╨░╤В╨░╨╗╨╛╨│ ╨┤╨╛╨▒╨░╨▓╨╗╨╡╨╜╤Л ╨┤╨╕╨░╨│╨╜╨╛╤Б╤В╨╕╨║╨░ JARVIS, ╨╛╤И╨╕╨▒╨║╨╕ ╨╢╤Г╤А╨╜╨░╨╗╨╛╨▓ Windows, ╤Б╤В╨░╤В╤Г╤Б ╤А╨░╨╖╤А╨╡╤И╤С╨╜╨╜╤Л╤Е ╤Б╨╗╤Г╨╢╨▒, ╨┐╨╛╨╕╤Б╨║ ╨╕ ╨╕╨╖╨╝╨╡╨╜╨╡╨╜╨╕╨╡ ╤Б╨╛╤Б╤В╨╛╤П╨╜╨╕╤П ╨╛╨║╨╛╨╜, ╤Б╨╛╨╖╨┤╨░╨╜╨╕╨╡ ╨╜╨╛╨▓╤Л╤Е ╤В╨╡╨║╤Б╤В╨╛╨▓╤Л╤Е ╤З╨╡╤А╨╜╨╛╨▓╨╕╨║╨╛╨▓. ╨Ш╨╖╨╝╨╡╨╜╨╡╨╜╨╕╨╡ ╨╕ ╤Г╨┤╨░╨╗╨╡╨╜╨╕╨╡ ╤Б╤Г╤Й╨╡╤Б╤В╨▓╤Г╤О╤Й╨╕╤Е ╤Д╨░╨╣╨╗╨╛╨▓ ╨╜╨╡ ╨╛╤В╨║╤А╤Л╤В╤Л ╨╝╨╛╨┤╨╡╨╗╨╕ ╨▒╨╡╨╖ ╨╛╤В╨┤╨╡╨╗╤М╨╜╨╛╨│╨╛ ╨┐╨╛╨┤╤В╨▓╨╡╤А╨╢╨┤╤С╨╜╨╜╨╛╨│╨╛ ╤Б╤Ж╨╡╨╜╨░╤А╨╕╤П. ╨Я╤А╨╛╨▓╨╡╤А╨║╨╕: Ruff, 59 ╤В╨╡╤Б╤В╨╛╨▓ ╨╕ `pip check` ╨┐╤А╨╛╤И╨╗╨╕.
+docs/CHANGELOG.md:111:- `feat(startup): ╨╖╨░╨┐╤Г╤Б╨║╨░╤В╤М Chat API ╨▓╨╝╨╡╤Б╤В╨╡ ╤Б ╨│╨╛╨╗╨╛╤Б╨╛╨╝` тАФ ╤Б╤Г╤Й╨╡╤Б╤В╨▓╤Г╤О╤Й╨╕╨╣ `scripts/run_voice.ps1` ╨┐╨╛╤Б╨╗╨╡ ╨┐╤А╨╛╨│╤А╨╡╨▓╨░ Ollama ╨┐╤А╨╛╨▓╨╡╤А╤П╨╡╤В `/` ╨╕ ╨┐╤А╨╕ ╨╜╨╡╨╛╨▒╤Е╨╛╨┤╨╕╨╝╨╛╤Б╤В╨╕ ╨╖╨░╨┐╤Г╤Б╨║╨░╨╡╤В `python -m jarvis` ╤Б╨║╤А╤Л╤В╤Л╨╝ ╤Д╨╛╨╜╨╛╨▓╤Л╨╝ ╨┐╤А╨╛╤Ж╨╡╤Б╤Б╨╛╨╝ ╤Б ╨▓╤Л╨▓╨╛╨┤╨╛╨╝ ╨▓ `logs/api.stdout.log` ╨╕ `logs/api.stderr.log`. ╨Я╨╗╨░╨╜╨╕╤А╨╛╨▓╤Й╨╕╨║ Windows ╤Г╨╢╨╡ ╤Г╨║╨░╨╖╤Л╨▓╨░╨╡╤В ╨╜╨░ ╤Н╤В╨╛╤В ╤Б╤Ж╨╡╨╜╨░╤А╨╕╨╣. PowerShell parser ╨┐╤А╨╛╤И╤С╨╗; ╨┐╨╛╨╗╨╜╤Л╨╣ ╨░╨▓╤В╨╛╨╖╨░╨┐╤Г╤Б╨║ ╨┤╨╛ ╨║╨╛╨╜╤Ж╨░ ╨╜╨╡ ╨╖╨░╨┐╤Г╤Б╨║╨░╨╗╤Б╤П, ╨┐╨╛╤В╨╛╨╝╤Г ╤З╤В╨╛ ╨╛╨╜ ╨╛╤В╨║╤А╤Л╨▓╨░╨╡╤В ╨┐╨╛╤Б╤В╨╛╤П╨╜╨╜╤Л╨╣ ╨╝╨╕╨║╤А╨╛╤Д╨╛╨╜╨╜╤Л╨╣ ╤Ж╨╕╨║╨╗.
+docs/DEVELOPMENT.md:26:| ╨Ч╨░╨┐╤Г╤Б╨║ ╨╕ ╨╢╨╕╨╖╨╜╨╡╨╜╨╜╤Л╨╣ ╤Ж╨╕╨║╨╗ | `src/jarvis/launcher.py`, `src/jarvis/lifecycle.py`, `src/jarvis/__main__.py` |
+docs/DEVELOPMENT.md:27:| HTTP API ╨╕ ╨░╨║╨║╨░╤Г╨╜╤В╤Л | `src/jarvis/api.py`, `src/jarvis/accounts.py` |
+docs/DEVELOPMENT.md:28:| Ollama ╨╕ Code Mode | `src/jarvis/ollama.py`, `src/jarvis/coding.py`, `src/jarvis/tool_registry.py`, `src/jarvis/task_execution.py` |
+docs/DEVELOPMENT.md:29:| ╨Я╨╗╨░╨╜╨╕╤А╨╛╨▓╨░╨╜╨╕╨╡ ╨╕ ╨╜╨░╨╝╨╡╤А╨╡╨╜╨╕╤П | `src/jarvis/planning.py`, `src/jarvis/intent.py` |
+docs/DEVELOPMENT.md:30:| Windows / Git tools | `src/jarvis/tools/windows.py`, `src/jarvis/tools/git.py` |
+docs/DEVELOPMENT.md:31:| ╨Я╨░╨╝╤П╤В╤М | `src/jarvis/memory/` |
+docs/DEVELOPMENT.md:32:| ╨Ш╤Б╤Б╨╗╨╡╨┤╨╛╨▓╨░╨╜╨╕╤П | `src/jarvis/researcher.py`, `src/jarvis/research_analysis.py`, `src/jarvis/web_preview.py` |
+docs/DEVELOPMENT.md:33:| ╨У╨╛╨╗╨╛╤Б | `src/jarvis/voice/manager.py`, `src/jarvis/voice/web_service.py` |
+docs/DEVELOPMENT.md:34:| ╨Ч╤А╨╡╨╜╨╕╨╡ | `src/jarvis/vision/` |
+docs/DEVELOPMENT.md:67:.\run_jarvis.cmd --check
+docs/DEVELOPMENT.md:70:╨Ф╨╗╤П ╨╛╤В╨┤╨╡╨╗╤М╨╜╤Л╤Е ╨┐╤А╨╛╨▓╨╡╤А╨╛╨║ ╨╕╤Б╨┐╨╛╨╗╤М╨╖╤Г╨╣╤В╨╡ `run_jarvis.cmd --ruff` ╨╕
+docs/DEVELOPMENT.md:71:`run_jarvis.cmd --tests`. ╨Ф╨╗╤П ╤Б╨╛╤Б╤В╨╛╤П╨╜╨╕╤П ╨┐╤А╨╛╤Ж╨╡╤Б╤Б╨╛╨▓ ╨╕ ╨╖╨░╨▓╨╕╤Б╨╕╨╝╨╛╤Б╤В╨╡╨╣:
+docs/DEVELOPMENT.md:72:`run_jarvis.cmd --status`. ╨Ф╨╗╤П ╨┐╤А╨╛╨▓╨╡╤А╨║╨╕ coding-╨╝╨╛╨┤╨╡╨╗╨╕:
+docs/DEVELOPMENT.md:73:`run_jarvis.cmd --check-coding`.
+docs/DEVELOPMENT.md:75:╨Х╨┤╨╕╨╜╤Б╤В╨▓╨╡╨╜╨╜╨░╤П ╨┐╤Г╨▒╨╗╨╕╤З╨╜╨░╤П ╤В╨╛╤З╨║╨░ ╨╖╨░╨┐╤Г╤Б╨║╨░ тАФ ╨║╨╛╤А╨╜╨╡╨▓╨╛╨╣ `run_jarvis.cmd`.
+docs/DEVELOPMENT.md:76:╨Х╨│╨╛ ╤А╨╡╨░╨╗╨╕╨╖╨░╤Ж╨╕╤П ╨╜╨░╤Е╨╛╨┤╨╕╤В╤Б╤П ╨▓ `scripts\run_jarvis_impl.cmd`; ╨╖╨░╨┐╤Г╤Б╨║╨░╤В╤М ╨▓╨╜╤Г╤В╤А╨╡╨╜╨╜╨╕╨╣
+docs/OPERATIONS.md:4:╨▓ `D:\myLLM`, ╨│╨╛╨╗╨╛╤Б╨╛╨▓╤Л╨╡ ╨╕ Ollama-╨╝╨╛╨┤╨╡╨╗╨╕ тАФ ╨▓ `D:\JARVIS\models`.
+docs/OPERATIONS.md:11:run_jarvis.cmd
+docs/OPERATIONS.md:25:`JARVIS_ALLOWED_FILE_ROOTS`, ╤А╨░╨╖╨┤╨╡╨╗╤П╤П ╨┐╤Г╤В╨╕ ╤Б╨╕╨╝╨▓╨╛╨╗╨╛╨╝ `;`. ╨а╨╡╨║╤Г╤А╤Б╨╕╨▓╨╜╤Л╨╣ ╨╛╨▒╤Е╨╛╨┤,
+docs/OPERATIONS.md:85:python -m jarvis.voice
+docs/OPERATIONS.md:92:╨│╨╛╨╗╨╛╤Б `Viktor Eka`; ╨╡╨│╨╛ ╨╝╨╛╨╢╨╜╨╛ ╨┐╨╛╨╝╨╡╨╜╤П╤В╤М ╤З╨╡╤А╨╡╨╖ `JARVIS_TTS_SPEAKER`. ╨Я╨╛ ╤Г╨╝╨╛╨╗╤З╨░╨╜╨╕╤О
+docs/OPERATIONS.md:94:`JARVIS_TTS_DEVICE=auto|cuda|cpu`. ╨Я╤А╨╕ ╨╖╨░╨┐╤Г╤Б╨║╨╡ BoboAI
+docs/OPERATIONS.md:104:╨б╨┐╨╕╤Б╨╛╨║ ╨▓╤Е╨╛╨┤╨╛╨▓: `python -m jarvis.voice --list-devices`. ╨Т╤Л╨▒╤А╨░╤В╤М ╤Г╤Б╤В╤А╨╛╨╣╤Б╤В╨▓╨╛ ╨╝╨╛╨╢╨╜╨╛
+docs/OPERATIONS.md:105:╤З╨╡╤А╨╡╨╖ `--device M590i` ╨╕╨╗╨╕ `JARVIS_VOICE_DEVICE`. ╨Э╨░╤Б╤В╤А╨╛╨╣╨║╨╕ ╨┐╨╛╤А╨╛╨│╨░, ╤В╨╕╤И╨╕╨╜╤Л ╨╕
+docs/OPERATIONS.md:106:╤В╨░╨╣╨╝-╨░╤Г╤В╨░ ╨╖╨░╨┤╨░╤О╤В╤Б╤П `JARVIS_VOICE_THRESHOLD`, `JARVIS_VOICE_END_SILENCE` ╨╕
+docs/OPERATIONS.md:107:`JARVIS_VOICE_IDLE_SECONDS`. Whisper ╨╖╨░╨│╤А╤Г╨╢╨░╨╡╤В╤Б╤П ╨┐╤А╨╕ ╨┐╨╡╤А╨▓╨╛╨╝ ╨╖╨░╨┐╤Г╤Б╨║╨╡ ╨▓
+docs/OPERATIONS.md:115:`cmd.exe` тЖТ `run_jarvis.cmd --no-voice`. ╨Т ╤Н╤В╨╛╨╝ ╤А╨╡╨╢╨╕╨╝╨╡ ╨╖╨░╨┐╤Г╤Б╨║╨░╨╡╤В╤Б╤П Ollama warm-up
+docs/OPERATIONS.md:118:╨з╤В╨╛╨▒╤Л ╨▓╤А╤Г╤З╨╜╤Г╤О ╨╖╨░╨┐╤Г╤Б╤В╨╕╤В╤М ╨║╨╛╨╜╤Б╨╛╨╗╤М╨╜╤Л╨╣ ╨│╨╛╨╗╨╛╤Б╨╛╨▓╨╛╨╣ ╤Ж╨╕╨║╨╗, ╨▓╤Л╨┐╨╛╨╗╨╜╨╕╤В╨╡ `run_jarvis.cmd --desktop-voice`.
+docs/OPERATIONS.md:145:╨Я╨╛╤Б╨╗╨╡ ╨╛╨▒╨╜╨╛╨▓╨╗╨╡╨╜╨╕╤П ╨╕╤Б╤Е╨╛╨┤╨╜╨╕╨║╨╛╨▓ ╨┐╨╡╤А╨╡╨╖╨░╨┐╤Г╤Б╤В╨╕╤В╨╡ ╤А╨░╨▒╨╛╤В╨░╤О╤Й╨╕╨╣ BoboAI. ╨Ф╨╗╤П ╨╖╨░╨┐╤Г╤Б╨║╨░ ╨▒╨╡╨╖ ╨╝╨╕╨║╤А╨╛╤Д╨╛╨╜╨░ ╨╕╤Б╨┐╨╛╨╗╤М╨╖╤Г╨╣╤В╨╡ `run_jarvis.cmd --no-voice`. ╨Т ╨▓╨╡╨▒-╤З╨░╤В╨╡ ╨▓╨║╨╗╤О╤З╨╕╤В╨╡ ╨│╨╛╨╗╨╛╤Б ╨║╨╜╨╛╨┐╨║╨╛╨╣. ╨С╤А╨░╤Г╨╖╨╡╤А╤Г ╨╜╤Г╨╢╨╡╨╜ HTTPS ╨╕╨╗╨╕ localhost ╨╕ ╤А╨░╨╖╤А╨╡╤И╨╡╨╜╨╕╨╡ ╨╜╨░ ╨╝╨╕╨║╤А╨╛╤Д╨╛╨╜. ╨Я╤А╨╕ ╨┐╨╡╤А╨▓╨╛╨╝ ╨▓╨║╨╗╤О╤З╨╡╨╜╨╕╨╕ Whisper ╨╕ XTTS ╨┐╤А╨╛╨│╤А╨╡╨▓╨░╤О╤В╤Б╤П, ╤Е╨╛╨╗╨╛╨┤╨╜╨░╤П ╨╖╨░╨│╤А╤Г╨╖╨║╨░ XTTS ╨╝╨╛╨╢╨╡╤В ╨╖╨░╨╜╤П╤В╤М ╨╛╨║╨╛╨╗╨╛ 30 ╤Б╨╡╨║╤Г╨╜╨┤.
+docs/OPERATIONS.md:149:╨Ф╨╗╤П ╨╛╤В╨┤╨╡╨╗╤М╨╜╨╛╨│╨╛ ╨╗╨╛╨║╨░╨╗╤М╨╜╨╛╨│╨╛ ╤Н╨║╨╖╨╡╨╝╨┐╨╗╤П╤А╨░ ╨╜╨╛╨▓╨╛╨╣ ╨▓╨╡╤А╤Б╨╕╨╕ ╨┐╤А╨╡╨┤╤Г╤Б╨╝╨╛╤В╤А╨╡╨╜ ╨╝╨╛╨┤╤Г╨╗╤М `jarvis.web_preview` ╤Б ╨┐╨░╤А╨░╨╝╨╡╤В╤А╨╛╨╝ `--port 8766`. ╨Ю╨╜ ╨╕╤Б╨┐╨╛╨╗╤М╨╖╤Г╨╡╤В ╤В╤Г ╨╢╨╡ ╨▒╨░╨╖╤Г ╨┤╨░╨╜╨╜╤Л╤Е ╨╕ ╨┤╨╛╤Б╤В╤Г╨┐╨╡╨╜ ╨╜╨░ localhost. ╨Ю╤Б╨╜╨╛╨▓╨╜╨╛╨╣ ╨┤╨╛╨╝╨╡╨╜ ╨┐╤А╨╛╨┤╨╛╨╗╨╢╨░╨╡╤В ╨╛╨▒╤Б╨╗╤Г╨╢╨╕╨▓╨░╤В╤М╤Б╤П ╨╛╤Б╨╜╨╛╨▓╨╜╤Л╨╝ API.
+docs/OPERATIONS.md:151:╨б╨╝╤Л╤Б╨╗╨╛╨▓╨╛╨╣ ╨┐╨╛╨╕╤Б╨║ ╨╕╤Б╨┐╨╛╨╗╤М╨╖╤Г╨╡╤В ╨╝╨╛╨┤╨╡╨╗╤М Ollama `bge-m3`. ╨Ш╨╝╤П ╨╝╨╛╨╢╨╜╨╛ ╨╕╨╖╨╝╨╡╨╜╨╕╤В╤М ╤З╨╡╤А╨╡╨╖ `JARVIS_EMBED_MODEL`. ╨Ь╨╛╨┤╨╡╨╗╤М ╨┤╨╕╨░╨╗╨╛╨│╨░ ╨╛╤Б╤В╨░╤С╤В╤Б╤П `qwen3:8b`.
+docs/OPERATIONS.md:159:run_jarvis.cmd
+docs/OPERATIONS.md:164:`run_jarvis.cmd --desktop-voice`.
+docs/OPERATIONS.md:165:╨Я╤А╨╛╨▓╨╡╤А╨║╨╕ ╨║╨░╤З╨╡╤Б╤В╨▓╨░ ╨▓╤Л╨┐╨╛╨╗╨╜╤П╤О╤В╤Б╤П ╨║╨╛╨╝╨░╨╜╨┤╨╛╨╣ `run_jarvis.cmd --check`: ╨╛╨╜╨░ ╨╖╨░╨┐╤Г╤Б╨║╨░╨╡╤В Ruff
+docs/OPERATIONS.md:167:`run_jarvis.cmd --ruff` ╨╕ `run_jarvis.cmd --tests`. ╨Ъ╨╛╨╝╨░╨╜╨┤╨░ `run_jarvis.cmd --status`
+docs/OPERATIONS.md:169:`run_jarvis.cmd --check-coding`.
+docs/OPERATIONS.md:177:- `run_jarvis.cmd` ╨┐╨╡╤А╨╡╨┤ ╨╖╨░╨┐╤Г╤Б╨║╨╛╨╝ ╨╖╨░╨║╤А╤Л╨▓╨░╨╡╤В ╨╜╨░╨╣╨┤╨╡╨╜╨╜╤Л╨╡ ╨┐╤А╨╛╤Ж╨╡╤Б╤Б╤Л ╤Н╤В╨╛╨│╨╛ ╨┐╤А╨╛╨╡╨║╤В╨░.
+docs/OPERATIONS.md:178:- `stop_jarvis.cmd` ╨▒╤Л╤Б╤В╤А╨╛ ╨╖╨░╨▓╨╡╤А╤И╨░╨╡╤В BoboAI ╨╕ ╨┤╨╛╤З╨╡╤А╨╜╨╕╨╡ ╨┐╤А╨╛╤Ж╨╡╤Б╤Б╤Л ╤В╨╡╨║╤Г╤Й╨╡╨│╨╛ ╨╖╨░╨┐╤Г╤Б╨║╨░.
+docs/OPERATIONS.md:179:- `run_jarvis.cmd --status` ╨┐╨╛╨║╨░╨╖╤Л╨▓╨░╨╡╤В ╨╜╨░╨╣╨┤╨╡╨╜╨╜╤Л╨╡ ╨┐╤А╨╛╤Ж╨╡╤Б╤Б╤Л ╨▒╨╡╨╖ ╨╛╤Б╤В╨░╨╜╨╛╨▓╨║╨╕.
+docs/OPERATIONS.md:180:- `run_jarvis.cmd --check` ╨╖╨░╨┐╤Г╤Б╨║╨░╨╡╤В Ruff ╨╕ unit-╤В╨╡╤Б╤В╤Л.
+docs/OPERATIONS.md:181:- `run_jarvis.cmd --desktop-voice` ╨▓╨║╨╗╤О╤З╨░╨╡╤В ╨║╨╛╨╜╤Б╨╛╨╗╤М╨╜╤Л╨╣ ╨│╨╛╨╗╨╛╤Б╨╛╨▓╨╛╨╣ ╤А╨╡╨╢╨╕╨╝.
+docs/OPERATIONS.md:199:`src/jarvis`, ╤Д╨░╨╣╨╗╤Л ╨╕╨╜╤В╨╡╤А╤Д╨╡╨╣╤Б╨░, README ╨╕ pyproject. ╨а╨╡╨╖╨╡╤А╨▓╨╜╤Л╨╡ ╨║╨╛╨┐╨╕╨╕ ╨╕
+docs/OPERATIONS.md:219:╨а╨░╨╖╨┤╨╡╨╗ ┬л╨Ч╤А╨╡╨╜╨╕╨╡┬╗ ╨┐╤А╨╕╨╜╨╕╨╝╨░╨╡╤В ╤Д╨╛╤В╨╛ ╤Б ╤Г╤Б╤В╤А╨╛╨╣╤Б╤В╨▓╨░ ╨╕╨╗╨╕ ╨║╨░╨╝╨╡╤А╤Л ╨▒╤А╨░╤Г╨╖╨╡╤А╨░. ╨Э╨░ ╤Б╨╡╤А╨▓╨╡╤А╨╡ AntelopeV2 ╨╜╨░╤Е╨╛╨┤╨╕╤В ╨╗╨╕╤Ж╨░ ╨╕ ╨╕╨╖╨▓╨╗╨╡╨║╨░╨╡╤В ╨┐╤А╨╕╨╖╨╜╨░╨║╨╕. ╨Ь╨╛╨┤╨╡╨╗╤М Ollama `qwen2.5vl:7b` ╨╛╨┐╨╕╤Б╤Л╨▓╨░╨╡╤В ╨╕╨╖╨╛╨▒╤А╨░╨╢╨╡╨╜╨╕╨╡ ╨┐╨╛ ╨╖╨░╨┤╨░╨╜╨╜╨╛╨╝╤Г ╨▓╨╛╨┐╤А╨╛╤Б╤Г. ╨Ш╨╝╤П ╨╝╨╛╨┤╨╡╨╗╨╕ ╨╝╨╛╨╢╨╜╨╛ ╨╕╨╖╨╝╨╡╨╜╨╕╤В╤М ╨┐╨╡╤А╨╡╨╝╨╡╨╜╨╜╨╛╨╣ `JARVIS_VISION_MODEL`. ╨Я╤А╨╕ ╤Б╤А╨░╨▓╨╜╨╡╨╜╨╕╨╕ ╨┤╨▓╤Г╤Е ╤Б╨╜╨╕╨╝╨║╨╛╨▓ ╨╜╨░ ╨║╨░╨╢╨┤╨╛╨╝ ╨┤╨╛╨╗╨╢╨╜╨╛ ╨▒╤Л╤В╤М ╤А╨╛╨▓╨╜╨╛ ╨╛╨┤╨╜╨╛ ╨╗╨╕╤Ж╨╛. ╨а╨╡╨╖╤Г╨╗╤М╤В╨░╤В ╨┐╤А╨╡╨┤╤Б╤В╨░╨▓╨╗╤П╨╡╤В ╤Б╨╛╨▒╨╛╨╣ ╨║╨╛╤Б╨╕╨╜╤Г╤Б╨╜╨╛╨╡ ╤Б╤Е╨╛╨┤╤Б╤В╨▓╨╛ ╨╕ ╤В╤А╨╡╨▒╤Г╨╡╤В ╨┐╤А╨╛╨▓╨╡╤А╨║╨╕ ╨╜╨░ ╤Б╨╛╨▒╤Б╤В╨▓╨╡╨╜╨╜╤Л╤Е ╨┐╤А╨╕╨╝╨╡╤А╨░╤Е.
+docs/OPERATIONS.md:229:╨Я╨╛ ╤Г╨╝╨╛╨╗╤З╨░╨╜╨╕╤О ╤А╨╡╨╢╨╕╨╝ ╨╕╤Б╨┐╨╛╨╗╤М╨╖╤Г╨╡╤В `qwen3-coder:30b`. ╨Х╤Б╨╗╨╕ ╨╝╨╛╨┤╨╡╨╗╤М ╨╡╤Й╤С ╨╜╨╡ ╤Г╤Б╤В╨░╨╜╨╛╨▓╨╗╨╡╨╜╨░, ╨▓╤Л╨┐╨╛╨╗╨╜╨╕╤В╨╡ `ollama pull qwen3-coder:30b`. ╨Ф╨╗╤П ╨▓╤Л╨▒╨╛╤А╨░ ╨┤╤А╤Г╨│╨╛╨╣ ╨╝╨╛╨┤╨╡╨╗╨╕ ╨╖╨░╨┤╨░╨╣╤В╨╡ ╨┐╨╡╤А╨╡╨╝╨╡╨╜╨╜╤Г╤О `JARVIS_CODING_MODEL` ╨┐╨╡╤А╨╡╨┤ ╨╖╨░╨┐╤Г╤Б╨║╨╛╨╝ BoboAI. Ollama ╤А╨░╤Б╨┐╤А╨╡╨┤╨╡╨╗╤П╨╡╤В ╨▓╤Л╤З╨╕╤Б╨╗╨╡╨╜╨╕╤П ╨╝╨╡╨╢╨┤╤Г GPU ╨╕ CPU ╨┐╨╛ ╨┤╨╛╤Б╤В╤Г╨┐╨╜╨╛╨╣ ╨┐╨░╨╝╤П╤В╨╕. ╨Э╨░ RTX 3060 12 ╨У╨С ╤З╨░╤Б╤В╤М ╨╝╨╛╨┤╨╡╨╗╨╕ ╨▒╤Г╨┤╨╡╤В ╤А╨░╨╖╨╝╨╡╤Й╨░╤В╤М╤Б╤П ╨▓ ╨Ю╨Ч╨г.
+docs/QUALITY.md:18:7. ╨г╤Б╤В╤А╨░╨╜╨╡╨╜╨╛: ╨┐╤П╤В╤М ╨▓╤А╨╡╨╝╨╡╨╜╨╜╤Л╤Е ╨║╨╛╨┐╨╕╨╣ api.py ╨╕ tool_registry.py ╤Б ╤Б╤Г╤Д╤Д╨╕╨║╤Б╨░╨╝╨╕ before_owner_fix/ownerfix ╤Г╨┤╨░╨╗╨╡╨╜╤Л ╨╕╨╖ src/jarvis. ╨Ш╤Б╤В╨╛╤А╨╕╤П ╨╕╨╖╨╝╨╡╨╜╨╡╨╜╨╕╨╣ ╨╛╤Б╤В╨░╤С╤В╤Б╤П ╨▓ Git.
+docs/REQUIREMENTS.md:10:╨б╨╛╨╖╨┤╨░╤В╤М ╨┐╨╡╤А╤Б╨╛╨╜╨░╨╗╤М╨╜╨╛╨│╨╛ ╨Ш╨Ш-╨░╤Б╤Б╨╕╤Б╤В╨╡╨╜╤В╨░ JARVIS, ╨▓╨┤╨╛╤Е╨╜╨╛╨▓╨╗╤С╨╜╨╜╨╛╨│╨╛ ╤Б╨╕╤Б╤В╨╡╨╝╨╛╨╣ ╨╕╨╖ Iron Man.
+docs/REQUIREMENTS.md:12:JARVIS ╨┤╨╛╨╗╨╢╨╡╨╜ ╤Б╤В╨░╤В╤М ╨╜╨╡ ╨╛╨▒╤Л╤З╨╜╤Л╨╝ ╨│╨╛╨╗╨╛╤Б╨╛╨▓╤Л╨╝ ╨┐╨╛╨╝╨╛╤Й╨╜╨╕╨║╨╛╨╝, ╨░ ╨░╨▓╤В╨╛╨╜╨╛╨╝╨╜╨╛╨╣ ╨╕╨╜╤В╨╡╨╗╨╗╨╡╨║╤В╤Г╨░╨╗╤М╨╜╨╛╨╣ ╤Б╨╕╤Б╤В╨╡╨╝╨╛╨╣, ╤Б╨┐╨╛╤Б╨╛╨▒╨╜╨╛╨╣:
+docs/REQUIREMENTS.md:24:╨У╨╗╨░╨▓╨╜╤Л╨╣ ╨┐╤А╨╕╨╜╤Ж╨╕╨┐: ╨┐╨╛╨╗╤М╨╖╨╛╨▓╨░╤В╨╡╨╗╤М ╤Д╨╛╤А╨╝╤Г╨╗╨╕╤А╤Г╨╡╤В ╤Ж╨╡╨╗╤М, ╨░ JARVIS ╤Б╨░╨╝╨╛╤Б╤В╨╛╤П╤В╨╡╨╗╤М╨╜╨╛ ╨╛╨┐╤А╨╡╨┤╨╡╨╗╤П╨╡╤В ╨┐╨╛╤Б╨╗╨╡╨┤╨╛╨▓╨░╤В╨╡╨╗╤М╨╜╨╛╤Б╤В╤М ╨┤╨╡╨╣╤Б╤В╨▓╨╕╨╣, ╨┐╨╛╨┤╨▒╨╕╤А╨░╨╡╤В ╨╕╨╜╤Б╤В╤А╤Г╨╝╨╡╨╜╤В╤Л, ╨▓╤Л╨┐╨╛╨╗╨╜╤П╨╡╤В ╤А╨░╨▒╨╛╤В╤Г ╨╕ ╨┤╨╛╨║╨╗╨░╨┤╤Л╨▓╨░╨╡╤В ╤А╨╡╨╖╤Г╨╗╤М╤В╨░╤В.
+docs/REQUIREMENTS.md:31:JARVIS ╨┤╨╛╨╗╨╢╨╡╨╜ ╤Г╨╝╨╡╤В╤М:
+docs/REQUIREMENTS.md:42:╨Я╤А╨╕ ╤Б╨╗╨╛╨╢╨╜╤Л╤Е ╨╖╨░╨┤╨░╤З╨░╤Е JARVIS ╨┤╨╛╨╗╨╢╨╡╨╜ ╤Б╨░╨╝╨╛╤Б╤В╨╛╤П╤В╨╡╨╗╤М╨╜╨╛ ╨┐╤А╨╛╨┤╨╛╨╗╨╢╨░╤В╤М ╤А╨░╨▒╨╛╤В╤Г, ╨░ ╨╜╨╡ ╨╛╤Б╤В╨░╨╜╨░╨▓╨╗╨╕╨▓╨░╤В╤М╤Б╤П ╨┐╨╛╤Б╨╗╨╡ ╨║╨░╨╢╨┤╨╛╨│╨╛ ╨╜╨╡╨▒╨╛╨╗╤М╤И╨╛╨│╨╛ ╨┤╨╡╨╣╤Б╤В╨▓╨╕╤П.
+docs/REQUIREMENTS.md:48:Windows ╨░╨▓╤В╨╛╨╝╨░╤В╨╕╤З╨╡╤Б╨║╨╕ ╨╖╨░╨┐╤Г╤Б╨║╨░╨╡╤В JARVIS.
+docs/REQUIREMENTS.md:49:JARVIS ╨╕╨╜╨╕╤Ж╨╕╨░╨╗╨╕╨╖╨╕╤А╤Г╨╡╤В ╨╛╤Б╨╜╨╛╨▓╨╜╤Л╨╡ ╨║╨╛╨╝╨┐╨╛╨╜╨╡╨╜╤В╤Л.
+docs/REQUIREMENTS.md:72:JARVIS ╤А╨░╤Б╨┐╨╛╨╖╨╜╨░╤С╤В ╨║╨╛╨╜╨╡╤Ж ╤А╨╡╨┐╨╗╨╕╨║╨╕ ╨╕ ╨╛╤В╨▓╨╡╤З╨░╨╡╤В ╨│╨╛╨╗╨╛╤Б╨╛╨╝.
+docs/REQUIREMENTS.md:79:JARVIS: ┬л╨Ф╨╛╨▒╤А╤Л╨╣ ╨▓╨╡╤З╨╡╤А. ╨а╨░╨┤ ╤В╨╡╨▒╤П ╤Б╨╗╤Л╤И╨░╤В╤М. ╨з╨╡╨╝ ╨╖╨░╨╣╨╝╤С╨╝╤Б╤П?┬╗
+docs/REQUIREMENTS.md:83:JARVIS ╤Б╨░╨╝╨╛╤Б╤В╨╛╤П╤В╨╡╨╗╤М╨╜╨╛ ╨╛╤В╨║╤А╤Л╨▓╨░╨╡╤В ╨▒╤А╨░╤Г╨╖╨╡╤А, ╨▓╤Л╨┐╨╛╨╗╨╜╤П╨╡╤В ╨┐╨╛╨╕╤Б╨║, ╨░╨╜╨░╨╗╨╕╨╖╨╕╤А╤Г╨╡╤В ╤А╨╡╨╖╤Г╨╗╤М╤В╨░╤В╤Л ╨╕ ╨╛╨╖╨▓╤Г╤З╨╕╨▓╨░╨╡╤В ╨▓╤Л╨▓╨╛╨┤╤Л.
+docs/REQUIREMENTS.md:87:JARVIS ╨┐╨╡╤А╨╡╨║╨╗╤О╤З╨░╨╡╤В ╤А╨░╨▒╨╛╤З╨╕╨╣ ╨║╨╛╨╜╤В╨╡╨║╤Б╤В ╨╜╨░ ╨┐╤А╨╛╨╡╨║╤В LinkoArts.
+docs/REQUIREMENTS.md:101:JARVIS ╨┤╨╛╨╗╨╢╨╡╨╜ ╨╕╨╝╨╡╤В╤М ╨╜╨╡╤Б╨║╨╛╨╗╤М╨║╨╛ ╤Г╤А╨╛╨▓╨╜╨╡╨╣ ╨┐╨░╨╝╤П╤В╨╕:
+docs/REQUIREMENTS.md:129:JARVIS ╨╜╨╡ ╨┤╨╛╨╗╨╢╨╡╨╜ ╤Б╤З╨╕╤В╨░╤В╤М ╨╗╤О╨▒╤Г╤О ╨┐╨╛╨╗╤Г╤З╨╡╨╜╨╜╤Г╤О ╨╕╨╜╤Д╨╛╤А╨╝╨░╤Ж╨╕╤О ╨┤╨╛╤Б╤В╨╛╨▓╨╡╤А╨╜╨╛╨╣: ╨▓╨░╨╢╨╜╤Л╨╡ ╤Б╨▓╨╡╨┤╨╡╨╜╨╕╤П ╨╜╨╡╨╛╨▒╤Е╨╛╨┤╨╕╨╝╨╛ ╨┐╤А╨╛╨▓╨╡╤А╤П╤В╤М ╨╕ ╤Б╨╛╤Е╤А╨░╨╜╤П╤В╤М ╤Б ╤Г╨║╨░╨╖╨░╨╜╨╕╨╡╨╝ ╨╕╤Б╤В╨╛╤З╨╜╨╕╨║╨░.
+docs/REQUIREMENTS.md:134:JARVIS/
+docs/REQUIREMENTS.md:201:3.1. JARVIS CORE
+docs/REQUIREMENTS.md:226:╨Я╨╛╨╗╤М╨╖╨╛╨▓╨░╤В╨╡╨╗╤М ╨╛╨▒╤Й╨░╨╡╤В╤Б╤П ╤Б ╨╛╨┤╨╜╨╕╨╝ JARVIS, ╨░ ╨╜╨╡ ╤Б ╨╛╤В╨┤╨╡╨╗╤М╨╜╤Л╨╝╨╕ ╨░╨│╨╡╨╜╤В╨░╨╝╨╕.
+docs/REQUIREMENTS.md:356:JARVIS ╨┤╨╛╨╗╨╢╨╡╨╜ ╤Г╨╝╨╡╤В╤М ╤А╨░╨▒╨╛╤В╨░╤В╤М ╤Б ╨╛╨┐╨╡╤А╨░╤Ж╨╕╨╛╨╜╨╜╨╛╨╣ ╤Б╨╕╤Б╤В╨╡╨╝╨╛╨╣.
+docs/REQUIREMENTS.md:375:LinkoArts тАФ ╨╛╨┤╨╕╨╜ ╨╕╨╖ ╨│╨╗╨░╨▓╨╜╤Л╤Е ╨┐╤А╨╕╨╛╤А╨╕╤В╨╡╤В╨╛╨▓ JARVIS.
+docs/REQUIREMENTS.md:395:JARVIS ╨┤╨╛╨╗╨╢╨╡╨╜ ╤Б╨░╨╝╨╛╤Б╤В╨╛╤П╤В╨╡╨╗╤М╨╜╨╛:
+docs/REQUIREMENTS.md:409:╨Ю╨┤╨╜╨░ ╨╕╨╖ ╨║╨╗╤О╤З╨╡╨▓╤Л╤Е ╨╛╤Б╨╛╨▒╨╡╨╜╨╜╨╛╤Б╤В╨╡╨╣ JARVIS тАФ ╤Б╨┐╨╛╤Б╨╛╨▒╨╜╨╛╤Б╤В╤М ╨╜╨░╨║╨░╨┐╨╗╨╕╨▓╨░╤В╤М ╨╛╨┐╤Л╤В.
+docs/REQUIREMENTS.md:429:JARVIS ╨┤╨╛╨╗╨╢╨╡╨╜:
+docs/REQUIREMENTS.md:443:╨Т ╨┐╨╡╤А╤Б╨┐╨╡╨║╤В╨╕╨▓╨╡ JARVIS ╨┤╨╛╨╗╨╢╨╡╨╜ ╨┐╨╛╨╗╤Г╤З╨╕╤В╤М ╨╖╤А╨╡╨╜╨╕╨╡.
+docs/REQUIREMENTS.md:516:JARVIS ╨┤╨╛╨╗╨╢╨╡╨╜ ╨╕╨╝╨╡╤В╤М ╤Б╨╛╨▒╤Б╤В╨▓╨╡╨╜╨╜╤Г╤О ╤Г╤Б╤В╨╛╨╣╤З╨╕╨▓╤Г╤О ╨╗╨╕╤З╨╜╨╛╤Б╤В╤М.
+docs/REQUIREMENTS.md:553:╨а╨╡╨╖╤Г╨╗╤М╤В╨░╤В: ╨╗╨╛╨║╨░╨╗╤М╨╜╤Л╨╣ JARVIS Brain.
+docs/REQUIREMENTS.md:575:╨а╨╡╨╖╤Г╨╗╤М╤В╨░╤В: ╨▓╨║╨╗╤О╤З╨╡╨╜╨╕╨╡ ╨║╨╛╨╝╨┐╤М╤О╤В╨╡╤А╨░ ╨╕ ╨│╨╛╤В╨╛╨▓╤Л╨╣ ╨║ ╨╛╨▒╤Й╨╡╨╜╨╕╤О JARVIS.
+docs/REQUIREMENTS.md:586:╨а╨╡╨╖╤Г╨╗╤М╤В╨░╤В: JARVIS ╨┐╨╛╨╝╨╜╨╕╤В ╨┐╤А╨╡╨┤╤Л╨┤╤Г╤Й╤Г╤О ╤А╨░╨▒╨╛╤В╤Г ╨╕ ╨╕╤Б╨┐╨╛╨╗╤М╨╖╤Г╨╡╤В ╨╜╨░╨║╨╛╨┐╨╗╨╡╨╜╨╜╤Л╨╡ ╨╖╨╜╨░╨╜╨╕╤П.
+docs/REQUIREMENTS.md:596:╨а╨╡╨╖╤Г╨╗╤М╤В╨░╤В: JARVIS ╤Г╨╝╨╡╨╡╤В ╨▓╤Л╨┐╨╛╨╗╨╜╤П╤В╤М ╨╖╨░╨┤╨░╤З╨╕ ╨▓ Windows.
+docs/REQUIREMENTS.md:635:╨а╨╡╨╖╤Г╨╗╤М╤В╨░╤В: JARVIS ╤Б╤В╨░╨╜╨╛╨▓╨╕╤В╤Б╤П ╨┐╨╛╤Б╤В╨╛╤П╨╜╨╜╤Л╨╝ ╤В╨╡╤Е╨╜╨╕╤З╨╡╤Б╨║╨╕╨╝ ╨┐╨╛╨╝╨╛╤Й╨╜╨╕╨║╨╛╨╝ LinkoArts.
+docs/REQUIREMENTS.md:652:╨а╨╡╨╖╤Г╨╗╤М╤В╨░╤В: JARVIS ╨┐╨╛╨╗╤Г╤З╨░╨╡╤В ╨▓╨╛╨╖╨╝╨╛╨╢╨╜╨╛╤Б╤В╤М ╨▓╨╕╨┤╨╡╤В╤М ╨┐╤А╨╛╨╕╤Б╤Е╨╛╨┤╤П╤Й╨╡╨╡ ╨╜╨░ ╤Н╨║╤А╨░╨╜╨╡.
+docs/REQUIREMENTS.md:672:╨а╨╡╨╖╤Г╨╗╤М╤В╨░╤В: ╨┐╨╡╤А╨╡╨╜╨╛╤Б╨╕╨╝╤Л╨╣ JARVIS, ╨│╨╛╤В╨╛╨▓╤Л╨╣ ╨║ ╨▒╤Г╨┤╤Г╤Й╨╡╨╝╤Г ╨░╨┐╨│╤А╨╡╨╣╨┤╤Г ╨Я╨Ъ.
+docs/REQUIREMENTS.md:675:JARVIS ╨╝╨╛╨╢╨╜╨╛ ╤Б╤З╨╕╤В╨░╤В╤М ╨┤╨╛╤Б╤В╨╕╨│╤И╨╕╨╝ ╨┐╨╡╤А╨▓╨╛╨╣ ╨┐╨╛╨╗╨╜╨╛╤Ж╨╡╨╜╨╜╨╛╨╣ ╨▓╨╡╤А╤Б╨╕╨╕, ╨║╨╛╨│╨┤╨░ ╨╛╨╜:
+docs/REQUIREMENTS.md:722:JARVIS ╤Б╨╛╨╖╨┤╨░╤С╤В╤Б╤П ╨┐╨╛╤И╨░╨│╨╛╨▓╨╛.
+docs/REQUIREMENTS.md:732:JARVIS ╨┤╨╛╨╗╨╢╨╡╨╜ ╤Б╤В╨░╤В╤М ╨┐╨╡╤А╤Б╨╛╨╜╨░╨╗╤М╨╜╨╛╨╣ ╨░╨▓╤В╨╛╨╜╨╛╨╝╨╜╨╛╨╣ ╤Б╨╕╤Б╤В╨╡╨╝╨╛╨╣, ╨║╨╛╤В╨╛╤А╨░╤П ╨┐╨╛╤Б╤В╨╛╤П╨╜╨╜╨╛ ╨┤╨╛╤Б╤В╤Г╨┐╨╜╨░ ╨┐╨╛╤Б╨╗╨╡ ╨▓╤Е╨╛╨┤╨░ ╨▓ Windows.
+docs/REQUIREMENTS.md:736:╨Ю╨╜ ╨┐╤А╨╛╤Б╤В╨╛ ╨╛╨▒╤А╨░╤Й╨░╨╡╤В╤Б╤П ╨║ JARVIS.
+docs/REQUIREMENTS.md:738:JARVIS ╤Б╨░╨╝╨╛╤Б╤В╨╛╤П╤В╨╡╨╗╤М╨╜╨╛ ╨┐╨╛╨╜╨╕╨╝╨░╨╡╤В ╨╖╨░╨┤╨░╤З╤Г, ╨┐╨╗╨░╨╜╨╕╤А╤Г╨╡╤В ╤А╨░╨▒╨╛╤В╤Г, ╨▓╤Л╨▒╨╕╤А╨░╨╡╤В ╨╕╨╜╤Б╤В╤А╤Г╨╝╨╡╨╜╤В╤Л, ╨▓╤Л╨┐╨╛╨╗╨╜╤П╨╡╤В ╨┤╨╡╨╣╤Б╤В╨▓╨╕╤П, ╨┐╤А╨╛╨▓╨╡╤А╤П╨╡╤В ╤А╨╡╨╖╤Г╨╗╤М╤В╨░╤В ╨╕ ╤Б╨╛╤Е╤А╨░╨╜╤П╨╡╤В ╨┐╨╛╨╗╤Г╤З╨╡╨╜╨╜╤Л╨╣ ╨╛╨┐╤Л╤В.
+docs/STATUS.md:13:    .\run_jarvis.cmd --check
+docs/STATUS.md:54:╨Т src/jarvis/task_execution.py ╤Д╨╛╤А╨╝╨╕╤А╤Г╨╡╤В╤Б╤П ╨╛╨│╤А╨░╨╜╨╕╤З╨╡╨╜╨╜╤Л╨╣ JSON-╤Б╨╜╨╕╨╝╨╛╨║ ╨┐╤А╨╛╨╝╨╡╨╢╤Г╤В╨╛╤З╨╜╨╛╨│╨╛ ╨╛╤В╨▓╨╡╤В╨░ ╨╕ tool events. record_engineering_progress ╨╛╨▒╨╜╨╛╨▓╨╗╤П╨╡╤В ╤А╨╡╨╖╤Г╨╗╤М╤В╨░╤В ╤В╨╛╨╗╤М╨║╨╛ ╤Г ╨┐╨╡╤А╨▓╨╛╨│╨╛ ╤И╨░╨│╨░ ╨╖╨░╨┤╨░╤З╨╕ ╤Б╨╛ ╤Б╤В╨░╤В╤Г╤Б╨╛╨╝ running. Streaming Code Mode ╨╖╨░╨┐╨╕╤Б╤Л╨▓╨░╨╡╤В checkpoint ╨┐╨╛╤Б╨╗╨╡ ╨┐╨╛╨╗╤Г╤З╨╡╨╜╨╕╤П ╤Б╨╛╨▒╤Л╤В╨╕╤П ╨╕╨╜╤Б╤В╤А╤Г╨╝╨╡╨╜╤В╨░ ╨╕ ╨┤╨╛ ╨┐╨╡╤А╨╡╨┤╨░╤З╨╕ ╤Б╨╛╨▒╤Л╤В╨╕╤П ╨║╨╗╨╕╨╡╨╜╤В╤Г. ╨Ю╨▒╤А╨░╨▒╨╛╤В╤З╨╕╨║╨╕ ╨╛╤И╨╕╨▒╨╛╨║ ╨╖╨░╨▓╨╡╤А╤И╨░╤О╤В ╨╖╨░╨┤╨░╤З╤Г ╤Б ╤Г╨╢╨╡ ╤Б╨╛╨▒╤А╨░╨╜╨╜╤Л╨╝╨╕ ╤Б╨╛╨▒╤Л╤В╨╕╤П╨╝╨╕.
+docs/STATUS.md:98:╨Т `src/jarvis/planning.py` ╤Б╨╛╤Е╤А╨░╨╜╤П╨╡╨╝╤Л╨╡ ╤И╨░╨│╨╕ ╨╜╨╛╨▓╨╛╨│╨╛ ╨┐╨╗╨░╨╜╨░ ╤В╨╡╨┐╨╡╤А╤М ╨╖╨░╨┐╨╕╤Б╤Л╨▓╨░╤О╤В╤Б╤П ╨▓ JSON-╨║╨╛╨╜╨▓╨╡╤А╤В╨╡ ╤Б `schema_version: 1`. ╨з╤В╨╡╨╜╨╕╨╡ ╨┐╤А╨╛╨▓╨╡╤А╤П╨╡╤В ╨▓╨╡╤А╤Б╨╕╤О ╨╕ ╤Б╤В╤А╤Г╨║╤В╤Г╤А╤Г ╨┤╨╛ ╨╕╤Б╨┐╨╛╨╗╨╜╨╡╨╜╨╕╤П. ╨б╤В╨░╤А╤Л╨╡ ╤Б╤В╤А╨╛╨║╨╕ ╨▓╨╕╨┤╨░ `{"kind": "...", "instruction": "..."}` ╨┐╤А╨╛╨┤╨╛╨╗╨╢╨░╤О╤В ╤З╨╕╤В╨░╤В╤М╤Б╤П ╨┤╨╗╤П ╤Б╨╛╨▓╨╝╨╡╤Б╤В╨╕╨╝╨╛╤Б╤В╨╕. ╨Э╨╡╨╕╨╖╨▓╨╡╤Б╤В╨╜╤Л╨╡ ╨▓╨╡╤А╤Б╨╕╨╕ ╨╕ ╨╜╨╡╨║╨╛╤А╤А╨╡╨║╤В╨╜╤Л╨╡ ╤В╨╕╨┐╤Л ╨╛╤В╨║╨╗╨╛╨╜╤П╤О╤В╤Б╤П ╨║╨░╨║ ╨║╨╛╨╜╤В╤А╨╛╨╗╨╕╤А╤Г╨╡╨╝╨░╤П ╨╛╤И╨╕╨▒╨║╨░ ╨┐╨╗╨░╨╜╨░. ╨н╤В╨╛ ╨┐╨╡╤А╨▓╤Л╨╣ ╨╝╨╕╨│╤А╨░╤Ж╨╕╨╛╨╜╨╜╤Л╨╣ ╤И╨░╨│; ╨┐╨╛╨╗╨╜╤Л╨╡ ╨║╨╛╨╜╤В╤А╨░╨║╤В╤Л TaskPlan, TaskStep ╨╕ AgentResult ╨┤╨╛╨▒╨░╨▓╨╗╨╡╨╜╤Л ╨╛╤В╨┤╨╡╨╗╤М╨╜╨╛; ╨╖╨░╨▓╨╕╤Б╨╕╨╝╨╛╤Б╤В╨╕ ╤И╨░╨│╨╛╨▓, persistence ╨┐╨╛╨╗╨╜╨╛╨│╨╛ ╨┐╨╗╨░╨╜╨░ ╨╕ ╨╕╨╜╤В╨╡╨│╤А╨░╤Ж╨╕╤П AgentResult ╨▓ handoff ╨╡╤Й╤С ╨╜╨╡ ╤А╨╡╨░╨╗╨╕╨╖╨╛╨▓╨░╨╜╤Л.
+docs/STATUS.md:105:╨Ф╨╛╨▒╨░╨▓╨╗╨╡╨╜ ╨╝╨╛╨┤╤Г╨╗╤М `src/jarvis/task_contracts.py` ╨▒╨╡╨╖ ╨▓╨╜╨╡╤И╨╜╨╕╤Е ╨╖╨░╨▓╨╕╤Б╨╕╨╝╨╛╤Б╤В╨╡╨╣:
+docs/STATUS.md:116:╨Т `src/jarvis/task_execution.py` ╨┤╨╛╨▒╨░╨▓╨╗╨╡╨╜╤Л `set_plan` ╨╕ `get_plan`. `set_plan` ╨┐╤А╨╛╨▓╨╡╤А╤П╨╡╤В TaskPlan ╤З╨╡╤А╨╡╨╖ ╨║╨╛╨╜╤В╤А╨░╨║╤В╨╜╤Г╤О ╤Б╤Е╨╡╨╝╤Г ╨╕ ╨▓ ╨╛╨┤╨╜╨╛╨╣ SQLite-╤В╤А╨░╨╜╨╖╨░╨║╤Ж╨╕╨╕ ╤Б╨╛╤Е╤А╨░╨╜╤П╨╡╤В ╨┐╨╛╨╗╨╜╤Л╨╣ JSON envelope ╨▓ `task_plans` ╨╕ ╤Б╨╛╨╛╤В╨▓╨╡╤В╤Б╤В╨▓╤Г╤О╤Й╨╕╨╡ ╤И╨░╨│╨╕ ╨▓ `task_steps`. ╨Я╨╛╨▓╤В╨╛╤А╨╜╨░╤П ╨╖╨░╨┐╨╕╤Б╤М ╨┐╨╗╨░╨╜╨░/╤И╨░╨│╨╛╨▓ ╨╖╨░╨┐╤А╨╡╤Й╨╡╨╜╨░. `get_plan` ╨┐╨╛╨▓╤В╨╛╤А╨╜╨╛ ╨▓╨░╨╗╨╕╨┤╨╕╤А╤Г╨╡╤В JSON ╨╕ ╤Б╨▓╨╡╤А╤П╨╡╤В schema_version ╨╕╨╖ payload ╤Б ╨║╨╛╨╗╨╛╨╜╨║╨╛╨╣ ╤В╨░╨▒╨╗╨╕╤Ж╤Л. ╨б╤В╨░╤А╤Л╨╡ ╨╖╨░╨┤╨░╤З╨╕, ╨│╨┤╨╡ ╨╡╤Б╤В╤М ╤В╨╛╨╗╤М╨║╨╛ task_steps, ╨╜╨╡ ╨╝╨╕╨│╤А╨╕╤А╤Г╤О╤В╤Б╤П ╨░╨▓╤В╨╛╨╝╨░╤В╨╕╤З╨╡╤Б╨║╨╕ ╨╕ ╨▓╨╛╨╖╨▓╤А╨░╤Й╨░╤О╤В `None` ╨╕╨╖ `get_plan`. GitHub Actions run #169: Ruff, 210 unit-╤В╨╡╤Б╤В╨╛╨▓ (25 optional voice tests skipped) ╨╕ PowerShell parsing тАФ ╤Г╤Б╨┐╨╡╤И╨╜╨╛ ╨╜╨░ Windows/Python 3.12. ╨Ы╨╛╨║╨░╨╗╤М╨╜╨░╤П ╨┐╤А╨╛╨▓╨╡╤А╨║╨░ ╨┐╨╛╨╗╤М╨╖╨╛╨▓╨░╤В╨╡╨╗╤П ╨╛╤В╨┤╨╡╨╗╤М╨╜╨╛ ╨╜╨╡ ╨╖╨░╤П╨▓╨╗╤П╨╡╤В╤Б╤П.
+interface/assets/boboui-lab-v2/app.js:4:  const storageKey = 'jarvis.chat.threads.v1';
+interface/assets/boboui-lab-v2/app.js:8:  let threads = readThreads(), activeId = localStorage.getItem('jarvis.chat.active') || '';
+interface/assets/boboui-lab-v2/app.js:15:  function persist() { localStorage.setItem(storageKey, JSON.stringify(threads.slice(0, 40))); localStorage.setItem('jarvis.chat.active', activeId); }
+interface/assets/boboui-lab-v2/vision-ui.js:165:      lines.push(data.description || data.vision_error || '╨Ь╨╛╨┤╨╡╨╗╤М ╨╛╨┐╨╕╤Б╨░╨╜╨╕╤П ╨╜╨╡ ╨╜╨░╤Б╤В╤А╨╛╨╡╨╜╨░ (JARVIS_VISION_MODEL).');
+pyproject.toml:6:name = "jarvis-personal-assistant"
+run_jarvis.cmd:5:call "%~dp0scripts\run_jarvis_impl.cmd" %*
+run_jarvis.cmd:9:call "%~dp0scripts\run_jarvis_impl.cmd" --no-voice
+run_jarvis.cmd:15:call "%~dp0scripts\run_jarvis_impl.cmd"
+scripts/disable_lan.ps1:9:$RuleName = 'JARVIS Home LAN'
+scripts/enable_lan.ps1:5:$RuleName = 'JARVIS Home LAN'
+scripts/evaluate_memory.py:7:from jarvis.memory import MemoryStore
+scripts/evaluate_memory.py:8:from jarvis.memory.retrieval import rank_memories
+scripts/evaluate_models.py:7:from jarvis.config import Settings
+scripts/evaluate_models.py:8:from jarvis.intent import parse_intent
+scripts/evaluate_models.py:9:from jarvis.ollama import OllamaClient, OllamaError
+scripts/install_account_isolation.ps1:6:    "src\jarvis\accounts.py",
+scripts/install_account_isolation.ps1:7:    "src\jarvis\memory\store.py",
+scripts/install_account_isolation.ps1:8:    "src\jarvis\api.py",
+scripts/install_account_isolation.ps1:20:    & $python -m py_compile src\jarvis\accounts.py src\jarvis\memory\store.py src\jarvis\api.py tests\test_memory.py
+scripts/install_autostart.ps1:3:$Runner = Join-Path $ProjectRoot 'run_jarvis.cmd'
+scripts/install_autostart.ps1:5:$LegacyTaskNames = @('BoboAI Voice', 'JARVIS Voice')
+scripts/migrate_data.py:6:from jarvis.memory import MemoryStore
+scripts/migrate_data.py:7:from jarvis.portable import export_data, import_data
+scripts/run_jarvis_impl.cmd:7:if not defined JARVIS_VISION_MODEL set "JARVIS_VISION_MODEL=qwen2.5vl:7b"
+scripts/run_jarvis_impl.cmd:8:if exist "D:\JARVIS\models\ollama" set "OLLAMA_MODELS=D:\JARVIS\models\ollama"
+scripts/run_jarvis_impl.cmd:35:"%PYTHON%" -m jarvis.lifecycle supervise %*
+scripts/run_jarvis_impl.cmd:95:"%PYTHON%" -m jarvis.lifecycle status
+scripts/run_jarvis_impl.cmd:100:"%PYTHON%" -m jarvis.launcher --check-coding
+scripts/run_voice.ps1:4:$ModelRoot = 'D:\JARVIS\models'
+scripts/run_voice.ps1:5:$Model = if ($env:JARVIS_MODEL) { $env:JARVIS_MODEL } else { 'qwen3:8b' }
+scripts/run_voice.ps1:6:$OllamaUrl = if ($env:JARVIS_OLLAMA_URL) { $env:JARVIS_OLLAMA_URL.TrimEnd('/') } else { 'http://127.0.0.1:11434' }
+scripts/run_voice.ps1:15:$env:JARVIS_VOICE_MODELS_DIR = Join-Path $ModelRoot 'voice'
+scripts/run_voice.ps1:16:$env:JARVIS_WAKE_MODEL_DIR = Join-Path $ModelRoot 'voice\wake-ru'
+scripts/run_voice.ps1:17:$env:JARVIS_WHISPER_MODEL_DIR = Join-Path $ModelRoot 'voice\whisper'
+scripts/run_voice.ps1:27:    $env:JARVIS_HOST = '0.0.0.0'
+scripts/run_voice.ps1:28:    $env:JARVIS_DEVELOPER_CODE = $DeveloperCode
+scripts/run_voice.ps1:31:    $env:JARVIS_HOST = '127.0.0.1'
+scripts/run_voice.ps1:32:    Remove-Item Env:JARVIS_DEVELOPER_CODE -ErrorAction SilentlyContinue
+scripts/run_voice.ps1:83:    $env:JARVIS_PORT = '8765'
+scripts/run_voice.ps1:86:    $ApiProcess = Start-Process -FilePath $Python -ArgumentList '-m jarvis' `
+scripts/run_voice.ps1:110:& $Python -m jarvis.voice
+scripts/setup_code_docs.py:69:    from jarvis.coding_docs import build_index
+scripts/setup_voice_models.ps1:4:$ModelRoot = 'D:\JARVIS\models\voice'
+scripts/setup_voice_models.ps1:10:$env:JARVIS_VOICE_MODELS_DIR = $ModelRoot
+scripts/setup_voice_models.ps1:11:$env:JARVIS_WAKE_MODEL_DIR = $WakeDir
+scripts/setup_voice_models.ps1:12:$env:JARVIS_WHISPER_MODEL_DIR = $WhisperDir
+scripts/setup_voice_models.ps1:22:root = Path(__import__("os").environ["JARVIS_WAKE_MODEL_DIR"])
+scripts/uninstall_autostart.ps1:2:foreach ($TaskName in @('BoboAI Web', 'BoboAI Voice', 'JARVIS Voice')) {
+src/jarvis/__main__.py:1:"""Start the BoboAI local brain API with ``python -m jarvis``."""
+src/jarvis/__main__.py:3:from jarvis.api import serve
+src/jarvis/accounts.py:1:"""SQLite-backed accounts and expiring browser sessions for JARVIS."""
+src/jarvis/accounts.py:29:    """Store profiles and hashed credentials in the existing JARVIS SQLite DB."""
+src/jarvis/accounts.py:37:                CREATE TABLE IF NOT EXISTS jarvis_users (
+src/jarvis/accounts.py:49:                CREATE TABLE IF NOT EXISTS jarvis_sessions (
+src/jarvis/accounts.py:51:                    user_id TEXT NOT NULL REFERENCES jarvis_users(id) ON DELETE CASCADE,
+src/jarvis/accounts.py:55:                CREATE INDEX IF NOT EXISTS idx_jarvis_sessions_expiry
+src/jarvis/accounts.py:56:                    ON jarvis_sessions(expires_at);
+src/jarvis/accounts.py:82:            return int(connection.execute("SELECT COUNT(*) FROM jarvis_users WHERE active=1").fetchone()[0])
+src/jarvis/accounts.py:87:                "SELECT id,name,role FROM jarvis_users WHERE active=1 ORDER BY created_at,id LIMIT 1"
+src/jarvis/accounts.py:113:                "SELECT COUNT(*) FROM jarvis_users WHERE active=1"
+src/jarvis/accounts.py:117:                    "INSERT INTO jarvis_users(id,name,name_key,birth_salt,birth_hash,pin_salt,pin_hash,role,created_at) "
+src/jarvis/accounts.py:145:                "SELECT * FROM jarvis_users WHERE name_key=? AND active=1", (name_key,)
+src/jarvis/accounts.py:148:            _derive(str(pin), b"jarvis-dummy-salt")
+src/jarvis/accounts.py:162:                "SELECT id,name,role FROM jarvis_users WHERE id=? AND active=1", (user_id,)
+src/jarvis/accounts.py:172:                "INSERT INTO jarvis_sessions(token_hash,user_id,created_at,expires_at) VALUES(?,?,?,?)",
+src/jarvis/accounts.py:180:            connection.execute("DELETE FROM jarvis_sessions WHERE expires_at < ?", (now.isoformat(),))
+src/jarvis/accounts.py:190:                "SELECT u.id,u.name,u.role FROM jarvis_sessions s "
+src/jarvis/accounts.py:191:                "JOIN jarvis_users u ON u.id=s.user_id "
+src/jarvis/accounts.py:202:                "DELETE FROM jarvis_sessions WHERE token_hash=?",
+src/jarvis/accounts.py:211:                "UPDATE jarvis_users SET role=? WHERE id=? AND active=1", (role, user_id)
+src/jarvis/api.py:19:from jarvis import community, learning, planning, task_execution, vision
+src/jarvis/api.py:20:from jarvis.accounts import AccountError, AccountStore
+src/jarvis/api.py:21:from jarvis.build_info import REVISION
+src/jarvis/api.py:22:from jarvis.config import Settings
+src/jarvis/api.py:23:from jarvis.memory import MemoryStore
+src/jarvis/api.py:24:from jarvis.memory.commands import resolve_memory_command
+src/jarvis/api.py:25:from jarvis.memory.context import chat_context
+src/jarvis/api.py:26:from jarvis.memory.suggestions import list_suggestions, review_suggestion, suggest_from_dialogue
+src/jarvis/api.py:27:from jarvis.model_router import ModelRouter
+src/jarvis/api.py:28:from jarvis.ollama import OllamaClient, OllamaError
+src/jarvis/api.py:29:from jarvis.researcher import WebResearcher
+src/jarvis/api.py:30:from jarvis.tool_registry import ToolRegistry, run_tool_chat, run_tool_chat_stream
+src/jarvis/api.py:31:from jarvis.tools import WindowsToolError, WindowsTools
+src/jarvis/api.py:58:    "jarvis_health",
+src/jarvis/api.py:153:        os.getenv("JARVIS_MEMORY_DB", str(project_root / "data" / "jarvis.sqlite3"))
+src/jarvis/api.py:258:    class JarvisHandler(BaseHTTPRequestHandler):
+src/jarvis/api.py:311:            morsel = cookies.get("jarvis_session")
+src/jarvis/api.py:318:            return f"jarvis_session={value}; Path=/; Max-Age={age}; HttpOnly; SameSite=Strict{secure}"
+src/jarvis/api.py:334:            self.jarvis_user = self._current_user()
+src/jarvis/api.py:335:            if self.jarvis_user:
+src/jarvis/api.py:336:                self.user_memory = MemoryStore(memories.path, owner_id=self.jarvis_user["id"])
+src/jarvis/api.py:344:            if self.jarvis_user["role"] == "developer":
+src/jarvis/api.py:472:                if pending["owner_id"] != self.jarvis_user["id"]:
+src/jarvis/api.py:486:                from jarvis import coding
+src/jarvis/api.py:534:                        "selected_name": os.getenv("JARVIS_VOICE_DEVICE") or configured.get("input_device"),
+src/jarvis/api.py:541:                from jarvis.memory.project_semantic import semantic_stats
+src/jarvis/api.py:576:                from jarvis.device_specs import device_specs
+src/jarvis/api.py:580:                from jarvis.voice.web_service import status
+src/jarvis/api.py:703:                self._send_json(200, windows_tools.jarvis_health())
+src/jarvis/api.py:778:                morsel = cookies.get("jarvis_session")
+src/jarvis/api.py:801:                accounts.set_role(self.jarvis_user["id"], "developer")
+src/jarvis/api.py:803:                self._send_json(200, {"user": accounts.get_user(self.jarvis_user["id"])})
+src/jarvis/api.py:810:                from jarvis.memory.project_index import refresh, stats
+src/jarvis/api.py:811:                from jarvis.memory.project_semantic import schedule, semantic_stats
+src/jarvis/api.py:864:                from jarvis.voice import web_service
+src/jarvis/api.py:901:                if pending["owner_id"] != self.jarvis_user["id"]:
+src/jarvis/api.py:1090:                from jarvis.vision.faces import FaceModelUnavailable
+src/jarvis/api.py:1091:                from jarvis.vision.progress import process
+src/jarvis/api.py:1121:                from jarvis.research_analysis import analyze
+src/jarvis/api.py:1142:                from jarvis.vision.faces import FaceModelUnavailable, analyze_faces
+src/jarvis/api.py:1152:                    model = os.getenv("JARVIS_VISION_MODEL", "").strip()
+src/jarvis/api.py:1174:                model = os.getenv("JARVIS_VISION_MODEL", "qwen2.5vl:7b").strip()
+src/jarvis/api.py:1357:                    f" ╨в╨╡╨║╤Г╤Й╨╕╨╣ ╨┐╨╛╨╗╤М╨╖╨╛╨▓╨░╤В╨╡╨╗╤М: {self.jarvis_user['name']}; "
+src/jarvis/api.py:1358:                    f"╤Г╤А╨╛╨▓╨╡╨╜╤М ╨┤╨╛╤Б╤В╤Г╨┐╨░: {self.jarvis_user['role']}. "
+src/jarvis/api.py:1365:                from jarvis import coding
+src/jarvis/api.py:1382:                            "project_root": project_root if self.jarvis_user["role"] == "developer" else None,
+src/jarvis/api.py:1393:                        None if self.jarvis_user["role"] == "developer" else USER_TOOL_NAMES,
+src/jarvis/api.py:1394:                        owner_id=self.jarvis_user["id"],
+src/jarvis/api.py:1484:                    project_root=project_root if self.jarvis_user["role"] == "developer" else None,
+src/jarvis/api.py:1489:                        None if self.jarvis_user["role"] == "developer" else USER_TOOL_NAMES,
+src/jarvis/api.py:1490:                        owner_id=self.jarvis_user["id"],
+src/jarvis/api.py:1526:                from jarvis import coding
+src/jarvis/api.py:1639:                        project_root=project_root if self.jarvis_user["role"] == "developer" else None,
+src/jarvis/api.py:1643:                        None if self.jarvis_user["role"] == "developer" else USER_TOOL_NAMES,
+src/jarvis/api.py:1644:                        owner_id=self.jarvis_user["id"])
+src/jarvis/api.py:1759:    return JarvisHandler
+src/jarvis/api.py:1768:    from jarvis.automatic_learning import start
+src/jarvis/api.py:1769:    from jarvis.lifecycle import watch_shutdown
+src/jarvis/api.py:1773:    learning_stop = start(os.getenv("JARVIS_MEMORY_DB", str(project_root / "data" / "jarvis.sqlite3")))
+src/jarvis/automatic_learning.py:9:from jarvis import learning, task_execution
+src/jarvis/automatic_learning.py:10:from jarvis.memory import MemoryStore, suggestions
+src/jarvis/automatic_learning.py:11:from jarvis.memory.retrieval import _tokens
+src/jarvis/coding.py:8:from jarvis import coding_docs
+src/jarvis/coding.py:109:        from jarvis.model_router import ModelRouter
+src/jarvis/coding.py:125:    from jarvis.memory.context import project_location
+src/jarvis/coding.py:161:                from jarvis.memory.context import project_location
+src/jarvis/coding.py:162:                from jarvis.memory.project_index import source_context
+src/jarvis/community.py:112:    from jarvis.memory.retrieval import _tokens
+src/jarvis/config.py:1:"""Runtime settings for the local JARVIS brain."""
+src/jarvis/config.py:27:            ollama_url=os.getenv("JARVIS_OLLAMA_URL", defaults.ollama_url).rstrip("/"),
+src/jarvis/config.py:28:            model=os.getenv("JARVIS_MODEL", defaults.model).strip(),
+src/jarvis/config.py:29:            timeout_seconds=float(os.getenv("JARVIS_TIMEOUT_SECONDS", "120")),
+src/jarvis/config.py:30:            host=os.getenv("JARVIS_HOST", defaults.host),
+src/jarvis/config.py:31:            port=int(os.getenv("JARVIS_PORT", str(defaults.port))),
+src/jarvis/config.py:32:            developer_code=os.getenv("JARVIS_DEVELOPER_CODE") or None,
+src/jarvis/config.py:33:            embedding_model=os.getenv("JARVIS_EMBED_MODEL", defaults.embedding_model).strip(),
+src/jarvis/config.py:34:            context_tokens=int(os.getenv("JARVIS_CONTEXT_TOKENS", defaults.context_tokens)),
+src/jarvis/config.py:35:            response_tokens=int(os.getenv("JARVIS_RESPONSE_TOKENS", defaults.response_tokens)),
+src/jarvis/config.py:45:            raise ValueError("JARVIS_OLLAMA_URL must be an HTTP(S) URL")
+src/jarvis/config.py:49:            raise ValueError("JARVIS_OLLAMA_URL must not contain credentials or query data")
+src/jarvis/config.py:54:                raise ValueError("JARVIS_HOST must be localhost or an IP address") from None
+src/jarvis/config.py:58:            raise ValueError("JARVIS_DEVELOPER_CODE must contain exactly six digits")
+src/jarvis/config.py:60:            raise ValueError("JARVIS_MODEL must not be empty")
+src/jarvis/config.py:62:            raise ValueError("JARVIS_TIMEOUT_SECONDS must be between 0.1 and 600")
+src/jarvis/config.py:64:            raise ValueError("JARVIS_PORT must be between 1 and 65535")
+src/jarvis/launcher.py:15:from jarvis.build_info import REVISION
+src/jarvis/launcher.py:16:from jarvis.config import Settings
+src/jarvis/launcher.py:17:from jarvis.ollama import OllamaClient, OllamaError
+src/jarvis/launcher.py:21:    model_root = Path(r"D:\JARVIS\models")
+src/jarvis/launcher.py:24:    os.environ["JARVIS_VOICE_MODELS_DIR"] = str(model_root / "voice")
+src/jarvis/launcher.py:25:    os.environ["JARVIS_WAKE_MODEL_DIR"] = str(model_root / "voice" / "wake-ru")
+src/jarvis/launcher.py:26:    os.environ["JARVIS_WHISPER_MODEL_DIR"] = str(model_root / "voice" / "whisper")
+src/jarvis/launcher.py:36:        os.environ["JARVIS_HOST"] = "127.0.0.1"
+src/jarvis/launcher.py:37:        os.environ["JARVIS_DEVELOPER_CODE"] = code
+src/jarvis/launcher.py:39:        os.environ["JARVIS_HOST"] = "127.0.0.1"
+src/jarvis/launcher.py:40:        os.environ.pop("JARVIS_DEVELOPER_CODE", None)
+src/jarvis/launcher.py:41:    os.environ["JARVIS_PORT"] = "8765"
+src/jarvis/launcher.py:118:    model = os.getenv("JARVIS_CODING_MODEL", "qwen3-coder:30b").strip()
+src/jarvis/launcher.py:136:    from jarvis.coding import client_for
+src/jarvis/launcher.py:191:        [sys.executable, "-m", "jarvis"],
+src/jarvis/launcher.py:236:        from jarvis.api import serve
+src/jarvis/launcher.py:245:    from jarvis.voice.manager import main as voice_main
+src/jarvis/learning.py:8:from jarvis.memory.store import MemoryValidationError
+src/jarvis/lifecycle.py:17:MODULES = {"jarvis", "jarvis.launcher", "jarvis.voice", "jarvis.web_preview"}
+src/jarvis/lifecycle.py:34:    return name in MODULES or (name == "jarvis.lifecycle" and rest[:1] == ["supervise"])
+src/jarvis/lifecycle.py:198:    from jarvis.windows_job import WindowsJob
+src/jarvis/lifecycle.py:221:        child = job.spawn([sys.executable, "-m", "jarvis.launcher", *args], cwd=ROOT)
+src/jarvis/memory/__init__.py:3:from jarvis.memory.store import MemoryItem, MemoryStore, TaskItem
+src/jarvis/memory/context.py:6:from jarvis.memory.retrieval import memory_context
+src/jarvis/memory/context.py:38:    from jarvis.community import shared_context, style_context
+src/jarvis/memory/context.py:44:        from jarvis.memory.project_index import source_context
+src/jarvis/memory/project_index.py:12:from jarvis.memory.retrieval import _tokens
+src/jarvis/memory/project_index.py:38:    if not (root / "src/jarvis").is_dir():
+src/jarvis/memory/project_index.py:47:    for folder, extensions in (("src/jarvis", {".py"}),
+src/jarvis/memory/project_index.py:167:            from jarvis.memory.project_semantic import hybrid_search
+src/jarvis/memory/project_index.py:172:        from jarvis.memory.project_semantic import hybrid_search
+src/jarvis/memory/project_semantic.py:14:from jarvis.memory.project_index import _connect, search
+src/jarvis/memory/project_semantic.py:15:from jarvis.memory.semantic import _cosine, _valid
+src/jarvis/memory/retrieval.py:7:from jarvis.memory.store import MemoryItem
+src/jarvis/memory/retrieval.py:66:        from jarvis.memory.semantic import semantic_scores
+src/jarvis/memory/suggestions.py:9:from jarvis.memory.commands import is_memory_recall_query, is_preference_query
+src/jarvis/memory/suggestions.py:10:from jarvis.memory.retrieval import _tokens
+src/jarvis/model_router.py:9:from jarvis.config import Settings
+src/jarvis/model_router.py:10:from jarvis.ollama import OllamaClient, OllamaError
+src/jarvis/model_router.py:11:from jarvis.resource_manager import ResourceManager
+src/jarvis/model_router.py:124:                model = os.getenv("JARVIS_CODING_MODEL", "qwen3-coder:30b").strip()
+src/jarvis/model_router.py:127:                timeout = float(os.getenv("JARVIS_CODING_TIMEOUT", "600"))
+src/jarvis/model_router.py:172:                    "coding": {"model": os.getenv("JARVIS_CODING_MODEL", "qwen3-coder:30b").strip(), "installed": None},
+src/jarvis/model_router.py:178:            "coding": os.getenv("JARVIS_CODING_MODEL", "qwen3-coder:30b").strip(),
+src/jarvis/ollama.py:9:from jarvis.config import Settings
+src/jarvis/planning.py:10:from jarvis import intent, learning, research_analysis, task_execution
+src/jarvis/planning.py:11:from jarvis.task_contracts import (
+src/jarvis/portable.py:4:from jarvis import community, task_execution
+src/jarvis/task_execution.py:11:from jarvis.task_contracts import AgentResult, TaskPlan
+src/jarvis/tool_registry.py:11:from jarvis.memory import MemoryStore
+src/jarvis/tool_registry.py:12:from jarvis.researcher import WebResearcher
+src/jarvis/tool_registry.py:13:from jarvis.tools import GitTools, WindowsTools
+src/jarvis/tool_registry.py:39:    {"type": "function", "function": {"name": "jarvis_health", "description": "╨Я╤А╨╛╨▓╨╡╤А╨╕╤В╤М ╨╗╨╛╨║╨░╨╗╤М╨╜╤Л╨╣ BoboAI, Ollama, ╨╝╨╕╨║╤А╨╛╤Д╨╛╨╜, ╨│╨╛╨╗╨╛╤Б╨╛╨▓╤Л╨╡ ╨╝╨╛╨┤╨╡╨╗╨╕ ╨╕ ╨▒╨░╨╖╤Г ╨┐╨░╨╝╤П╤В╨╕.", "parameters": {"type": "object", "properties": {}, "required": []}}},
+src/jarvis/tool_registry.py:151:        if name == "jarvis_health" and not arguments:
+src/jarvis/tool_registry.py:152:            return self.windows.jarvis_health()
+src/jarvis/tool_registry.py:264:             and (root / "src" / "jarvis").is_dir()),
+src/jarvis/tool_registry.py:327:            (root / "src" / "jarvis").is_dir()
+src/jarvis/tool_registry.py:328:            or (root / "scripts" / "run_jarvis.cmd").is_file()
+src/jarvis/tools/__init__.py:3:from jarvis.tools.git import GitToolError, GitTools
+src/jarvis/tools/__init__.py:4:from jarvis.tools.windows import WindowsToolError, WindowsTools
+src/jarvis/tools/git.py:11:from jarvis.tools.windows import WindowsTools
+src/jarvis/tools/windows.py:120:        return WindowsRequest("jarvis_health")
+src/jarvis/tools/windows.py:269:            configured = os.getenv("JARVIS_ALLOWED_FILE_ROOTS", "")
+src/jarvis/tools/windows.py:505:    def jarvis_health() -> dict[str, object]:
+src/jarvis/tools/windows.py:506:        ollama_url = os.getenv("JARVIS_OLLAMA_URL", "http://127.0.0.1:11434").rstrip("/")
+src/jarvis/tools/windows.py:507:        model = os.getenv("JARVIS_MODEL", "qwen3:8b")
+src/jarvis/tools/windows.py:535:        voice_root = Path(os.getenv("JARVIS_VOICE_MODELS_DIR", r"D:\JARVIS\models\voice"))
+src/jarvis/tools/windows.py:542:            os.getenv("JARVIS_MEMORY_DB", str(Path(__file__).resolve().parents[3] / "data" / "jarvis.sqlite3"))
+src/jarvis/tools/windows.py:548:            selected = os.getenv("JARVIS_VOICE_DEVICE", "").strip()
+src/jarvis/tools/windows.py:762:        temporary = target.with_name(f".{target.name}.jarvis-tmp")
+src/jarvis/tools/windows.py:960:            root / "src" / "jarvis"
+src/jarvis/vision/__init__.py:6:from jarvis.ollama import OllamaError
+src/jarvis/vision/__main__.py:6:from jarvis.config import Settings
+src/jarvis/vision/__main__.py:7:from jarvis.ollama import OllamaClient
+src/jarvis/vision/__main__.py:8:from jarvis.vision import describe_image
+src/jarvis/vision/__main__.py:16:    parser.add_argument("--model", default=os.getenv("JARVIS_VISION_MODEL", ""))
+src/jarvis/vision/faces.py:8:from jarvis.vision import MAX_IMAGE_BYTES
+src/jarvis/vision/progress.py:6:from jarvis.ollama import OllamaError
+src/jarvis/vision/progress.py:11:        from jarvis.vision import describe_image
+src/jarvis/vision/progress.py:12:        from jarvis.vision.faces import analyze_faces
+src/jarvis/vision/progress.py:22:        model = os.getenv("JARVIS_VISION_MODEL", "qwen2.5vl:7b").strip()
+src/jarvis/vision/progress.py:35:        from jarvis.research_analysis import analyze
+src/jarvis/vision/progress.py:36:        from jarvis.researcher import ResearchError
+src/jarvis/voice/__main__.py:3:from jarvis.voice.manager import main
+src/jarvis/voice/manager.py:15:    os.getenv("JARVIS_VOICE_MODELS_DIR", r"D:\JARVIS\models\voice")
+src/jarvis/voice/manager.py:28:from jarvis.accounts import AccountStore
+src/jarvis/voice/manager.py:29:from jarvis.config import Settings
+src/jarvis/voice/manager.py:30:from jarvis.memory import MemoryStore
+src/jarvis/voice/manager.py:31:from jarvis.memory.commands import (
+src/jarvis/voice/manager.py:40:from jarvis.ollama import OllamaClient, OllamaError
+src/jarvis/voice/manager.py:41:from jarvis.researcher import ResearchError, WebResearcher
+src/jarvis/voice/manager.py:42:from jarvis.tool_registry import ToolRegistry, run_tool_chat
+src/jarvis/voice/manager.py:43:from jarvis.tools import WindowsToolError, WindowsTools
+src/jarvis/voice/manager.py:44:from jarvis.tools.windows import WindowsRequest, parse_voice_request
+src/jarvis/voice/manager.py:45:from jarvis.voice.quality import finish_audio, prepare_text
+src/jarvis/voice/manager.py:96:            "JARVIS_WAKE_MODEL_DIR", str(VOICE_MODEL_ROOT / "wake-ru")
+src/jarvis/voice/manager.py:99:            "JARVIS_WHISPER_MODEL_DIR", str(VOICE_MODEL_ROOT / "whisper")
+src/jarvis/voice/manager.py:101:        self.tts_speaker = os.getenv("JARVIS_TTS_SPEAKER", "Viktor Eka").strip()
+src/jarvis/voice/manager.py:102:        requested_tts_device = os.getenv("JARVIS_TTS_DEVICE", "auto").strip().casefold()
+src/jarvis/voice/manager.py:104:            raise ValueError("JARVIS_TTS_DEVICE must be auto, cpu, or cuda")
+src/jarvis/voice/manager.py:106:            raise RuntimeError("JARVIS_TTS_DEVICE=cuda but PyTorch cannot access CUDA")
+src/jarvis/voice/manager.py:121:        env_device = os.getenv("JARVIS_VOICE_DEVICE", "").strip()
+src/jarvis/voice/manager.py:126:        self.rms_threshold = float(os.getenv("JARVIS_VOICE_THRESHOLD", str(RMS_THRESHOLD)))
+src/jarvis/voice/manager.py:128:            os.getenv("JARVIS_VOICE_END_SILENCE", str(END_SILENCE_SECONDS))
+src/jarvis/voice/manager.py:131:            os.getenv("JARVIS_VOICE_IDLE_SECONDS", str(ACTIVE_IDLE_SECONDS))
+src/jarvis/voice/manager.py:135:            raise ValueError("JARVIS_VOICE_THRESHOLD must be between 0.001 and 0.2")
+src/jarvis/voice/manager.py:137:            raise ValueError("JARVIS_VOICE_END_SILENCE must be between 0.2 and 3")
+src/jarvis/voice/manager.py:139:            raise ValueError("JARVIS_VOICE_IDLE_SECONDS must be between 2 and 120")
+src/jarvis/voice/manager.py:142:            "JARVIS_MEMORY_DB", str(self.root / "data" / "jarvis.sqlite3")
+src/jarvis/voice/manager.py:176:        whisper_name = os.getenv("JARVIS_VOICE_MODEL", "base")
+src/jarvis/voice/manager.py:217:        raise RuntimeError(f"No input device matches JARVIS_VOICE_DEVICE={self.device_name!r}")
+src/jarvis/voice/manager.py:347:        from jarvis.memory.suggestions import suggest_from_dialogue
+src/jarvis/voice/manager.py:468:        from jarvis.memory.context import chat_context
+src/jarvis/voice/manager.py:579:            if request.kind == "jarvis_health":
+src/jarvis/voice/manager.py:580:                status = self.windows.jarvis_health()
+src/jarvis/voice/manager.py:1045:        os.environ["JARVIS_VOICE_DEVICE"] = args.device
+src/jarvis/voice/web_service.py:10:from jarvis.voice.quality import finish_audio, prepare_text
+src/jarvis/voice/web_service.py:12:_ROOT = Path(os.getenv("JARVIS_VOICE_MODELS_DIR", r"D:\JARVIS\models\voice"))
+src/jarvis/voice/web_service.py:36:                    os.getenv("JARVIS_VOICE_MODEL", "base"), device="cpu", compute_type="int8",
+src/jarvis/voice/web_service.py:44:                device = os.getenv("JARVIS_TTS_DEVICE", "auto")
+src/jarvis/voice/web_service.py:94:        audio = model.tts(text=prepare_text(text), speaker=os.getenv("JARVIS_TTS_SPEAKER", "Viktor Eka"),
+src/jarvis/web_preview.py:8:from jarvis.api import serve
+src/jarvis/web_preview.py:9:from jarvis.launcher import _configure
+stop_jarvis.cmd:12:"%~dp0.venv\Scripts\python.exe" -m jarvis.lifecycle stop
+tests/test_api_security.py:3:from jarvis.api import origin_is_allowed
+tests/test_automatic_learning.py:6:from jarvis import automatic_learning, learning
+tests/test_automatic_learning.py:7:from jarvis.memory import MemoryStore
+tests/test_brain.py:12:from jarvis.accounts import AccountStore
+tests/test_brain.py:13:from jarvis.api import conversation_messages, make_handler
+tests/test_brain.py:14:from jarvis.config import Settings
+tests/test_brain.py:15:from jarvis.memory import MemoryStore
+tests/test_brain.py:16:from jarvis.ollama import OllamaClient, OllamaError
+tests/test_brain.py:17:from jarvis.tool_registry import ToolRegistry
+tests/test_brain.py:18:from jarvis.tools import WindowsTools
+tests/test_brain.py:19:from jarvis.tools.windows import DirectoryEntry, ProcessInfo
+tests/test_brain.py:147:                cookie = {"Cookie": f"jarvis_session={session}"}
+tests/test_brain.py:276:            path = Path(temp_dir) / "jarvis.sqlite3"
+tests/test_brain.py:341:            headers={"Content-Type": "application/json", "Cookie": f"jarvis_session={self.session_token}"},
+tests/test_brain.py:391:            headers={"Content-Type": "application/json", "Cookie": f"jarvis_session={self.session_token}"},
+tests/test_brain.py:461:            urlopen(Request(self.base_url + f"/conversations/{conversation_id}", headers={"Cookie": f"jarvis_session={self.session_token}"}), timeout=3)
+tests/test_coding.py:6:from jarvis import coding, coding_docs
+tests/test_coding.py:7:from jarvis.config import Settings
+tests/test_coding.py:54:        with patch.dict("os.environ", {"JARVIS_CODING_MODEL": "example:latest"}):
+tests/test_coding.py:95:            with patch("jarvis.memory.project_index.source_context", return_value="indexed source") as source:
+tests/test_community.py:5:from jarvis import community
+tests/test_community.py:6:from jarvis.memory import MemoryStore
+tests/test_faces.py:17:from jarvis.vision import faces
+tests/test_git_tools.py:7:from jarvis.tools import GitTools, WindowsTools
+tests/test_git_tools.py:19:            source.write_text("print('jarvis')\n", encoding="utf-8")
+tests/test_git_tools.py:32:            self.assertIn("print('jarvis')", diff["diff"])
+tests/test_learning.py:6:from jarvis import learning
+tests/test_learning.py:7:from jarvis.memory import MemoryStore
+tests/test_learning.py:8:from jarvis.memory.store import MemoryValidationError
+tests/test_lifecycle.py:7:from jarvis.lifecycle import _is_app, _module
+tests/test_lifecycle.py:12:        self.assertTrue(_is_app(["python.exe", "-m", "jarvis"]))
+tests/test_lifecycle.py:13:        self.assertTrue(_is_app(["python.exe", "-m", "jarvis.lifecycle", "supervise", "--no-voice"]))
+tests/test_lifecycle.py:14:        self.assertFalse(_is_app(["python.exe", "-m", "jarvis.lifecycle", "status"]))
+tests/test_lifecycle.py:21:        from jarvis.lifecycle import stop_all
+tests/test_lifecycle.py:22:        with patch("jarvis.lifecycle.find_apps", return_value=[]), patch("jarvis.lifecycle.psutil.wait_procs") as wait:
+tests/test_lifecycle.py:28:        from jarvis.windows_job import WindowsJob
+tests/test_memory.py:5:from jarvis.memory import MemoryStore
+tests/test_memory.py:6:from jarvis.memory.store import MemoryValidationError
+tests/test_memory_advanced.py:9:from jarvis.memory import MemoryStore
+tests/test_memory_advanced.py:10:from jarvis.memory.retrieval import rank_memories
+tests/test_memory_advanced.py:11:from jarvis.memory.semantic import _RETRY_AFTER, _RUNNING, _cache, _index, semantic_scores
+tests/test_memory_advanced.py:12:from jarvis.memory.suggestions import list_suggestions, review_suggestion, suggest_from_dialogue
+tests/test_memory_advanced.py:13:from jarvis.tool_registry import run_tool_chat_stream
+tests/test_memory_advanced.py:55:        with patch("jarvis.memory.semantic.threading.Thread", ImmediateThread):
+tests/test_memory_advanced.py:65:        with patch("jarvis.memory.semantic.time.monotonic", return_value=100.0):
+tests/test_memory_advanced.py:81:        with patch("jarvis.memory.suggestions.threading.Thread", ImmediateThread):
+tests/test_memory_history.py:7:from jarvis.memory.context import chat_context
+tests/test_memory_history.py:8:from jarvis.memory.project_index import refresh, search, source_context
+tests/test_memory_history.py:9:from jarvis.memory.store import MemoryStore
+tests/test_memory_history.py:18:        self.source = self.root / "src/jarvis/memory/store.py"
+tests/test_memory_history.py:25:        self.assertEqual(result[0]["path"], "src/jarvis/memory/store.py")
+tests/test_memory_history.py:57:        with patch("jarvis.memory.project_index.refresh", side_effect=slow_refresh):
+tests/test_memory_page.py:5:from jarvis.memory import MemoryStore
+tests/test_memory_page.py:6:from jarvis.memory.store import MemoryValidationError
+tests/test_memory_retrieval.py:5:from jarvis.memory import MemoryStore
+tests/test_memory_retrieval.py:6:from jarvis.memory.retrieval import memory_context, rank_memories
+tests/test_model_router.py:4:from jarvis.config import Settings
+tests/test_model_router.py:5:from jarvis.model_router import ModelProvider, ModelRouter, OllamaProvider
+tests/test_model_router.py:9:    @patch("jarvis.model_router.OllamaClient")
+tests/test_model_router.py:25:    @patch.dict("os.environ", {"JARVIS_CODING_MODEL": "coder:test", "JARVIS_CODING_TIMEOUT": "321"})
+tests/test_model_router.py:26:    @patch("jarvis.model_router.OllamaClient")
+tests/test_model_router.py:49:    @patch("jarvis.model_router.OllamaClient")
+tests/test_model_router.py:113:    @patch("jarvis.model_router.OllamaClient")
+tests/test_model_router.py:135:    @patch("jarvis.model_router.OllamaClient")
+tests/test_model_router.py:165:    @patch("jarvis.model_router.OllamaClient")
+tests/test_ollama_options.py:4:from jarvis.config import Settings
+tests/test_ollama_options.py:5:from jarvis.ollama import OllamaClient, OllamaError
+tests/test_planning.py:7:from jarvis import planning, task_execution
+tests/test_planning.py:8:from jarvis.memory import MemoryStore
+tests/test_planning.py:126:                patch("jarvis.planning.research_analysis.analyze", return_value=[]),
+tests/test_planning.py:127:                patch("jarvis.planning.learning.propose_page_candidates"),
+tests/test_portable.py:5:from jarvis import community, task_execution
+tests/test_portable.py:6:from jarvis.memory import MemoryStore
+tests/test_portable.py:7:from jarvis.portable import export_data, import_data
+tests/test_project_context.py:6:from jarvis.memory.context import project_location
+tests/test_project_context.py:7:from jarvis.memory.project_index import refresh, search
+tests/test_project_index_refresh.py:6:from jarvis.memory.project_index import refresh, search
+tests/test_project_semantic.py:7:from jarvis.memory.project_index import refresh
+tests/test_project_semantic.py:8:from jarvis.memory.project_semantic import _build, hybrid_search, semantic_stats
+tests/test_project_semantic.py:36:        with patch("jarvis.memory.project_semantic.schedule"):
+tests/test_project_semantic.py:46:        with patch("jarvis.memory.project_semantic.schedule"):
+tests/test_project_semantic.py:51:        with patch("jarvis.memory.project_semantic.schedule"), patch.object(
+tests/test_project_semantic.py:62:        from jarvis.memory.project_index import _excerpt
+tests/test_research_analysis.py:5:from jarvis.research_analysis import analyze
+tests/test_researcher.py:3:from jarvis.researcher import ResearchError, _PageTextParser, _SearchParser
+tests/test_researcher.py:4:from jarvis.tools.windows import parse_voice_request
+tests/test_researcher.py:55:                from jarvis.researcher import WebResearcher
+tests/test_researcher.py:79:        from jarvis.researcher import WebResearcher
+tests/test_researcher.py:85:        from jarvis.researcher import WebResearcher
+tests/test_resource_manager.py:5:from jarvis.resource_manager import ResourceManager
+tests/test_task_contracts.py:4:from jarvis.task_contracts import AgentContext, AgentResult, TaskPlan, TaskStep
+tests/test_task_contracts.py:174:            "evidence": ["src/jarvis/planning.py@abc123"],
+tests/test_task_execution.py:11:from jarvis import task_execution as execution
+tests/test_task_execution.py:12:from jarvis.memory import MemoryStore
+tests/test_task_execution.py:13:from jarvis.task_contracts import AgentResult, TaskPlan, TaskStep
+tests/test_task_execution.py:114:            "evidence": ["src/jarvis/planning.py@abc123"],
+tests/test_tool_loop_deduplication.py:4:from jarvis.tool_registry import run_tool_chat
+tests/test_tool_registry_scope.py:6:from jarvis.tool_registry import ToolRegistry, run_tool_chat, run_tool_chat_stream
+tests/test_tool_registry_scope.py:7:from jarvis.tools.windows import DirectoryEntry
+tests/test_tool_registry_scope.py:30:            (root / "src" / "jarvis").mkdir(parents=True)
+tests/test_tool_registry_scope.py:56:            (root / "src" / "jarvis").mkdir(parents=True)
+tests/test_tool_registry_scope.py:81:            (root / "src" / "jarvis").mkdir(parents=True)
+tests/test_tool_registry_scope.py:109:            (root / "src" / "jarvis").mkdir(parents=True)
+tests/test_vision.py:5:from jarvis.vision import describe_image
+tests/test_vision_progress.py:4:from jarvis.researcher import SearchResult
+tests/test_vision_progress.py:5:from jarvis.vision.progress import process
+tests/test_vision_progress.py:13:        with patch("jarvis.research_analysis.analyze", return_value=[]):
+tests/test_vision_progress.py:19:        with patch("jarvis.vision.faces.analyze_faces", return_value={"count": 1}), \
+tests/test_vision_progress.py:20:             patch("jarvis.vision.describe_image", return_value="Description"):
+tests/test_voice.py:8:    from jarvis.voice.manager import (
+tests/test_voice.py:28:from jarvis.memory import MemoryStore
+tests/test_voice.py:248:            "jarvis.voice.manager.sd.query_devices",
+tests/test_voice.py:313:            patch("jarvis.voice.manager.sd.query_devices", return_value=devices),
+tests/test_voice.py:326:            patch("jarvis.voice.manager.sd.query_devices", return_value=[]),
+tests/test_voice_quality.py:5:from jarvis.voice.quality import finish_audio, prepare_text
+tests/test_web_voice.py:7:from jarvis.voice.web_service import synthesize, transcribe
+tests/test_web_voice.py:28:        with patch("jarvis.voice.web_service._load", return_value=model):
+tests/test_windows_tools.py:8:from jarvis.tools.windows import (
+tests/test_windows_tools.py:141:        with patch("jarvis.tools.windows.subprocess.run", return_value=result) as run:
+tests/test_windows_tools.py:156:            patch("jarvis.tools.windows.shutil.which", return_value=r"C:\Windows\System32\calc.exe"),
+tests/test_windows_tools.py:158:                "jarvis.tools.windows.subprocess.Popen",
+tests/test_windows_tools.py:174:            (root / "src" / "jarvis").mkdir(parents=True)
+tests/test_windows_tools.py:176:            with patch("jarvis.tools.windows.subprocess.run", return_value=result) as run:
+tests/test_windows_tools.py:198:            (root / "src" / "jarvis").mkdir(parents=True)
+tests/test_windows_tools.py:203:                "jarvis.tools.windows.subprocess.run",
+
+=== PROJECT FILE COUNTS ===
+Python: 87
+Tests: 34
+Docs: 16
+Interface: 12
