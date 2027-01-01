@@ -1,7 +1,7 @@
 (() => {
   const $ = id => document.getElementById(id);
   const defaults = {theme:'dark', accent:'blue', density:'comfortable', enter_send:true,
-    read_aloud:true, shared_context:true, show_author:false, answer_style:'balanced'};
+    read_aloud:true, shared_context:true, show_author:false, answer_style:'balanced', language:'device'};
   let preferences = {...defaults}, user = null, generation = 0;
   async function api(path, body) {
     const response = await fetch(path, {method:body === undefined ? 'GET' : 'POST',
@@ -19,6 +19,8 @@
     for (const key of ['theme','accent','density','answer_style']) $('pref-' + key).value = preferences[key];
     for (const key of ['read_aloud','shared_context','show_author']) $('pref-' + key).checked = preferences[key];
     $('enter-send').checked = preferences.enter_send;
+    $('pref-language').value = preferences.language;
+    window.boboLanguage?.apply(preferences.language);
   }
   async function activate(next) {
     user = next; const token = ++generation;
@@ -36,6 +38,7 @@
     for (const key of ['theme','accent','density','answer_style']) values[key] = $('pref-' + key).value;
     for (const key of ['read_aloud','shared_context','show_author']) values[key] = $('pref-' + key).checked;
     values.enter_send = $('enter-send').checked;
+    values.language = $('pref-language').value;
     try {
       const data = await api('/preferences', values);
       preferences = {...defaults, ...data}; apply();
