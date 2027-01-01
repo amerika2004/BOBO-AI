@@ -545,7 +545,10 @@
     status.textContent = t('loading');
     results.replaceChildren();
     try {
-      const data = await api('/cognitive-memory/retrieve?q=' + encodeURIComponent(query) + '&limit=10');
+      const project = $('cognitive-project').value.trim();
+      const params = 'q=' + encodeURIComponent(query) + '&limit=10'
+        + (project ? '&project=' + encodeURIComponent(project) : '');
+      const data = await api('/cognitive-memory/retrieve?' + params);
       for (const item of data.items) {
         const card = document.createElement('article'); card.className = 'panel-item';
         const title = document.createElement('strong'); title.textContent = item.title;
