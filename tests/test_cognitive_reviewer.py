@@ -51,6 +51,12 @@ class IndependentReviewerTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             _ = reviewer.reviewer_id
 
+    def test_latest_tag_alias_of_primary_is_not_independent(self):
+        reviewer = OllamaCandidateReviewer(
+            FakeRouter(primary_model="primary-v1", reviewer_model="primary-v1:latest")
+        )
+        self.assertFalse(reviewer("candidate", ({"passed": True},)))
+
     def test_material_risks_reject_candidate(self):
         reviewer = OllamaCandidateReviewer(FakeRouter(decision={
             "approved": True,
