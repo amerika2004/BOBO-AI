@@ -1,7 +1,7 @@
 # Дорожная карта BoboAI
 
 Обновлено: 1 января 2027 г.  
-Основание: локальная проверка пользователя на 283ca92 (Ruff + 190 unit-тестов). GitHub Actions run #162 подтвердил typed contracts; durable TaskPlan persistence прошёл GitHub Actions run #169: Ruff, 210 unit-тестов (25 optional voice tests skipped) и PowerShell parsing. AgentResult storage — новый increment, ожидает CI. Локальный Windows-прогон новой ревизии не заявляется.
+Основание: локальная проверка пользователя на 283ca92 (Ruff + 190 unit-тестов). GitHub Actions run #162 подтвердил typed contracts; durable TaskPlan persistence прошёл GitHub Actions run #169: Ruff, 210 unit-тестов (25 optional voice tests skipped) и PowerShell parsing. AgentResult storage прошёл GitHub Actions run #176: Ruff, 214 unit-тестов (25 optional voice tests skipped) и PowerShell parsing. Локальный Windows-прогон новой ревизии не заявляется.
 
 Статус реализации и доказательства находятся в STATUS.md. Целевая архитектура автономного инженера описана в BOBOAI_AUTONOMOUS_ENGINEERING_BLUEPRINT.md.
 
@@ -103,4 +103,4 @@ TaskStep, TaskPlan и AgentResult реализованы как immutable datacl
 
 ### Durable AgentResult storage — 2027-01-01
 
-Добавлены record_agent_result и get_agent_results: task ownership проверяется через MemoryStore; повторная идентичная запись идемпотентна по SHA-256; чтение проверяет payload hash, schema version и task/agent metadata. Фактический agent handoff ещё не подключён. Этот increment ожидает CI.
+Добавлены record_agent_result и get_agent_results: task ownership проверяется через MemoryStore; повторная идентичная запись идемпотентна по SHA-256; чтение проверяет payload hash, schema version и task/agent metadata. Фактический agent handoff ещё не подключён. GitHub Actions run #176 подтвердил Ruff, 214 unit-тестов (25 optional voice tests skipped) и PowerShell parsing на Windows/Python 3.12.
