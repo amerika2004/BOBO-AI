@@ -5,11 +5,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from jarvis.memory.cognitive import (
-    CognitiveMemory,
-    CognitiveMemoryError,
-    PromotionEvidence,
-)
+from jarvis.memory.cognitive import CognitiveMemory, CognitiveMemoryError
+from jarvis.memory.evaluation import ReplayCase, ReplayEvaluationPipeline
 
 
 class CognitiveMemoryTests(unittest.TestCase):
@@ -18,6 +15,28 @@ class CognitiveMemoryTests(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.path = Path(self.temp.name) / "memory.sqlite3"
         self.memory = CognitiveMemory(self.path, owner_id="alice")
+
+    def _artifact(self, memory, candidate_id, *, regression=True, review=True):
+        candidate = next(
+            item for item in memory.list_candidates() if item["id"] == candidate_id
+        )
+        pipeline = ReplayEvaluationPipeline(
+            memory.path, owner_id=memory.owner_id, evaluator_version="test-runner-v1"
+        )
+        result = pipeline.evaluate(
+            candidate_id,
+            candidate["content"],
+            [ReplayCase("fixture-1", "input", candidate["content"] + ":input")],
+            replay=lambda text, value: text + ":" + value,
+            regression=lambda: regression,
+            independent_review=lambda text, outcomes: review,
+            reviewer_id="independent-test-critic-v1",
+        )
+        return result.artifact_id
+
+    def _promote(self, candidate_id):
+        artifact_id = self._artifact(self.memory, candidate_id)
+        return self.memory.promote_candidate(candidate_id, artifact_id)
 
     def test_episode_is_owner_scoped_and_audited(self):
         self.memory.record_episode(
@@ -47,12 +66,9 @@ class CognitiveMemoryTests(unittest.TestCase):
             "c-1", kind="procedure", title="Safe retry",
             content="Retry only transient failures.", provenance={"episode_ids": ["ep-1"]},
         )
+        artifact_id = self._artifact(self.memory, "c-1", regression=False)
         with self.assertRaises(CognitiveMemoryError):
-            self.memory.promote_candidate("c-1", PromotionEvidence(
-                replay_passed=True, regression_passed=False,
-                independent_review_passed=True, evidence_refs=("eval:1",),
-                evaluator="critic-v1",
-            ))
+            self.memory.promote_candidate("c-1", artifact_id)
         self.assertEqual(self.memory.list_candidates()[0]["state"], "draft")
 
     def test_candidate_promotes_with_complete_evidence(self):
@@ -60,11 +76,7 @@ class CognitiveMemoryTests(unittest.TestCase):
             "c-2", kind="semantic_fact", title="Fact",
             content="Verified statement.", provenance={"source": "test"},
         )
-        result = self.memory.promote_candidate("c-2", PromotionEvidence(
-            replay_passed=True, regression_passed=True,
-            independent_review_passed=True, evidence_refs=("replay:42", "suite:7"),
-            evaluator="independent-critic-v1",
-        ))
+        result = self._promote("c-2")
         self.assertEqual(result["state"], "promoted")
         self.assertEqual(self.memory.list_candidates("promoted")[0]["id"], "c-2")
         self.assertTrue(self.memory.verify_audit_chain())
@@ -75,10 +87,9 @@ class CognitiveMemoryTests(unittest.TestCase):
             content="Only Alice.", provenance={"source": "user"},
         )
         other = CognitiveMemory(self.path, owner_id="bob")
+        artifact_id = self._artifact(self.memory, "private")
         with self.assertRaises(CognitiveMemoryError):
-            other.promote_candidate("private", PromotionEvidence(
-                True, True, True, ("eval:1",), "critic",
-            ))
+            other.promote_candidate("private", artifact_id)
 
     def test_link_candidates_enforces_owner_and_relationship_rules(self):
         self.memory.create_candidate(
@@ -120,13 +131,7 @@ class CognitiveMemoryTests(unittest.TestCase):
             content="Value", provenance={"source": "test"},
         )
         with self.assertRaises(CognitiveMemoryError):
-            self.memory.promote_candidate("candidate", PromotionEvidence(
-                True, True, True, ("",), "critic",
-            ))
-        with self.assertRaises(CognitiveMemoryError):
-            self.memory.promote_candidate("candidate", PromotionEvidence(
-                "yes", True, True, ("eval:1",), "critic",
-            ))
+            self.memory.promote_candidate("candidate", "")
 
     def test_rejection_and_supersession_are_audited_lifecycle_transitions(self):
         self.memory.create_candidate(
@@ -136,7 +141,6 @@ class CognitiveMemoryTests(unittest.TestCase):
         rejected = self.memory.reject_candidate("draft-reject", "Insufficient evidence")
         self.assertEqual(rejected["state"], "rejected")
 
-        evidence = PromotionEvidence(True, True, True, ("replay:1",), "critic")
         self.memory.create_candidate(
             "old-fact", kind="semantic_fact", title="Old fact",
             content="Previous value", provenance={"source": "test"},
@@ -145,8 +149,8 @@ class CognitiveMemoryTests(unittest.TestCase):
             "new-fact", kind="semantic_fact", title="New fact",
             content="Corrected value", provenance={"source": "test"},
         )
-        self.memory.promote_candidate("old-fact", evidence)
-        self.memory.promote_candidate("new-fact", evidence)
+        self._promote("old-fact")
+        self._promote("new-fact")
         result = self.memory.supersede_candidate(
             "new-fact", "old-fact", reason="Newer evidence replaces prior value"
         )
@@ -216,7 +220,6 @@ class CognitiveMemoryTests(unittest.TestCase):
 
 
     def test_retrieval_returns_only_active_promoted_candidates(self):
-        evidence = PromotionEvidence(True, True, True, ("replay:retrieval",), "critic-v1")
         self.memory.create_candidate(
             "draft-hit", kind="semantic_fact", title="RTX graphics tuning",
             content="Draft tuning guidance", provenance={"source": "test"},
@@ -226,13 +229,13 @@ class CognitiveMemoryTests(unittest.TestCase):
             content="Use a stable driver for graphics performance",
             provenance={"source": "verified"}, confidence=0.9,
         )
-        self.memory.promote_candidate("active-hit", evidence)
+        self._promote("active-hit")
         other = CognitiveMemory(self.path, owner_id="bob")
         other.create_candidate(
             "bob-hit", kind="semantic_fact", title="RTX graphics tuning",
             content="Private data", provenance={"source": "bob"},
         )
-        other.promote_candidate("bob-hit", evidence)
+        other.promote_candidate("bob-hit", self._artifact(other, "bob-hit"))
 
         results = self.memory.retrieve_promoted("RTX graphics tuning")
         self.assertEqual([item["id"] for item in results], ["active-hit"])
@@ -240,7 +243,6 @@ class CognitiveMemoryTests(unittest.TestCase):
         self.assertIn("rtx", results[0]["matched_terms"])
 
     def test_retrieval_excludes_superseded_and_expands_one_graph_hop(self):
-        evidence = PromotionEvidence(True, True, True, ("replay:graph",), "critic-v1")
         for candidate_id, title, body in (
             ("seed", "Python deployment", "Deploy Python service safely"),
             ("neighbour", "Rollback procedure", "Restore the previous release"),
@@ -250,7 +252,7 @@ class CognitiveMemoryTests(unittest.TestCase):
                 candidate_id, kind="procedure", title=title, content=body,
                 provenance={"source": "verified"},
             )
-            self.memory.promote_candidate(candidate_id, evidence)
+            self._promote(candidate_id)
         self.memory.link_candidates("seed", "neighbour", relation="supports")
         self.memory.supersede_candidate(
             "seed", "old", reason="The current procedure replaces the old one",
@@ -265,7 +267,6 @@ class CognitiveMemoryTests(unittest.TestCase):
         self.assertEqual(by_id["neighbour"]["via_candidate_id"], "seed")
 
     def test_temporal_validity_normalizes_offsets_and_filters_retrieval(self):
-        evidence = PromotionEvidence(True, True, True, ("replay:time",), "critic-v1")
         self.memory.create_candidate(
             "current", kind="semantic_fact", title="Current policy",
             content="Deployment policy is active", provenance={"source": "test"},
@@ -309,12 +310,11 @@ class CognitiveMemoryTests(unittest.TestCase):
                 )
 
     def test_audited_validity_update_changes_active_retrieval(self):
-        evidence = PromotionEvidence(True, True, True, ("replay:validity-update",), "critic-v1")
         self.memory.create_candidate(
             "validity-update", kind="semantic_fact", title="Deployment policy",
             content="Current deployment policy", provenance={"source": "test"},
         )
-        self.memory.promote_candidate("validity-update", evidence)
+        self._promote("validity-update")
         changed = self.memory.set_candidate_validity(
             "validity-update", valid_from=None,
             valid_until="2000-01-01T00:00:00Z",
@@ -400,7 +400,6 @@ class CognitiveMemoryTests(unittest.TestCase):
             )
 
     def test_graph_expansion_respects_neighbour_temporal_validity(self):
-        evidence = PromotionEvidence(True, True, True, ("replay:graph-time",), "critic-v1")
         self.memory.create_candidate(
             "seed-time", kind="procedure", title="Python deployment",
             content="Deploy Python service", provenance={"source": "test"},
@@ -410,8 +409,8 @@ class CognitiveMemoryTests(unittest.TestCase):
             content="Restore release", provenance={"source": "test"},
             valid_from="2099-01-01T00:00:00Z",
         )
-        self.memory.promote_candidate("seed-time", evidence)
-        self.memory.promote_candidate("future-neighbour", evidence)
+        self._promote("seed-time")
+        self._promote("future-neighbour")
         self.memory.link_candidates("seed-time", "future-neighbour", relation="supports")
 
         results = self.memory.retrieve_promoted("Python deployment")
