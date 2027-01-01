@@ -6,6 +6,7 @@
 
 - [Полное техническое задание](SPECIFICATION.md)
 - [Архитектура и границы компонентов](ARCHITECTURE.md)
+- [Карта миграции legacy-памяти](MIGRATION_PLAN.md)
 - [Текущий статус и этапы](STATUS.md)
 - [Журнал инженерных действий](IMPLEMENTATION_LOG.md)
 - [План тестирования и критерии приёмки](TEST_PLAN.md)
