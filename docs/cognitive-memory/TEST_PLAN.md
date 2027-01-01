@@ -26,6 +26,7 @@
 ### Memory types
 - working context priority, compression and protected constraints;
 - episodic event ordering, timestamps, causal links, owner isolation, idempotency and provenance;
+- task-step sequence capture and tool-action privacy minimization (no raw arguments/results);
 - semantic entity resolution, conflict and supersession;
 - procedural candidate/active/retired lifecycle and version rollback.
 
