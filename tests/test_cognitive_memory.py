@@ -31,6 +31,17 @@ class CognitiveMemoryTests(unittest.TestCase):
         self.assertTrue(self.memory.verify_audit_chain())
         self.assertTrue(other.verify_audit_chain())
 
+    def test_episode_timestamps_are_normalized_to_utc_for_ordering(self):
+        self.memory.record_episode(
+            "offset-episode", event_type="task.completed", payload={},
+            provenance={"source": "test"},
+            occurred_at="2027-01-02T03:00:00+03:00",
+        )
+        episode = self.memory.list_episodes()[0]
+        self.assertEqual(
+            episode["occurred_at"], "2027-01-02T00:00:00.000000+00:00"
+        )
+
     def test_candidate_cannot_be_promoted_without_all_gates(self):
         self.memory.create_candidate(
             "c-1", kind="procedure", title="Safe retry",
