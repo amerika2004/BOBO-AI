@@ -15,7 +15,7 @@ _KINDS = {"research", "analyze", "write"}
 def requested_goal(text):
     if not isinstance(text, str):
         return None
-    match = re.fullmatch(r"\\s*выполни\\s+задачу\\s*[:—-]\\s*(.+)", text,
+    match = re.fullmatch(r"\s*выполни\s+задачу\s*[:—-]\s*(.+)", text,
                          re.IGNORECASE | re.DOTALL)
     return match.group(1).strip() if match else None
 
