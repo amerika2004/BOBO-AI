@@ -182,29 +182,34 @@ def review_engineering_task(client_factory, request, reply, tool_events, languag
             },
         }
 
-    checks = []
+    checks_by_name = {}
     for event in events:
-        if not isinstance(event, dict) or event.get("tool") != "run_project_check":
+        if (
+            not isinstance(event, dict)
+            or event.get("tool") != "run_project_check"
+            or event.get("status") == "deduplicated"
+        ):
             continue
         result = event.get("result")
         if not isinstance(result, dict):
-            checks.append({"status": "missing_result"})
+            checks_by_name["unknown"] = {"status": "missing_result"}
             continue
-        checks.append({
+        checks_by_name[str(result.get("check") or "unknown")] = {
             "check": result.get("check"),
             "status": result.get("status"),
             "command": result.get("command"),
             "return_code": result.get("return_code"),
             "stdout": str(result.get("stdout", ""))[:1000],
             "stderr": str(result.get("stderr", ""))[:1000],
-        })
+        }
+    checks = list(checks_by_name.values())[-3:]
     from jarvis.task_execution import redact_sensitive_data
 
     payload = redact_sensitive_data({
         "response_language": language,
         "task": str(request)[:5000],
         "author_summary": str(reply)[:3000],
-        "project_checks": checks[:3],
+        "project_checks": checks,
         "git_diff": diff_text,
     })
     try:
