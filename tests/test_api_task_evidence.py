@@ -8,7 +8,6 @@ from pathlib import Path
 from urllib.request import Request, urlopen
 from unittest.mock import Mock
 
-from jarvis.accounts import AccountStore
 from jarvis.api import make_handler
 from jarvis.config import Settings
 from jarvis.memory import MemoryStore
