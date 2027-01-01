@@ -412,11 +412,14 @@ def build_repair_prompt(tool_events, language="ru"):
     events = tool_events if isinstance(tool_events, list) else []
     checks = {}
     latest_review = None
+    latest_diff = None
     for event in events:
         if not isinstance(event, dict):
             continue
         result = event.get("result") if isinstance(event.get("result"), dict) else {}
-        if event.get("tool") == "run_project_check" and event.get("status") != "deduplicated":
+        if event.get("tool") == "git_diff" and event.get("status") != "deduplicated":
+            latest_diff = (event, result)
+        elif event.get("tool") == "run_project_check" and event.get("status") != "deduplicated":
             checks[str(result.get("check") or "unknown")] = (event, result)
         elif event.get("tool") == "independent_review" and event.get("status") != "skipped":
             latest_review = (event, result)
@@ -434,13 +437,18 @@ def build_repair_prompt(tool_events, language="ru"):
                 "stdout": str(result.get("stdout", ""))[:1200],
                 "stderr": str(result.get("stderr", ""))[:1200],
             })
+    if latest_diff is not None and not checks:
+        failures.append({"check": "verification", "status": "not run"})
     findings = []
+    review_summary = "Independent review was not performed."
     if latest_review is not None:
         findings = latest_review[1].get("findings", [])[:15]
+        review_summary = str(latest_review[1].get("summary", review_summary))
     from jarvis.task_execution import redact_sensitive_text
 
     payload = redact_sensitive_text(json.dumps({
         "failed_checks": failures,
+        "review_summary": review_summary,
         "review_findings": findings,
     }, ensure_ascii=False))
     instructions = {
