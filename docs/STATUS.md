@@ -187,3 +187,8 @@ Engineering coding сохраняет полные project check reports (точ
 Добавлен независимый reviewer pass: полный Git diff, user request, author summary и project check outputs; reviewer возвращает строгий JSON approve/block с findings. Любой непустой diff требует успешный project check и approve reviewer; malformed response, provider failure, truncated diff и major/blocker finding блокируют задачу. Отчёт сохраняется как review_report.
 
 GitHub Actions run #478 прошёл: JavaScript syntax, Ruff, 277 unit tests (25 optional voice tests skipped) и PowerShell parsing. Локальный Windows/browser E2E пользователя ещё не выполнялся.
+
+
+### Git diff completeness hardening — 2027-01-01
+
+Engineering review diff now compares the full working tree against HEAD (staged + unstaged), includes non-ignored untracked UTF-8 text files and records SHA-256 content hashes. Binary, oversized, unreadable, symlink/escaping, invalid-path or over-limit untracked changes mark the diff truncated so the independent reviewer fails closed. Explicit staged-only mode also reports an incomplete diff when untracked files are present. GitHub Actions run #479 passed the combined evidence/localization branch (280 tests, 25 optional voice tests skipped); run #483 validates this additional hardening.
