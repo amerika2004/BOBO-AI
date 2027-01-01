@@ -608,6 +608,19 @@ class TaskExecutionTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             execution.record_engineering_progress(self.store, task.id, "", [])
 
+    def test_engineering_task_blocks_when_check_result_is_missing(self):
+        task, _ = execution.begin_engineering_task(
+            self.store, "conversation-missing-check", "Проверить задачу"
+        )
+        lease = execution.get_task_lease(self.store, task.id)
+        steps = execution.finish_engineering_task(
+            self.store, task.id, "Проверка завершилась без результата.",
+            [{"tool": "run_project_check", "status": "completed"}],
+            agent_id=lease["agent_id"], lease_token=lease["lease_token"],
+        )
+        self.assertEqual(steps[0]["status"], "blocked")
+        self.assertEqual(self.store.get_task(task.id).status, "blocked")
+
     def test_failed_engineering_task_requires_review(self):
         task, _ = execution.begin_engineering_task(
             self.store, "conversation-one", "Починить тест"
