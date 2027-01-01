@@ -55,6 +55,44 @@ def consolidate(store: MemoryStore) -> None:
             outcome="completed",
             trust=0.8,
         )
+        previous_step_id = None
+        for step in steps:
+            if step.get("status") != "completed":
+                continue
+            position = step["position"]
+            instruction = step["instruction"]
+            step_episode_id = _stable_id(
+                cognitive.owner_id, "task-step",
+                f"{task.id}:{position}:{task.completed_at}",
+            )
+            cognitive.record_episode(
+                step_episode_id,
+                event_type="task.step.completed",
+                payload={
+                    "task_id": task.id,
+                    "step_position": position,
+                    "instruction_hash": hashlib.sha256(
+                        instruction.encode("utf-8")
+                    ).hexdigest(),
+                },
+                provenance={
+                    "source_type": "task_step",
+                    "source_id": f"{task.id}:{position}",
+                },
+                occurred_at=task.completed_at,
+                task_id=task.id,
+                outcome="completed",
+                trust=0.75,
+            )
+            if previous_step_id is not None:
+                cognitive.link_episodes(
+                    previous_step_id, step_episode_id, relation="followed_by",
+                )
+            previous_step_id = step_episode_id
+        if previous_step_id is not None:
+            cognitive.link_episodes(
+                previous_step_id, episode_id, relation="followed_by",
+            )
 
     existing = {item["id"] for item in cognitive.list_candidates(limit=500)}
     active_memories = list(store.iter_memories())
