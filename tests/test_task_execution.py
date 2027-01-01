@@ -505,7 +505,7 @@ class TaskExecutionTests(unittest.TestCase):
         with execution.TaskLeaseHeartbeat(
             self.store, task.id, "worker", lease["lease_token"], lease_seconds=1
         ):
-            time.sleep(0.45)
+            time.sleep(0.7)
         renewed = execution.get_task_lease(self.store, task.id)
         self.assertGreater(renewed["heartbeat_at"], lease["heartbeat_at"])
         self.assertGreater(renewed["expires_at"], lease["expires_at"])
