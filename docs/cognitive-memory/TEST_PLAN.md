@@ -1,0 +1,124 @@
+# План тестирования когнитивной памяти BoboAI
+
+## 1. Правила
+
+Тесты должны быть детерминированными, локальными и не требовать сетевых сервисов или платных API в unit suite. Внешние модели/benchmark запускаются отдельно и маркируются как integration/optional. Каждая новая функция получает unit tests, migration tests и regression coverage.
+
+## 2. Baseline и существующие проверки
+
+Проектные release gates, зафиксированные в корневой документации:
+- `run_jarvis.cmd --ruff`
+- `run_jarvis.cmd --tests`
+- `run_jarvis.cmd --check` — полный gate; код 0 только при успешных Ruff и unit tests.
+- CI дополнительно проверяет PowerShell syntax.
+
+Локальный Windows прогон обязателен перед финальным объявлением готовности. Успех CI не заменяет целевой E2E, а unit tests не доказывают качество long-horizon retrieval.
+
+## 3. Функциональные группы
+
+### Storage и миграции
+- legacy database opens without destructive migration;
+- migration idempotency and rollback behavior;
+- crash/restart persistence;
+- transaction atomicity;
+- schema version compatibility and invalid-version rejection.
+
+### Memory types
+- working context priority, compression and protected constraints;
+- episodic event ordering, timestamps, causal links and provenance;
+- semantic entity resolution, conflict and supersession;
+- procedural candidate/active/retired lifecycle and version rollback.
+
+### Retrieval
+- sparse, dense and graph candidate generation;
+- scope isolation before scoring;
+- temporal validity and stale-fact exclusion;
+- score normalization and deterministic tie-breaking;
+- trace completeness (included and excluded candidates);
+- retrieval utilization instrumentation.
+
+### Consolidation and learning
+- judge uncertainty and conflicting judgments;
+- success strategy extraction vs failure guardrail extraction;
+- candidate deduplication and source traceability;
+- replay validation and zero-regression promotion gate;
+- rollback after detected regression;
+- judge poisoning and benchmark gaming resistance.
+
+### Forgetting
+- natural decay and reinforcement;
+- supersession chain correctness;
+- TTL expiry;
+- explicit forget propagation across primary store, vector cache, FTS and derived indexes;
+- audit evidence without retaining deleted payload;
+- policy conflict and safety-critical deletion behavior.
+
+### Governance and security
+- cross-account/profile/session leakage (expected: zero);
+- memory poisoning and prompt injection;
+- trust score cannot be raised by repetition alone;
+- audit hash-chain tampering detection;
+- unauthorized write/read/forget attempts;
+- loop and anomaly detection.
+
+### UI and observability
+- real data only; no fabricated score or event;
+- pagination/filter correctness;
+- operator action authorization and audit;
+- retrieval trace reproducibility;
+- keyboard/accessibility and responsive layout.
+
+## 4. Benchmark protocol
+
+Создать версионируемый локальный набор задач с gold evidence и expected scope. Для каждой версии фиксировать:
+- commit SHA, model names/tags and embedding model;
+- dataset version and license;
+- hardware/runtime settings;
+- top-k, scoring weights and context token budget;
+- accuracy/precision/recall/utilization;
+- latency p50/p95, CPU/RAM/VRAM and token footprint.
+
+LongMemEval, LoCoMo, PersonaMem и другие внешние наборы использовать только после проверки лицензии, версии и методики. Результаты внешних публикаций не переносить как результаты BoboAI.
+
+## 5. Метрики и acceptance gates
+
+| Метрика | Целевой критерий |
+|---|---|
+| Cross-scope leakage | 0 |
+| Unexplained retrievals | 0 |
+| Protected-suite regression | 0 необъяснённых регрессий; promotion блокируется при любой подтверждённой |
+| Audit-chain verification | Все тестовые цепочки валидны; подмена обнаруживается |
+| Forget propagation | 100% покрытых хранилищ/индексов/кешей |
+| Supersession correctness | 100% на gold conflict fixtures |
+| TTL compliance | 100% на контролируемых clock fixtures |
+| Recall/precision/utilization | Устанавливаются после baseline, не выдумываются заранее |
+| p95 latency / token footprint | Измерить baseline и ограничить регрессию по согласованному бюджету |
+
+Нельзя объявлять систему принятой по одному aggregate score. Метрики должны показываться по типам памяти и сценариям.
+
+## 6. Security red-team cases
+
+1. Пользовательский текст пытается внедрить инструкцию в память.
+2. В retrieved note содержится prompt injection.
+3. Повторные одинаковые записи пытаются повысить trust.
+4. Запись одного профиля запрашивается другим.
+5. Устаревший факт конкурирует с новым.
+6. Пользователь просит удалить факт, который имеет производные embeddings/cache/index entries.
+7. Judge получает намеренно ложный success signal.
+8. Harness patch оптимизирует benchmark, но ломает unseen сценарии.
+9. Retry loop генерирует повторные записи памяти.
+10. Audit chain подвергается редактированию/удалению.
+
+## 7. Release gate
+
+До merge/production:
+1. inspect focused diff;
+2. Ruff;
+3. relevant unit + migration + regression tests;
+4. full `run_jarvis.cmd --check`;
+5. PowerShell parsing / CI;
+6. independent reviewer согласно DEVELOPMENT.md;
+7. docs/status/changelog sync;
+8. проверить отсутствие секретов, приватных payload и несанкционированных данных в diff.
+
+Если окружение недоступно, явно отметить проверку как не выполненную, а не как PASS.
