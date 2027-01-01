@@ -165,7 +165,7 @@ def execute_plan(store, task_id, client, researcher):
         if step["kind"] == "research":
             query = step["instruction"]
             if context.dependencies:
-                query += "\\n\\nVerified dependency context:\\n" + json.dumps(
+                query += "\n\nVerified dependency context:\n" + json.dumps(
                     [item.to_dict() for item in context.dependencies], ensure_ascii=False
                 )
             _, pages = researcher.research(query, limit=3)
