@@ -233,3 +233,21 @@
 - Diff/reviewer:
 - Риски и остаточные ограничения:
 - Следующий этап:
+
+
+## 2027-01-02 — RET-001 — Изолированный cognitive retrieval
+
+**Статус:** реализация добавлена; CI-проверка новых изменений ожидается.
+
+**Изменения:**
+- Добавлен `CognitiveMemory.retrieve_promoted()` для sparse lexical recall активных promoted candidates.
+- Scope и lifecycle filtering выполняются в SQL до ранжирования: только записи текущего owner со state `promoted`; draft/rejected/superseded не попадают в кандидаты.
+- Добавлен explainable result trace: score, matched terms, lexical/graph reason, source candidate и relation.
+- Реализован ровно один graph hop по `related_to`, `supports`, `derived_from`; graph expansion не использует `contradicts` или `supersedes` и не рекурсивен.
+- Добавлены тесты на owner isolation, draft exclusion, supersession, bounded graph expansion и invalid inputs.
+
+**Ограничения:** retrieval не подключён к chat context/API/UI; dense fusion, temporal validity, BM25/FTS, negative evidence, trace исключённых кандидатов и calibration ещё не реализованы. Это первый проверяемый sparse baseline, а не завершённый retrieval subsystem.
+
+**Проверки:** commit `71116cfd` до этих изменений прошёл GitHub Actions run #584 (JS syntax, Ruff, Python unit tests, PowerShell parse). Новые commits `bbf46a3`, `d7d8552`, `5249ce2` ещё не имеют подтверждённого CI результата. Локальные тесты не запускались.
+
+**Следующий шаг:** дождаться/запустить CI на актуальном head, исправить замечания, затем реализовать dense+sparse fusion и temporal filtering с измеримым test corpus.
