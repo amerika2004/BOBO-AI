@@ -540,8 +540,13 @@ class TaskExecutionTests(unittest.TestCase):
         self.assertEqual(execution.get_steps(self.store, task.id)[0]["status"], "running")
 
         steps = execution.finish_engineering_task(
-            self.store, task.id, "Готово", [{
-                "tool": "run_project_check", "status": "completed",
+            self.store, task.id, "Готово", [
+                {
+                    "tool": "git_diff", "status": "completed",
+                    "result": {"diff": "", "truncated": False},
+                },
+                {
+                    "tool": "run_project_check", "status": "completed",
                 "result": {
                     "check": "ruff", "status": "passed", "return_code": 0,
                     "command": "python -m ruff check src tests",
@@ -549,7 +554,8 @@ class TaskExecutionTests(unittest.TestCase):
                     "timeout_seconds": 180, "stdout": "All checks passed",
                     "stderr": "",
                 },
-            }],
+                },
+            ],
             agent_id=lease["agent_id"], lease_token=lease["lease_token"],
         )
         self.assertEqual(steps[0]["status"], "completed")
