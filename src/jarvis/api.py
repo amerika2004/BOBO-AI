@@ -1535,7 +1535,7 @@ def make_handler(
                                 conversation_id=conversation_id,
                             )
                             tool_events.append(coding.review_engineering_task(
-                                lambda: model_router.provider("reviewer").client,
+                                lambda: model_router.provider("reviewer"),
                                 payload["message"], reply, tool_events,
                             ))
                     except OllamaError as exc:
@@ -1680,7 +1680,7 @@ def make_handler(
                             reply, tool_events = value
                     emit({"type": "status", "text": "Выполняю независимую проверку изменений"})
                     review_event = coding.review_engineering_task(
-                        lambda: model_router.provider("reviewer").client,
+                        lambda: model_router.provider("reviewer"),
                         message, reply, tool_events,
                     )
                     tool_events.append(review_event)
