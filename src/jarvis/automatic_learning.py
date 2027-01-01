@@ -17,7 +17,7 @@ from jarvis.memory.cognitive import CognitiveMemory
 
 
 def _stable_id(owner_id: str, namespace: str, source_id: object) -> str:
-    digest = hashlib.sha256(f"{owner_id}:{namespace}:{source_id}".encode("utf-8")).hexdigest()
+    digest = hashlib.sha256(f"{owner_id}:{namespace}:{source_id}".encode()).hexdigest()
     return f"{namespace}:{digest}"
 
 
