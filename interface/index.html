@@ -40,7 +40,7 @@
     </details>
     <nav id="threads" aria-label="История чатов" data-i18n-aria-label="chat_history"></nav>
     <div class="sidebar-bottom">
-      <div class="profile"><div class="profile-avatar">B</div><div><strong id="profile-name">Локальный профиль</strong><small data-i18n="local_runtime">Ollama · локально</small></div><i></i></div>
+      <div class="profile"><div class="profile-avatar">B</div><div><strong id="profile-name" data-i18n="local_profile">Локальный профиль</strong><small data-i18n="local_runtime">Ollama · локально</small></div><i></i></div>
       <button id="open-settings" data-i18n="settings">⚙ Настройки</button>
     </div>
   </aside>
@@ -58,7 +58,7 @@
           <div id="composer-attachments" class="composer-attachments" hidden></div>
           <textarea id="input" rows="1" placeholder="Напишите сообщение BoboAI" data-i18n-placeholder="message_placeholder" aria-label="Сообщение" data-i18n-aria-label="message_label" data-i18n-placeholder="message_placeholder"></textarea>
           <div class="composer-toolbar">
-            <button type="button" id="coding-settings" class="coding-toggle" aria-haspopup="dialog" aria-pressed="false">⌘ Код</button>
+            <button type="button" id="coding-settings" class="coding-toggle" aria-haspopup="dialog" aria-pressed="false" data-i18n="coding_toggle">⌘ Код</button>
             <div class="composer-add">
               <button id="composer-add-button" class="composer-tool" type="button" aria-label="Добавить действие" data-i18n-aria-label="add_action" aria-expanded="false" aria-controls="composer-options">＋</button>
               <div id="composer-options" class="composer-options" hidden>
@@ -135,7 +135,7 @@
       <h1 data-i18n="title_research">Исследование в интернете</h1>
       <form id="research-form" class="panel-form">
         <input id="research-query" placeholder="Что найти и проверить?" data-i18n-placeholder="research_prompt" required>
-        <button type="submit">Найти</button>
+        <button type="submit" data-i18n="find">Найти</button>
       </form>
       <div id="research-error" class="panel-error"></div>
       <div id="research-items"></div>
@@ -145,7 +145,7 @@
       <p data-i18n="learning_desc">Знания из исследований и опыт задач обрабатываются автоматически. Здесь отображается история обработки.</p>
       <div class="device-toolbar">
         <select id="learning-filter" aria-label="Статус"><option value="pending" data-i18n="pending_review">На проверке</option><option value="accepted" data-i18n="accepted">Принятые</option><option value="rejected" data-i18n="rejected">Отклонённые</option><option value="" data-i18n="all">Все</option></select>
-        <button id="learning-refresh">Обновить</button>
+        <button id="learning-refresh" data-i18n="refresh">Обновить</button>
       </div>
       <p id="learning-status" aria-live="polite"></p><div id="learning-items"></div>
     </section>
@@ -155,7 +155,7 @@
           <h1 data-i18n="title_vision">Зрение</h1><p data-i18n="vision_desc">Анализ изображения и поиск информации в интернете.</p></div>
       </header>
       <div id="vision-progress" class="vision-progress" hidden aria-live="polite">
-        <div class="vision-progress-top"><strong id="vision-stage">Подготовка</strong><span id="vision-percent">0%</span></div>
+        <div class="vision-progress-top"><strong id="vision-stage" data-i18n="preparing">Подготовка</strong><span id="vision-percent">0%</span></div>
         <div class="vision-progress-track" role="progressbar" aria-label="Этап обработки" data-i18n-aria-label="progress_accessible" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="vision-progress-fill"></div></div>
         <small id="vision-time"></small>
       </div>
@@ -246,7 +246,7 @@
         <p data-i18n="shared_note">Импорт создаёт личную копию. Удаление публикации не удаляет уже импортированные копии.</p>
         <p data-i18n="personal_note">Личные чаты автоматически не публикуются. Перед публикацией можно изменить текст и подпись.</p>
       </details>
-      <div class="setting-row"><div><strong data-i18n="model">Модель</strong><small id="model-name">Проверяю подключение…</small></div><button id="refresh-status" data-i18n="refresh">Обновить состояние</button></div>
+      <div class="setting-row"><div><strong data-i18n="model">Модель</strong><small id="model-name" data-i18n="checking_connection">Проверяю подключение…</small></div><button id="refresh-status" data-i18n="refresh">Обновить состояние</button></div>
       <div class="setting-row"><label for="voice-device"><strong data-i18n="input_device">Устройство ввода</strong><small id="voice-device-note" data-i18n="voice_device_note">Выбор применяется после перезапуска голосового BoboAI</small></label><select id="voice-device"></select></div>
       <button id="save-voice-device" data-i18n="save_microphone">Сохранить микрофон</button>
       <details class="settings-disclosure" open><summary data-i18n="voice_input">Голос и ввод</summary>
