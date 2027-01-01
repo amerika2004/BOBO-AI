@@ -1451,7 +1451,7 @@ def make_handler(
                     emit({"type": "error", "error": str(exc)})
                 except OSError:
                     pass
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001 - persist task failure for unexpected stream errors
                 if "engineering_task" in locals():
                     try:
                         task_execution.finish_engineering_task(
