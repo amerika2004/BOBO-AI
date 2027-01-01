@@ -335,3 +335,13 @@
 - При SQLite build без FTS5 или operational error сохраняется lexical fallback; FTS5 не становится обязательной runtime dependency.
 - Candidate forgetting очищает FTS row через delete trigger в той же транзакции; добавлен тест на owner isolation и индексный lifecycle.
 - Dense retrieval, calibrated hybrid fusion, live chat integration и retrieval quality benchmarks остаются открытыми задачами.
+
+
+## 2027-01-02 — RET-005 — Bounded cognitive recall in chat context
+
+- Добавлен cognitive_memory_context(): запрашивает только owner-scoped promoted candidates через cognitive retrieval, ограничивает форматируемый фрагмент по символам и не выводит provenance payload.
+- Chat context теперь включает этот блок после legacy memory/style/shared context; отсутствующие/повреждённые cognitive storage paths не ломают обычный разговор.
+- Вставка явно маркирует candidate content как данные, а не инструкции, чтобы снижать риск instruction laundering из сохранённого текста.
+- Для owner_id=None используется отдельный legacy/default cognitive namespace, совпадающий с namespace фоновой консолидации.
+- Добавлен tests/test_cognitive_context.py: promotion-only inclusion, draft exclusion, owner isolation, bounded output и default owner path.
+- Context budget пока character-based, а не tokenizer-aware; global budget allocator и dense retrieval остаются отдельными задачами.
