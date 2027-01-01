@@ -9,7 +9,7 @@ from unittest.mock import patch
 
 from jarvis import task_execution as execution
 from jarvis.memory import MemoryStore
-from jarvis.task_contracts import TaskPlan, TaskStep
+from jarvis.task_contracts import AgentResult, TaskPlan, TaskStep
 
 
 class TaskExecutionTests(unittest.TestCase):
@@ -101,6 +101,95 @@ class TaskExecutionTests(unittest.TestCase):
             execution.get_steps(self.store, task.id)[0]["instruction"],
             "legacy instruction",
         )
+
+    def test_agent_result_persistence_round_trip_and_idempotency(self):
+        task = self.store.create_task("Agent review")
+        result = AgentResult.from_dict({
+            "schema_version": 1,
+            "task_id": task.id,
+            "agent_id": "reviewer",
+            "status": "success",
+            "summary": "Review passed",
+            "evidence": ["src/jarvis/planning.py@abc123"],
+            "artifacts": ["docs/review.md"],
+            "tests": ["ruff", "unittest"],
+            "risks": [],
+        })
+
+        first = execution.record_agent_result(self.store, result)
+        repeated = execution.record_agent_result(self.store, result)
+        self.assertEqual(first["id"], repeated["id"])
+        self.assertEqual(first["result"], result)
+        records = execution.get_agent_results(self.store, task.id)
+        self.assertEqual(len(records), 1)
+        self.assertEqual(records[0]["result"], result)
+
+        reopened = MemoryStore(self.path, owner_id="one")
+        self.assertEqual(
+            execution.get_agent_results(reopened, task.id)[0]["result"],
+            result,
+        )
+
+    def test_agent_result_history_can_be_filtered_by_agent(self):
+        task = self.store.create_task("Multiple agents")
+        for agent_id in ("researcher", "reviewer"):
+            execution.record_agent_result(
+                self.store,
+                AgentResult.from_dict({
+                    "schema_version": 1,
+                    "task_id": task.id,
+                    "agent_id": agent_id,
+                    "status": "success",
+                    "summary": f"{agent_id} completed",
+                }),
+            )
+
+        self.assertEqual(len(execution.get_agent_results(self.store, task.id)), 2)
+        filtered = execution.get_agent_results(self.store, task.id, "reviewer")
+        self.assertEqual([record["result"].agent_id for record in filtered], ["reviewer"])
+
+    def test_agent_result_storage_rejects_unknown_and_unowned_tasks(self):
+        unknown = AgentResult.from_dict({
+            "schema_version": 1,
+            "task_id": "missing-task",
+            "agent_id": "reviewer",
+            "status": "failed",
+            "summary": "No task",
+        })
+        with self.assertRaisesRegex(ValueError, "Task not found"):
+            execution.record_agent_result(self.store, unknown)
+
+        other_store = MemoryStore(self.path, owner_id="two")
+        other_task = other_store.create_task("Other profile")
+        result = AgentResult.from_dict({
+            "schema_version": 1,
+            "task_id": other_task.id,
+            "agent_id": "reviewer",
+            "status": "success",
+            "summary": "Private result",
+        })
+        with self.assertRaisesRegex(ValueError, "Task not found"):
+            execution.record_agent_result(self.store, result)
+        with self.assertRaisesRegex(ValueError, "Task not found"):
+            execution.get_agent_results(self.store, other_task.id)
+
+    def test_agent_result_storage_detects_payload_hash_corruption(self):
+        task = self.store.create_task("Corrupted result")
+        result = AgentResult.from_dict({
+            "schema_version": 1,
+            "task_id": task.id,
+            "agent_id": "reviewer",
+            "status": "success",
+            "summary": "Review passed",
+        })
+        execution.record_agent_result(self.store, result)
+        with self.store._session() as db:
+            db.execute(
+                "UPDATE agent_results SET payload_hash='invalid' WHERE task_id=?",
+                (task.id,),
+            )
+        with self.assertRaisesRegex(ValueError, "hash does not match"):
+            execution.get_agent_results(self.store, task.id)
 
     def test_resume_skips_completed_steps(self):
         calls = []
