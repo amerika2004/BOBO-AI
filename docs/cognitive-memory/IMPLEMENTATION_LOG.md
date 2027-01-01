@@ -1,5 +1,17 @@
 # Журнал инженерных действий
 
+## 2027-01-02 — IMPL-006 — Migration dry-run CLI
+
+**Статус:** В ПРОЦЕССЕ; read-only inventory доступен как Python API и CLI, локальный запуск не подтверждён.
+
+**Изменено:**
+- `migration.py`: добавлен CLI `python -m jarvis.memory.migration <database>` с JSON-отчётом; покрыты auxiliary tables `memory_vectors` и `learning_decisions`, а также старые схемы без owner columns.
+- `test_memory_migration.py`: добавлены тесты owner attribution для vectors/decisions и JSON CLI.
+
+**Проверки:** source/diff просмотрены; локальные тесты не запускались.
+
+---
+
 ## 2027-01-02 — IMPL-005 — Versioned cognitive schema v2
 
 **Статус:** В ПРОЦЕССЕ; migration step и regression test добавлены, фактический тестовый запуск не подтверждён.
