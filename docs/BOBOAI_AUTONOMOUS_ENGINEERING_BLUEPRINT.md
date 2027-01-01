@@ -730,3 +730,10 @@ The local quality result verifies lint and unit tests only. It does not claim an
 A follow-up implementation protects the current step state from an external resolution while its executor is active: resolve_step now accepts only blocked steps. run_next finalizes a step with a conditional update requiring status=running and checks that exactly one row changed. A threaded regression test exercises the active-execution boundary. This code and test are committed after the locally verified c759180 revision and remain pending the user's next Windows quality run; do not treat the new test as passed yet.
 
 This is an incremental guard only. A full claim lease, heartbeat, dependency-aware transitions and recovery protocol are still required for durable multi-step execution.
+
+
+## Implementation note — versioned planning step payload
+
+The current planning increment persists each new step as a versioned JSON envelope: `{"schema_version": 1, "step": {...}}`. Deserialization validates the version type, supported version, and step contract before execution. Legacy unwrapped step records remain readable so existing SQLite task rows do not require an immediate migration. Unsupported versions and malformed payloads fail closed with a controlled validation error.
+
+This is a foundation, not the completed durable workflow contract. Full versioned TaskPlan and AgentResult types, explicit dependencies, leases/heartbeats, artifact and evidence references, and safe recovery from ambiguous side effects remain outstanding.
