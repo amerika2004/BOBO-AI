@@ -216,10 +216,17 @@ def execute_plan(store, task_id, client, researcher):
             page["url"] for page in result.get("pages", [])
             if isinstance(page.get("url"), str) and page["url"].strip()
         ]
+        running = [
+            item for item in task_execution.get_steps(store, task_id)
+            if item["status"] == "running" and item["instruction"] == instruction
+        ]
+        if len(running) != 1:
+            raise RuntimeError("Unable to identify the active plan step result")
         return AgentResult.from_dict(
             {
                 "schema_version": CONTRACT_SCHEMA_VERSION,
                 "task_id": task_id,
+                "step_position": running[0]["position"],
                 "agent_id": agent_id,
                 "status": "success",
                 "summary": summary[:4000],
