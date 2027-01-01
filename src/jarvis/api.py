@@ -1542,6 +1542,26 @@ def make_handler(
                                 payload["message"], reply, tool_events, response_language,
                             )
                             tool_events.append(review_event)
+                            if coding.should_attempt_repair(tool_events):
+                                messages.append({
+                                    "role": "user",
+                                    "content": coding.build_repair_prompt(
+                                        tool_events, response_language
+                                    ),
+                                })
+                                repair_reply, repair_events = run_tool_chat(
+                                    coding_client, messages, coding_registry,
+                                    max_rounds=coding.CODING_TOOL_ROUNDS,
+                                    conversation_id=conversation_id,
+                                )
+                                tool_events.extend(repair_events)
+                                if repair_reply:
+                                    reply = repair_reply
+                                repair_review = coding.review_engineering_task(
+                                    lambda: model_router.provider("reviewer"),
+                                    payload["message"], reply, tool_events, response_language,
+                                )
+                                tool_events.append(repair_review)
                             gate_notice = coding.completion_gate_notice(
                                 tool_events, response_language
                             )
