@@ -115,7 +115,7 @@ XTTS-v2 использует Coqui Public Model License для некоммер�
 `cmd.exe` → `run_jarvis.cmd --no-voice`. В этом режиме запускается Ollama warm-up
 и веб-API, а микрофон, Whisper и XTTS не запускаются.
 
-Чтобы вручную запустить голосовой цикл, выполните `run_jarvis.cmd` без параметров.
+Чтобы вручную запустить консольный голосовой цикл, выполните `run_jarvis.cmd --desktop-voice`.
 Чтобы удалить автозапуск:
 
 ```powershell
