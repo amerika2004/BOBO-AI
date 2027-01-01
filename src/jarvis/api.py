@@ -473,6 +473,14 @@ def make_handler(
                     return
                 self._send_json(200, {"path": pending["path"], "content": pending["content"]})
                 return
+            if request.path == "/system/resources" and not request.query:
+                if not self._require_developer():
+                    return
+                try:
+                    self._send_json(200, model_router.resources.snapshot())
+                except (OSError, RuntimeError) as exc:
+                    self._send_json(503, {"error": "resource_snapshot_unavailable", "detail": str(exc)})
+                return
             if request.path == "/coding/catalog" and not request.query:
                 from jarvis import coding
 
