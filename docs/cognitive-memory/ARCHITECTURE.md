@@ -31,7 +31,7 @@
 - `learning.py` сохраняет кандидаты web/task в `learning_entries` с owner, fingerprint, kind, source_type/ref/title, evidence, observed_at, status, memory_id и review timestamps.
 - Ручное принятие требует явного `confirmed=True`; вставка memory и смена статуса выполняются внутри транзакционного session.
 - `suggestions.py` создаёт dialogue candidates из явных пользовательских формулировок/LLM extraction и проверяет точную quote substring. В `review_suggestion` проверка pending row, создание/обновление memory и смена status разделены на несколько sessions. Это потенциальное race/double-accept окно; исправить атомарно после проверки call sites.
-- `automatic_learning.py` запускается из API startup и повторяет consolidation примерно каждые 60 секунд. Он автоматически принимает web candidates при `content == evidence`, task candidates и dialogue suggestions при совпадении quote/content и отсутствии найденных related memories. Тест `test_consolidates_once_without_manual_review` прямо закрепляет авто-принятие. Это не соответствует целевому replay/regression promotion gate.
+- `automatic_learning.py` запускается из API startup и повторяет consolidation примерно каждые 60 секунд. В рабочей ветке он больше не auto-accept: completed tasks записываются как episodes, pending source-backed knowledge и dialogue suggestions становятся draft candidates. Worker не выполняет promotion; для него ещё предстоит построить отдельный evaluator/replay pipeline.
 - В изученных модулях не обнаружено parameter-level fine-tuning, PEFT/LoRA, held-out replay pipeline или sleep scheduler с отдельным validation report.
 
 ### API и UI
@@ -55,7 +55,7 @@
 
 ## 3. Выявленные архитектурные gaps и риски
 
-1. **Promotion safety:** автоматический worker повышает кандидаты без независимого replay/regression gate; существующий тест закрепляет это legacy behavior.
+1. **Promotion safety:** legacy auto-promotion отключён в рабочей ветке. Независимый replay/regression/critic pipeline ещё не реализован, поэтому drafts остаются drafts.
 2. **Review atomicity:** dialogue suggestion review может иметь race между проверкой pending, записью memory и обновлением статуса.
 3. **Temporal semantics:** есть created/updated/observed timestamps, но в memory record нет valid_from/valid_to, supersedes, contradiction links.
 4. **Episodic semantics:** tool_actions — operational log с ограниченными полями, не полноценные episodes с structured outcome/causal links.
@@ -106,7 +106,7 @@ Schedule/threshold → select eligible episodes → consolidate/dedupe/conflict 
 
 ## 7. Миграционный подход
 
-1. Снять schema/code baseline и сохранить legacy behavior.
+1. Снять schema/code baseline и сохранить исходные пользовательские данные для контролируемой миграции; runtime legacy semantics не являются целью совместимости.
 2. Ввести контракты и миграции additive-first.
 3. Добавить тесты совместимости существующих баз.
 4. Переключать чтение/запись поэтапно, без двойного источника истины.
