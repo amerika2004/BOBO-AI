@@ -112,6 +112,34 @@ class CognitiveMemoryTests(unittest.TestCase):
                 "yes", True, True, ("eval:1",), "critic",
             ))
 
+    def test_rejection_and_supersession_are_audited_lifecycle_transitions(self):
+        self.memory.create_candidate(
+            "draft-reject", kind="semantic_fact", title="Unverified",
+            content="Needs more evidence", provenance={"source": "test"},
+        )
+        rejected = self.memory.reject_candidate("draft-reject", "Insufficient evidence")
+        self.assertEqual(rejected["state"], "rejected")
+
+        evidence = PromotionEvidence(True, True, True, ("replay:1",), "critic")
+        self.memory.create_candidate(
+            "old-fact", kind="semantic_fact", title="Old fact",
+            content="Previous value", provenance={"source": "test"},
+        )
+        self.memory.create_candidate(
+            "new-fact", kind="semantic_fact", title="New fact",
+            content="Corrected value", provenance={"source": "test"},
+        )
+        self.memory.promote_candidate("old-fact", evidence)
+        self.memory.promote_candidate("new-fact", evidence)
+        result = self.memory.supersede_candidate(
+            "new-fact", "old-fact", reason="Newer evidence replaces prior value"
+        )
+        self.assertEqual(result["state"], "superseded")
+        self.assertEqual(self.memory.list_candidates("superseded")[0]["id"], "old-fact")
+        links = self.memory.list_candidate_links("new-fact")
+        self.assertEqual(links[0]["relation"], "supersedes")
+        self.assertTrue(self.memory.verify_audit_chain())
+
     def test_episode_and_candidate_retries_are_idempotent(self):
         self.memory.record_episode(
             "retry-episode", event_type="task.completed",
