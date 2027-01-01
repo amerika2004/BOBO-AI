@@ -438,14 +438,23 @@ class CognitiveMemory:
             }
             if episode_ids:
                 placeholders = ",".join("?" for _ in episode_ids)
-                link_rows = db.execute(
+                source_links = db.execute(
                     "SELECT source_id,target_id,relation,created_at "
-                    "FROM cognitive_episode_links WHERE owner_id=? AND "
-                    f"(source_id IN ({placeholders}) OR target_id IN ({placeholders})) "
-                    "ORDER BY created_at,source_id,target_id",
-                    (self.owner_id, *episode_ids, *episode_ids),
+                    "FROM cognitive_episode_links WHERE owner_id=? "
+                    f"AND source_id IN ({placeholders})",
+                    (self.owner_id, *episode_ids),
                 ).fetchall()
-                for link in link_rows:
+                target_links = db.execute(
+                    "SELECT source_id,target_id,relation,created_at "
+                    "FROM cognitive_episode_links WHERE owner_id=? "
+                    f"AND target_id IN ({placeholders})",
+                    (self.owner_id, *episode_ids),
+                ).fetchall()
+                unique_links = {
+                    (row["source_id"], row["target_id"], row["relation"]): row
+                    for row in (*source_links, *target_links)
+                }
+                for link in unique_links.values():
                     item = dict(link)
                     if link["source_id"] in links_by_episode:
                         links_by_episode[link["source_id"]].append(item)
