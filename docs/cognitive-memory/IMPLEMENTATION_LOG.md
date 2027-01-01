@@ -251,3 +251,22 @@
 **Проверки:** commit `71116cfd` до этих изменений прошёл GitHub Actions run #584 (JS syntax, Ruff, Python unit tests, PowerShell parse). Новые commits `bbf46a3`, `d7d8552`, `5249ce2` ещё не имеют подтверждённого CI результата. Локальные тесты не запускались.
 
 **Следующий шаг:** дождаться/запустить CI на актуальном head, исправить замечания, затем реализовать dense+sparse fusion и temporal filtering с измеримым test corpus.
+
+
+## 2027-01-02 — RET-002 — Temporal validity for cognitive candidates
+
+**Статус:** реализация и regression tests добавлены; CI для текущего head ожидается.
+
+**Изменения:**
+- Cognitive schema поднята с v2 до v3. Идемпотентная миграция добавляет nullable valid_from и valid_until и индекс для owner/state/validity.
+- create_candidate() принимает ISO-8601 validity boundaries, требует timezone, нормализует timestamp в UTC и отклоняет пустые/некорректные интервалы.
+- Повторное создание с тем же ID теперь также проверяет validity boundaries.
+- retrieve_promoted() исключает future и expired candidates до lexical scoring; те же temporal filters применяются к graph neighbours.
+- Candidate listing возвращает validity metadata.
+- Добавлены tests на UTC normalization, future/expired filtering, invalid intervals и временную валидность graph expansion; schema migration tests обновлены до v3.
+
+**Ограничения:** validity задаётся при создании и пока не имеет отдельной audited update API; retrieval остаётся sparse lexical и не подключён к chat context. Часы берутся из системного UTC clock; injectable clock для полностью контролируемых TTL tests — следующий hardening step.
+
+**Проверки:** CI run #597 успешно завершился на предшествующем head 802eb3f4, до RET-002. Для новых изменений CI ещё не запускался; локальный Windows gate не запускался. PASS для текущего head не заявляется.
+
+**Следующий шаг:** проверить текущий head на Windows CI, исправить lint/test regressions, затем реализовать audited validity updates и dense+sparse retrieval baseline.
