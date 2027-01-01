@@ -175,15 +175,16 @@ def review_engineering_task(client_factory, request, reply, tool_events):
         data = json.loads(match.group(0))
         if not isinstance(data, dict) or data.get("decision") not in {"approve", "block"}:
             raise ValueError("Reviewer decision must be approve or block")
-        if not isinstance(data.get("findings", []), list):
-            raise TypeError("Reviewer findings must be a list")
+        raw_findings = data.get("findings", [])
+        if not isinstance(raw_findings, list) or len(raw_findings) > 30:
+            raise ValueError("Reviewer findings must be a list of at most 30 items")
         findings = []
-        for finding in data.get("findings", [])[:30]:
+        for finding in raw_findings:
             if not isinstance(finding, dict):
-                continue
-            severity = str(finding.get("severity", "minor")).lower()
+                raise ValueError("Reviewer finding must be an object")
+            severity = str(finding.get("severity", "major")).lower()
             if severity not in {"blocker", "major", "minor", "info"}:
-                severity = "minor"
+                raise ValueError("Reviewer finding has an unsupported severity")
             findings.append({
                 "severity": severity,
                 "file": str(finding.get("file", ""))[:500],
