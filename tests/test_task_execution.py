@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 from jarvis import task_execution as execution
 from jarvis.memory import MemoryStore
-from jarvis.task_contracts import AgentResult, TaskArtifact, TaskEvidence, TaskPlan, TaskStep
+from jarvis.task_contracts import AgentResult, TaskEvidence, TaskPlan, TaskStep
 
 
 class TaskExecutionTests(unittest.TestCase):
