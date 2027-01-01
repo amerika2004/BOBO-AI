@@ -535,15 +535,32 @@ class CognitiveMemory:
                 "AND (source_id=? OR target_id=?)",
                 (self.owner_id, candidate_id, candidate_id),
             ).rowcount
+            evaluation_table = db.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' "
+                "AND name='cognitive_evaluations'"
+            ).fetchone()
+            artifacts = 0
+            if evaluation_table is not None:
+                artifacts = db.execute(
+                    "DELETE FROM cognitive_evaluations WHERE owner_id=? AND candidate_id=?",
+                    (self.owner_id, candidate_id),
+                ).rowcount
             db.execute(
                 "DELETE FROM cognitive_candidates WHERE id=? AND owner_id=?",
                 (candidate_id, self.owner_id),
             )
             self._audit(
                 db, "candidate.forgotten", candidate_id,
-                {"reason_sha256": reason_digest, "links_deleted": links}, now,
+                {
+                    "reason_sha256": reason_digest,
+                    "links_deleted": links,
+                    "evaluation_artifacts_deleted": artifacts,
+                }, now,
             )
-        return {"id": candidate_id, "state": "forgotten", "links_deleted": links}
+        return {
+            "id": candidate_id, "state": "forgotten",
+            "links_deleted": links, "evaluation_artifacts_deleted": artifacts,
+        }
 
     def list_candidates(self, state: str | None = None, *,
                         limit: int = 100) -> list[dict[str, Any]]:
