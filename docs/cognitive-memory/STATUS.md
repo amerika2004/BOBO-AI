@@ -9,7 +9,7 @@
 |---|---|---|
 | Документационная структура и ТЗ | **ГОТОВО** | Пакет документации создан и связан из `docs/README.md` |
 | Этап 0: baseline-аудит памяти | **В ПРОЦЕССЕ** | Core, project index, часть UI, API routes и расширенный набор тестов просмотрены; полный lifecycle/security audit продолжается |
-| Этап 1: Memory Foundation | **В ПРОЦЕССЕ** | Task/tool episodes, ordered task-step causal links, project-scoped candidates, owner scope, audit chain и read/reject API подключены; production evaluator policy ещё не завершена |
+| Этап 1: Memory Foundation | **В ПРОЦЕССЕ** | Task/tool episodes, ordered task-step causal links, project-scoped candidates, owner scope, audit chain и read/reject API и episode-link explorer подключены; production evaluator policy ещё не завершена |
 | Этап 2: Retrieval & Governance | **В ПРОЦЕССЕ** | Добавлен FTS5/BM25 + lexical retrieval promoted candidates с transactional index triggers, one-hop graph expansion, trace, temporal validity и bounded project-aware chat-context integration; нет dense fusion и полного governance |
 | Этап 3: Consolidation & Scaffold Learning | **В ПРОЦЕССЕ** | Worker работает в capture/staging-only; candidate-bound replay artifacts связаны с promotion, но production-grade independent reviewer orchestration ещё не завершена |
 | Этап 4: Operations UI | **НЕ ГОТОВО** | Есть базовые Memory и Learning views; расширенные cognitive/observability panels отсутствуют в просмотренной разметке |
