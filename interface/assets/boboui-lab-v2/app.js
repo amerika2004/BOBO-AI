@@ -743,7 +743,8 @@
       const response = await fetch('/chat', {method:'POST', credentials:'same-origin',
         signal:controller.signal, headers:{'Content-Type':'application/json', 'Accept':'application/x-ndjson'},
         body:JSON.stringify({message:text, conversation_id:thread.conversationId || undefined,
-          project:thread.project || undefined, coding:window.boboCoding?.options(thread)})});
+          project:thread.project || undefined, coding:window.boboCoding?.options(thread),
+          device_language:window.boboLanguage?.deviceLanguage() || navigator.language || 'en'})});
       if (!response.ok) {
         const data = await response.json();
         throw new Error(response.status === 404 && data.error === 'conversation_not_found'
