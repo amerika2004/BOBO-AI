@@ -36,3 +36,49 @@ class TaskExecutionTests(unittest.TestCase):
             execution.run_next(self.store, self.task.id, lambda step: 1, lambda *_: True)
         execution.resolve_step(self.store, self.task.id, 0, completed=False)
         self.assertEqual(execution.get_steps(self.store, self.task.id)[0]["status"], "pending")
+
+    def test_engineering_task_lifecycle_persists_completion(self):
+        task, recovered = execution.begin_engineering_task(
+            self.store, "conversation-one", "Исправить обработчик", "BoboAI"
+        )
+        self.assertEqual(recovered, [])
+        self.assertEqual(self.store.get_task(task.id).status, "running")
+        self.assertEqual(execution.get_steps(self.store, task.id)[0]["status"], "running")
+
+        steps = execution.finish_engineering_task(
+            self.store, task.id, "Готово", [{"tool": "run_project_check", "status": "completed"}]
+        )
+        self.assertEqual(steps[0]["status"], "completed")
+        self.assertEqual(self.store.get_task(task.id).status, "completed")
+        self.assertIn('"reply": "Готово"', steps[0]["result"])
+
+    def test_interrupted_engineering_task_is_blocked_and_recovery_is_scoped(self):
+        first, _ = execution.begin_engineering_task(
+            self.store, "conversation-one", "Изменить API"
+        )
+        other, _ = execution.begin_engineering_task(
+            self.store, "conversation-two", "Другая задача"
+        )
+
+        resumed, recovered = execution.begin_engineering_task(
+            self.store, "conversation-one", "Продолжить изменение API"
+        )
+        self.assertEqual(self.store.get_task(first.id).status, "blocked")
+        self.assertEqual(execution.get_steps(self.store, first.id)[0]["status"], "blocked")
+        self.assertEqual([item["id"] for item in recovered], [first.id])
+        self.assertEqual(self.store.get_task(other.id).status, "running")
+        self.assertEqual(self.store.get_task(resumed.id).status, "running")
+        context = execution.engineering_recovery_context(recovered)
+        self.assertIn(first.id, context)
+        self.assertIn("не повторяй побочные действия вслепую", context)
+
+    def test_failed_engineering_task_requires_review(self):
+        task, _ = execution.begin_engineering_task(
+            self.store, "conversation-one", "Починить тест"
+        )
+        steps = execution.finish_engineering_task(
+            self.store, task.id, "Модель недоступна", [], failed=True
+        )
+        self.assertEqual(steps[0]["status"], "blocked")
+        self.assertEqual(self.store.get_task(task.id).status, "blocked")
+
