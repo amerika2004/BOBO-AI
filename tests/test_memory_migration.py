@@ -16,20 +16,24 @@ class MemoryMigrationDryRunTests(unittest.TestCase):
             db = sqlite3.connect(path)
             db.executescript(
                 """
-                CREATE TABLE memories(owner_id TEXT, kind TEXT);
-                CREATE TABLE learning_entries(owner TEXT, kind TEXT, status TEXT);
+                CREATE TABLE memories(id INTEGER PRIMARY KEY, owner_id TEXT, kind TEXT);
+                CREATE TABLE learning_entries(id INTEGER PRIMARY KEY, owner TEXT, kind TEXT, status TEXT);
                 CREATE TABLE memory_suggestions(owner TEXT, kind TEXT, status TEXT);
                 CREATE TABLE tasks(owner_id TEXT, status TEXT);
                 CREATE TABLE tool_actions(owner_id TEXT, status TEXT);
                 CREATE TABLE conversations(owner_id TEXT);
                 CREATE TABLE conversation_records(owner_id TEXT, role TEXT);
-                INSERT INTO memories VALUES ('alice','knowledge'),('bob','project');
-                INSERT INTO learning_entries VALUES ('alice','knowledge','pending');
+                CREATE TABLE memory_vectors(memory_id INTEGER, model TEXT, fingerprint TEXT, vector TEXT);
+                CREATE TABLE learning_decisions(entry_id INTEGER, reason TEXT, decided_at TEXT);
+                INSERT INTO memories VALUES (1,'alice','knowledge'),(2,'bob','project');
+                INSERT INTO learning_entries VALUES (1,'alice','knowledge','pending');
                 INSERT INTO memory_suggestions VALUES ('bob','long_term','pending');
                 INSERT INTO tasks VALUES ('alice','completed');
                 INSERT INTO tool_actions VALUES ('alice','failed');
                 INSERT INTO conversations VALUES ('alice');
                 INSERT INTO conversation_records VALUES ('alice','user');
+                INSERT INTO memory_vectors VALUES (1,'embed-v1','hash','[0.1,0.2]');
+                INSERT INTO learning_decisions VALUES (1,'source_excerpt','2027-01-02');
                 """
             )
             db.commit()
@@ -40,11 +44,21 @@ class MemoryMigrationDryRunTests(unittest.TestCase):
             after = path.read_bytes()
 
             self.assertEqual(before, after)
-            self.assertEqual(report.total_rows, 8)
+            self.assertEqual(report.total_rows, 10)
             self.assertIn("memories", report.tables)
             self.assertEqual(
                 sum(item.count for item in report.counts
                     if item.table == "memories" and item.owner_id == "alice"),
+                1,
+            )
+            self.assertEqual(
+                sum(item.count for item in report.counts
+                    if item.table == "memory_vectors" and item.owner_id == "alice"),
+                1,
+            )
+            self.assertEqual(
+                sum(item.count for item in report.counts
+                    if item.table == "learning_decisions" and item.owner_id == "alice"),
                 1,
             )
             self.assertEqual(report.to_dict()["writes_performed"], 0)
