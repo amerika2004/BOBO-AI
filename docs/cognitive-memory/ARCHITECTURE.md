@@ -57,7 +57,7 @@
 
 1. **Promotion safety:** legacy auto-promotion отключён в рабочей ветке. Независимый replay/regression/critic pipeline ещё не реализован, поэтому drafts остаются drafts.
 2. **Review atomicity:** dialogue suggestion review может иметь race между проверкой pending, записью memory и обновлением статуса.
-3. **Temporal semantics:** есть created/updated/observed timestamps, но в memory record нет valid_from/valid_to, supersedes, contradiction links.
+3. **Temporal semantics:** cognitive candidates теперь поддерживают timezone-normalized `valid_from`/`valid_until`, а retrieval исключает ещё не вступившие в силу и истёкшие записи. Legacy memory record по-прежнему не имеет temporal validity; supersession/contradiction governance требует расширения.
 4. **Episodic semantics:** tool_actions — operational log с ограниченными полями, не полноценные episodes с structured outcome/causal links.
 5. **Procedural memory:** отдельного versioned skill/strategy store не обнаружено.
 6. **Retrieval observability:** нет подтверждённого per-result score breakdown/retrieval trace; текущие веса/порог эвристические.
