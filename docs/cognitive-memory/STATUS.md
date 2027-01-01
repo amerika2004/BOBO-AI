@@ -1,20 +1,28 @@
 # Статус проекта: когнитивная память BoboAI
 
 Обновлено: 2 января 2027 г.
-Базовый репозиторий: `amerika2004/BOBO-AI`, ветка `main`.
+Базовый репозиторий: `amerika2004/BOBO-AI`, ветка `cognitive-memory-modernization` (рабочая ветка; main не изменялась).
 
 ## Сводка
 
 | Этап | Статус | Комментарий |
 |---|---|---|
 | Документационная структура и ТЗ | **ГОТОВО** | Пакет документации создан и связан из `docs/README.md` |
-| Этап 0: baseline-аудит памяти | **В ПРОЦЕССЕ** | Core, project index, часть UI, API routes и расширенный набор тестов просмотрены; нужны полный lifecycle/security audit и локальный baseline run |
-| Этап 1: Memory Foundation | **НЕ ГОТОВО** | Нужны формализованные schema contracts, migrations и episodic event model |
+| Этап 0: baseline-аудит памяти | **В ПРОЦЕССЕ** | Core, project index, часть UI, API routes и расширенный набор тестов просмотрены; полный lifecycle/security audit продолжается |
+| Этап 1: Memory Foundation | **В ПРОЦЕССЕ** | Добавлен отдельный cognitive SQLite foundation: episodes, candidates, links, owner scope, audit chain и promotion evidence; ещё нет интеграции с API/legacy data migration |
 | Этап 2: Retrieval & Governance | **НЕ ГОТОВО** | Есть lexical+dense/RRF retrieval для memories и project chunks, но нет graph retrieval, полноценного trace и полного governance |
 | Этап 3: Consolidation & Scaffold Learning | **НЕ ГОТОВО** | Автопромоушен подтверждён тестом; отсутствует независимый replay/regression gate |
 | Этап 4: Operations UI | **НЕ ГОТОВО** | Есть базовые Memory и Learning views; расширенные cognitive/observability panels отсутствуют в просмотренной разметке |
 | Этап 5: Sleep / Parameter Learning | **НЕ ГОТОВО** | Периодический consolidation worker есть; parameter-level learning не обнаружено |
 | Этап 6: Recursive Harness Improvement | **НЕ ГОТОВО** | Поздний этап после устойчивых regression/security gates |
+
+## Первые изменения новой реализации (ветка cognitive-memory-modernization)
+
+- Добавлен `src/jarvis/memory/cognitive.py`: отдельный owner-scoped schema для эпизодов, кандидатов, связей и hash-chained audit; инициализация идемпотентна, версия схемы проверяется.
+- Добавлены явные promotion gates: replay, regression, independent review и evidence references. Недостаточные доказательства оставляют кандидат в draft; успешная проверка фиксирует validated и promoted переходы в транзакции.
+- Добавлен `tests/test_cognitive_memory.py`: owner isolation, audit integrity, idempotent schema init и promotion gates.
+- Добавлена `MIGRATION_PLAN.md`: legacy-to-target mapping, dry-run, idempotent import, verification, shadow rollout, cutover и rollback policy.
+- Эти изменения пока являются foundation, а не завершённой интеграцией. Legacy auto-learning ещё не отключён; старые данные не мигрировались; API/UI не переключены.
 
 ## Подтверждённые факты исходного кода
 
@@ -64,6 +72,6 @@
 
 ## Следующий этап
 
-Закрыть полный UI JS mapping и auxiliary-table ownership/deletion review; затем зафиксировать migration compatibility matrix и локальный baseline. После baseline исправить atomic suggestion review с concurrency tests, сохранив replace semantics и owner checks. Отдельно подготовить безопасный rollout авто-промоушена с обратной совместимостью.
+Продолжить foundation: добавить event/candidate lifecycle transitions, provenance validation, supersession/link constraints и retrieval trace; затем интегрировать в API с feature gate. Параллельно завершить audit вспомогательных таблиц и deletion propagation. После этого заменить legacy automatic worker и переписать obsolete tests под обязательный validation/replay gate.
 
-Локальный baseline `run_jarvis.cmd --check` пока не запускался в целевом Windows checkout; перед production changes получить его результат. До этого не менять поведение automatic learning и не запускать массовые migrations.
+Локальный baseline до начала изменений был предоставлен пользователем: `run_jarvis.cmd --check` — Ruff PASS, 284 tests OK (25 skipped из-за optional dependencies). Новые изменения ещё не прошли локальный или CI gate; PASS не заявляется.
