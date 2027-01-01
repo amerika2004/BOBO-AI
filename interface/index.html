@@ -264,22 +264,22 @@
   <dialog id="auth-dialog">
     <div class="dialog-body">
       <div class="auth-brand"><svg class="brand-mark" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21" fill="#17263a" stroke="#a4dfff" stroke-width="1.5"/><path d="M17 14v20m0-19h8a5 5 0 0 1 0 10h-8m0 0h9a5 5 0 0 1 0 10h-9" fill="none" stroke="#a4dfff" stroke-width="3" stroke-linecap="round"/></svg>BoboAI</div>
-      <h2 id="auth-title">Вход в BoboAI</h2>
-      <p id="auth-intro">Введите данные своей учётной записи.</p>
+      <h2 id="auth-title" data-i18n="login_title">Вход в BoboAI</h2>
+      <p id="auth-intro" data-i18n="login_intro">Введите данные своей учётной записи.</p>
       <form id="login-form" class="panel-form">
-        <input id="login-name" autocomplete="username" placeholder="Имя пользователя" required>
-        <input id="login-pin" type="password" inputmode="numeric" autocomplete="current-password" pattern="[0-9]{4}" maxlength="4" placeholder="PIN из 4 цифр" required>
-        <button type="submit">Войти</button>
+        <input id="login-name" autocomplete="username" placeholder="Имя пользователя" data-i18n-placeholder="username" required>
+        <input id="login-pin" type="password" inputmode="numeric" autocomplete="current-password" pattern="[0-9]{4}" maxlength="4" placeholder="PIN из 4 цифр" data-i18n-placeholder="pin4" required>
+        <button type="submit" data-i18n="login">Войти</button>
       </form>
       <form id="register-form" class="panel-form" hidden>
         <input id="register-name" autocomplete="name" placeholder="Имя пользователя" required>
-        <label>Дата рождения<input id="register-birth" type="date" required></label>
-        <input id="register-pin" type="password" inputmode="numeric" autocomplete="new-password" pattern="[0-9]{4}" maxlength="4" placeholder="Создайте PIN из 4 цифр" required>
-        <input id="register-developer-code" type="password" inputmode="numeric" autocomplete="off" pattern="[0-9]{6}" maxlength="6" placeholder="Код разработчика (необязательно)">
-        <button type="submit">Создать учётную запись</button>
+        <label><span data-i18n="birth_date">Дата рождения</span><input id="register-birth" type="date" required></label>
+        <input id="register-pin" type="password" inputmode="numeric" autocomplete="new-password" pattern="[0-9]{4}" maxlength="4" placeholder="Создайте PIN из 4 цифр" data-i18n-placeholder="create_pin4" required>
+        <input id="register-developer-code" type="password" inputmode="numeric" autocomplete="off" pattern="[0-9]{6}" maxlength="6" placeholder="Код разработчика (необязательно)" data-i18n-placeholder="developer_code_optional">
+        <button type="submit" data-i18n="create_account">Создать учётную запись</button>
       </form>
       <div id="auth-error" class="panel-error"></div>
-      <button id="auth-switch" type="button">Создать учётную запись</button>
+      <button id="auth-switch" type="button" data-i18n="switch_auth">Создать учётную запись</button>
     </div>
   </dialog>
 <dialog id="coding-dialog" class="coding-dialog" aria-labelledby="coding-title">
