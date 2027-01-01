@@ -9,7 +9,7 @@
 |---|---|---|
 | Документационная структура и ТЗ | **ГОТОВО** | Пакет документации создан и связан из `docs/README.md` |
 | Этап 0: baseline-аудит памяти | **В ПРОЦЕССЕ** | Core, project index, часть UI, API routes и расширенный набор тестов просмотрены; полный lifecycle/security audit продолжается |
-| Этап 1: Memory Foundation | **В ПРОЦЕССЕ** | Episodes/candidates/links, owner scope, audit chain, promotion evidence; worker уже пишет task episodes и draft candidates, но API/UI и миграция legacy данных ещё не подключены |
+| Этап 1: Memory Foundation | **В ПРОЦЕССЕ** | Episodes/candidates/links, owner scope, audit chain, promotion evidence; worker пишет task episodes/drafts, добавлены owner-scoped read API, UI ещё не подключён |
 | Этап 2: Retrieval & Governance | **НЕ ГОТОВО** | Есть lexical+dense/RRF retrieval для memories и project chunks, но нет graph retrieval, полноценного trace и полного governance |
 | Этап 3: Consolidation & Scaffold Learning | **В ПРОЦЕССЕ** | Фоновый worker переведён на capture/staging-only: автопринятие отключено; реальный replay/evaluator pipeline ещё не реализован |
 | Этап 4: Operations UI | **НЕ ГОТОВО** | Есть базовые Memory и Learning views; расширенные cognitive/observability panels отсутствуют в просмотренной разметке |
@@ -24,7 +24,7 @@
 - Добавлена `MIGRATION_PLAN.md`: legacy-to-target mapping, dry-run, idempotent import, verification, shadow rollout, cutover и rollback policy.
 - Фоновый worker переработан: он больше не принимает web/task предложения и dialogue suggestions автоматически. Завершённые задачи записываются как идемпотентные episodes; source-backed knowledge и dialogue suggestions переносятся в draft candidates. Promotion из фонового цикла не выполняется.
 - Добавлены owner-scoped candidate links с DB trigger-проверкой, bounded candidate/episode listing и проверка конфликтов при повторной записи ID.
-- Новая когнитивная база пока не выведена в API/UI; старые learning/suggestion таблицы остаются staging/input источниками. Массовая миграция пользовательских данных ещё не выполнялась.
+- Добавлены `GET /cognitive-memory/episodes` и `GET /cognitive-memory/candidates`; оба используют профиль текущей сессии и bounded limit. UI пока не подключён. Старые learning/suggestion таблицы остаются staging/input источниками. Массовая миграция пользовательских данных ещё не выполнялась.
 
 ## Подтверждённые факты исходного кода
 
@@ -74,6 +74,6 @@
 
 ## Следующий этап
 
-Следующий этап: API read endpoints и UI для episodes/drafts, затем lifecycle transitions, атомарный suggestion review, provenance policy и retrieval trace. После этого — миграция legacy memories с dry-run/verification, deletion propagation и полноценный replay/evaluator pipeline. Старый автоматический accept уже отключён в рабочей ветке.
+Следующий этап: UI для episodes/drafts и HTTP owner-scope regression tests, затем lifecycle transitions, атомарный suggestion review, provenance policy и retrieval trace. После этого — миграция legacy memories с dry-run/verification, deletion propagation и полноценный replay/evaluator pipeline. Старый автоматический accept уже отключён в рабочей ветке.
 
 Локальный baseline до начала изменений был предоставлен пользователем: `run_jarvis.cmd --check` — Ruff PASS, 284 tests OK (25 skipped из-за optional dependencies). Новые изменения ещё не прошли локальный или CI gate; PASS не заявляется.
