@@ -41,7 +41,7 @@
 - outcome, связи с задачей/шагом/артефактом; owner-scoped episode relations `followed_by`, `caused_by`, `part_of`, `related_to`;
 - append-only историю событий; исправления и supersession не должны бесследно переписывать историю.
 
-Сырые траектории не превращаются автоматически в исполняемые инструкции.
+Сырые траектории не превращаются автоматически в исполняемые инструкции. Tool episodes сохраняют имя инструмента, outcome, argument-key metadata и hash безопасного summary; raw arguments и raw summary не копируются в когнитивную память.
 
 ### 2.3. Слой 2 — семантическая память
 
