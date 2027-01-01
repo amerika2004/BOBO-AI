@@ -3,8 +3,8 @@ from __future__ import annotations
 
 import tempfile
 import unittest
-from types import SimpleNamespace
 from pathlib import Path
+from types import SimpleNamespace
 
 from jarvis.memory.cognitive import CognitiveMemory, CognitiveMemoryError
 from jarvis.memory.evaluation import ReplayCase, ReplayEvaluationPipeline
