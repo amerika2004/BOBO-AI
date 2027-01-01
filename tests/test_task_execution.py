@@ -234,6 +234,29 @@ class TaskExecutionTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Task not found"):
             execution.record_task_artifact(self.store, artifact)
 
+    def test_provenance_agent_must_match_active_lease_owner(self):
+        task = self.store.create_task("Lease-bound provenance")
+        execution.set_steps(self.store, task.id, ["write evidence"])
+        lease = execution.claim_task(self.store, task.id, "worker")
+        evidence = TaskEvidence.from_dict({
+            "schema_version": 1, "task_id": task.id, "agent_id": "other-agent",
+            "kind": "note", "uri": "test://evidence", "step_position": 0,
+        })
+        with self.assertRaisesRegex(ValueError, "Evidence agent_id"):
+            execution.record_task_evidence(
+                self.store, evidence, agent_id="worker", lease_token=lease["lease_token"]
+            )
+        artifact = execution.prepare_task_artifact(
+            self.store, task.id, "other-agent", 0, "mismatched provenance",
+        )
+        try:
+            with self.assertRaisesRegex(ValueError, "Artifact agent_id"):
+                execution.record_task_artifact(
+                    self.store, artifact, agent_id="worker", lease_token=lease["lease_token"]
+                )
+        finally:
+            execution.discard_unreferenced_task_artifact(self.store, artifact)
+
     def test_run_next_commits_agent_result_evidence_and_artifact_together(self):
         task = self.store.create_task("Atomic provenance")
         execution.set_steps(self.store, task.id, ["write a summary"])
