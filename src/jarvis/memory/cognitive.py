@@ -586,6 +586,10 @@ class CognitiveMemory:
                 raise CognitiveMemoryError(
                     "cannot forget episode because provenance is invalid"
                 ) from exc
+            if not isinstance(episode_provenance, dict):
+                raise CognitiveMemoryError(
+                    "cannot forget episode because provenance is invalid"
+                )
             tombstones = _tombstone_fingerprints(
                 "episode", episode_id, episode_provenance,
             )
@@ -998,6 +1002,10 @@ class CognitiveMemory:
                 raise CognitiveMemoryError(
                     "cannot forget candidate because provenance is invalid"
                 ) from exc
+            if not isinstance(provenance, dict):
+                raise CognitiveMemoryError(
+                    "cannot forget candidate because provenance is invalid"
+                )
             dependent_candidates = db.execute(
                 "SELECT id,provenance_json FROM cognitive_candidates "
                 "WHERE owner_id=? AND id<>?",
