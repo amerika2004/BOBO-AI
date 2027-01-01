@@ -64,6 +64,7 @@ def inspect_legacy_database(path: str | Path) -> MigrationDryRun:
         known = (
             "memories", "learning_entries", "memory_suggestions", "tasks",
             "tool_actions", "conversations", "conversation_records", "messages",
+            "memory_vectors", "learning_decisions",
         )
         present = tuple(table for table in known if table in tables)
         columns = {
@@ -142,6 +143,40 @@ def inspect_legacy_database(path: str | Path) -> MigrationDryRun:
                 f"SELECT {owner_expr}, {role_expr}, COUNT(*) FROM {source} "
                 f"GROUP BY {owner_expr}, {role_expr} ORDER BY {owner_expr}, {role_expr}"
             )
+
+        if "memory_vectors" in columns:
+            if ("memory_id" in columns["memory_vectors"]
+                    and "model" in columns["memory_vectors"]
+                    and "memories" in columns and "id" in columns["memories"]
+                    and "owner_id" in columns["memories"]):
+                queries["memory_vectors"] = (
+                    "SELECT m.owner_id, v.model, COUNT(*) FROM memory_vectors v "
+                    "JOIN memories m ON m.id=v.memory_id "
+                    "GROUP BY m.owner_id, v.model ORDER BY m.owner_id, v.model"
+                )
+            elif "model" in columns["memory_vectors"]:
+                queries["memory_vectors"] = (
+                    "SELECT NULL, model, COUNT(*) FROM memory_vectors "
+                    "GROUP BY model ORDER BY model"
+                )
+                warnings.append("memory_vectors: owner attribution is unavailable")
+            else:
+                raise MemoryMigrationError("memory_vectors table is missing its model column")
+
+        if "learning_decisions" in columns:
+            if ("entry_id" in columns["learning_decisions"]
+                    and "reason" in columns["learning_decisions"]
+                    and "learning_entries" in columns):
+                queries["learning_decisions"] = (
+                    "SELECT le.owner, ld.reason, COUNT(*) FROM learning_decisions ld "
+                    "LEFT JOIN learning_entries le ON le.id=ld.entry_id "
+                    "GROUP BY le.owner, ld.reason ORDER BY le.owner, ld.reason"
+                )
+            else:
+                queries["learning_decisions"] = (
+                    "SELECT NULL, 'unattributed', COUNT(*) FROM learning_decisions"
+                )
+                warnings.append("learning_decisions: owner attribution is unavailable")
 
         if "messages" in columns:
             if ("conversation_id" in columns["messages"]
