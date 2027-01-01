@@ -207,3 +207,12 @@
 - Изменённые файлы связываются с repo:// evidence и SHA-256 соответствующей diff-секции.
 - Неуспешные/timeout проверки автоматически переводят задачу в blocked для review.
 - Перед сохранением артефактов и checkpoints выполняется redaction credentials/bearer/private-key; UI показывает ответы агента и инструментальные checkpoints.
+
+
+## 2027-01-01 — Independent engineering reviewer (ветка feat/task-evidence-artifacts-current)
+
+- Добавлен отдельный reviewer pass для coding lifecycle: полный Git diff, user request, author summary и project check outputs.
+- Reviewer возвращает строгий JSON approve/block с findings; major/blocker, malformed response, provider failure и truncated diff блокируют задачу.
+- По умолчанию используется primary model отдельным вызовом; optional `JARVIS_REVIEWER_MODEL`/timeout задают независимый route.
+- Reviewer работает под Task Lease Heartbeat и общим ResourceManager; отчёт сохраняется как review_report и отображается в UI.
+- Секреты редактируются до отправки diff/check outputs reviewer-модели.
