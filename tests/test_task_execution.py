@@ -616,6 +616,26 @@ class TaskExecutionTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             execution.record_engineering_progress(self.store, task.id, "", [])
 
+    def test_engineering_task_blocks_when_diff_has_no_check_or_reviewer(self):
+        task, _ = execution.begin_engineering_task(
+            self.store, "conversation-unverified-diff", "Изменить код"
+        )
+        lease = execution.get_task_lease(self.store, task.id)
+        events = [{
+            "tool": "git_diff", "status": "completed",
+            "result": {
+                "repository": "D:/myLLM",
+                "diff": "diff --git a/example.py b/example.py\n--- a/example.py\n+++ b/example.py\n+value = 1\n",
+                "truncated": False,
+            },
+        }]
+        steps = execution.finish_engineering_task(
+            self.store, task.id, "Изменения готовы.", events,
+            agent_id=lease["agent_id"], lease_token=lease["lease_token"],
+        )
+        self.assertEqual(steps[0]["status"], "blocked")
+        self.assertEqual(self.store.get_task(task.id).status, "blocked")
+
     def test_engineering_task_blocks_when_independent_review_fails(self):
         task, _ = execution.begin_engineering_task(
             self.store, "conversation-review-failed", "Изменить код"
