@@ -36,7 +36,7 @@
 - promoted-only cognitive retrieval; owner isolation; project isolation (global + active project only); draft/rejected/superseded exclusion;
 - project-bound candidate idempotency and prevention of cross-project supersession;
 - one-hop graph expansion boundedness and relation allowlist;
-- retrieval trace includes score, matched terms, reason and graph provenance;
+- retrieval trace includes total score, title/body hits, confidence multiplier, BM25 rank bonus, matched terms, reason and graph provenance;
 - scope isolation before scoring;
 - temporal validity and stale-fact exclusion (timezone normalization, future/expired records, graph-neighbour validity);
 - score normalization and deterministic tie-breaking;
