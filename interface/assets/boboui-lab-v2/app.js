@@ -248,7 +248,7 @@
       window.boboComposer.addFollowups(actions);
     }
     const author = document.createElement('div'); author.className = 'message-author';
-    author.textContent = role === 'user' ? 'Вы' : 'BoboAI';
+    author.textContent = role === 'user' ? t('you') : 'BoboAI';
     row.append(avatar, author);
     if (role === 'assistant') {
       const log = window.boboWorkLog?.create((current()?.id || 'chat') + ':' + messageIndex, tools, durationMs, pending);
@@ -571,7 +571,8 @@
         const title = document.createElement('strong'); title.textContent = item.title;
         const description = document.createElement('p'); description.textContent = item.description || t('no_description');
         const source = document.createElement('small');
-        source.textContent = `${t('task_status')}: ${item.status}${item.project ? ' · ' + t('project') + ': ' + item.project : ''}`;
+        const taskStatus = ({pending:t('step_pending'), running:t('task_running'), blocked:t('task_blocked'), completed:t('task_completed')})[item.status] || item.status;
+        source.textContent = `${t('task_status')}: ${taskStatus}${item.project ? ' · ' + t('project') + ': ' + item.project : ''}`;
         const actions = document.createElement('div'); actions.className = 'item-actions';
         const status = document.createElement('button');
         status.textContent = item.status === 'completed' ? t('return_pending') : t('mark_completed');
@@ -846,6 +847,6 @@
       await ensureAuth();
       if (location.hash.startsWith('#chat=')) await openChatFromUrl();
       const [, data] = await Promise.all([loadRemoteHistory(), api('/health')]); $('connection').textContent = t('local_model_connected'); $('model-name').textContent = data.model || 'модель не определена';
-    } catch (error) { $('connection').textContent = error.message === t('connection_cancelled') ? t('connection_failed') : t('api_unavailable'); }
+    } catch (error) { $('connection').textContent = error.message === 'Подключение отменено.' ? t('connection_failed') : t('api_unavailable'); }
   })();
 })();
