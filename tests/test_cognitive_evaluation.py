@@ -1,0 +1,121 @@
+"""Tests for content-bound cognitive replay evaluation artifacts."""
+from __future__ import annotations
+
+import sqlite3
+import tempfile
+import unittest
+from pathlib import Path
+
+from jarvis.memory.evaluation import ReplayCase, ReplayEvaluationPipeline
+
+
+class ReplayEvaluationTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.database = Path(self.temp.name) / "memory.sqlite3"
+        self.pipeline = ReplayEvaluationPipeline(
+            self.database, owner_id="alice", evaluator_version="runner-v1"
+        )
+
+    def _evaluate(self, *, candidate_text="procedure-v1", replay_result=None,
+                  regression_result=True, review_result=True):
+        observed = []
+
+        def replay(candidate, input_text):
+            observed.append((candidate, input_text))
+            return replay_result if replay_result is not None else f"{candidate}:{input_text}"
+
+        result = self.pipeline.evaluate(
+            "candidate-1",
+            candidate_text,
+            [ReplayCase("case-1", "input", f"{candidate_text}:input")],
+            replay=replay,
+            regression=lambda: regression_result,
+            independent_review=lambda candidate, outcomes: review_result,
+            reviewer_id="critic-v1",
+        )
+        return result, observed
+
+    def test_replay_executes_candidate_bound_to_input(self):
+        result, observed = self._evaluate()
+        self.assertEqual(observed, [("procedure-v1", "input")])
+        self.assertTrue(result.replay_passed)
+        self.assertTrue(self.pipeline.verify(
+            result.artifact_id, candidate_id="candidate-1",
+            candidate_text="procedure-v1",
+        ))
+
+    def test_candidate_mutation_invalidates_evidence(self):
+        result, _ = self._evaluate()
+        self.assertFalse(self.pipeline.verify(
+            result.artifact_id, candidate_id="candidate-1",
+            candidate_text="procedure-v2",
+        ))
+
+    def test_failed_replay_or_regression_or_review_is_recorded_as_failure(self):
+        for replay_result, regression_result, review_result in (
+            ("wrong", True, True),
+            (None, False, True),
+            (None, True, False),
+        ):
+            with self.subTest(
+                replay_result=replay_result,
+                regression_result=regression_result,
+                review_result=review_result,
+            ):
+                pipeline = ReplayEvaluationPipeline(
+                    self.database, owner_id="alice", evaluator_version="runner-v1"
+                )
+                result = pipeline.evaluate(
+                    "failed-candidate",
+                    "candidate",
+                    [ReplayCase("case", "input", "candidate:input")],
+                    replay=lambda candidate, value: (
+                        replay_result if replay_result is not None else f"{candidate}:{value}"
+                    ),
+                    regression=lambda: regression_result,
+                    independent_review=lambda candidate, outcomes: review_result,
+                    reviewer_id="critic-v1",
+                )
+                self.assertFalse(
+                    result.replay_passed
+                    and result.regression_passed
+                    and result.independent_review_passed
+                )
+
+    def test_owner_isolation(self):
+        result, _ = self._evaluate()
+        other = ReplayEvaluationPipeline(
+            self.database, owner_id="bob", evaluator_version="runner-v1"
+        )
+        self.assertFalse(other.verify(
+            result.artifact_id, candidate_id="candidate-1",
+            candidate_text="procedure-v1",
+        ))
+
+    def test_artifact_payload_tampering_is_detected(self):
+        result, _ = self._evaluate()
+        with sqlite3.connect(self.database) as db:
+            db.execute(
+                "UPDATE cognitive_evaluations SET artifact_json=? WHERE artifact_id=?",
+                ('{"tampered":true}', result.artifact_id),
+            )
+        self.assertFalse(self.pipeline.verify(
+            result.artifact_id, candidate_id="candidate-1",
+            candidate_text="procedure-v1",
+        ))
+
+    def test_reviewer_identity_is_required_and_distinct(self):
+        with self.assertRaises(ValueError):
+            self.pipeline.evaluate(
+                "candidate", "text", [ReplayCase("case", "in", "out")],
+                replay=lambda candidate, value: "out",
+                regression=lambda: True,
+                independent_review=lambda candidate, outcomes: True,
+                reviewer_id="runner-v1",
+            )
+
+
+if __name__ == "__main__":
+    unittest.main()
