@@ -490,7 +490,7 @@ def make_handler(
 
                 quality_model = model_router.coding.settings.model
                 fast_model = model_router.primary.settings.model
-                reviewer_model = model_router.provider("reviewer").settings.model
+                reviewer_model = os.getenv("JARVIS_REVIEWER_MODEL", "").strip() or fast_model
                 try:
                     installed_models = {name.removesuffix(":latest") for name in ollama.list_models()}
                     quality_installed = quality_model.removesuffix(":latest") in installed_models
