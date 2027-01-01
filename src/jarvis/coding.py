@@ -122,7 +122,7 @@ def review_engineering_task(client_factory, request, reply, tool_events):
             "result": {"status": "skipped", "summary": "No Git diff was supplied; independent review was not applicable."},
         }
     diff_text = "\n\n".join(diff_parts)
-    if truncated or len(diff_text) > 24000:
+    if truncated or len(diff_text) > 16000:
         return {
             "tool": "independent_review", "status": "failed",
             "result": {
@@ -144,13 +144,13 @@ def review_engineering_task(client_factory, request, reply, tool_events):
             "status": result.get("status"),
             "command": result.get("command"),
             "return_code": result.get("return_code"),
-            "stdout": str(result.get("stdout", ""))[:2500],
-            "stderr": str(result.get("stderr", ""))[:2500],
+            "stdout": str(result.get("stdout", ""))[:1000],
+            "stderr": str(result.get("stderr", ""))[:1000],
         })
     payload = {
-        "task": str(request)[:8000],
-        "author_summary": str(reply)[:5000],
-        "project_checks": checks[:10],
+        "task": str(request)[:5000],
+        "author_summary": str(reply)[:3000],
+        "project_checks": checks[:3],
         "git_diff": diff_text,
     }
     try:
