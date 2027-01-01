@@ -1088,7 +1088,9 @@ def _persist_engineering_diff_evidence(
                 "kind": "file",
                 "uri": "repo://" + file_path,
                 "title": file_path,
-                "content_hash": hashlib.sha256(section.encode("utf-8")).hexdigest(),
+                "content_hash": hashlib.sha256(
+                    redact_sensitive_text(section).encode("utf-8")
+                ).hexdigest(),
                 "source_revision": result.get("head_sha"),
                 "step_position": 0,
             })
