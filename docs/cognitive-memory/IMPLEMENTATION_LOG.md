@@ -2,6 +2,30 @@
 
 Журнал фиксирует реальные действия в репозитории. Новые записи добавляются сверху. Не записывать план как выполненное действие.
 
+## 2027-01-02 — AUDIT-003 — API scope, learning transactions и community boundaries
+
+**Статус:** В ПРОЦЕССЕ (API/learning/community pass завершён на просмотренных маршрутах; полный stage 0 ещё открыт).
+
+**Изучено:**
+- `api.py` — auth/session helper и handlers для `/memory`, `/memory/page`, `/memory/suggestions`, `/learning`, `/learning/review`, `/memory/archive`, `/memory/suggestions/review`, `/shared/*`, `/preferences`;
+- `memory/suggestions.py` полностью;
+- `learning.py` полностью;
+- `community.py` полностью;
+- `store.py` — схема и начало lifecycle методов;
+- `test_api_security.py`, `test_memory_advanced.py`, `test_automatic_learning.py`.
+
+**Подтверждено:**
+- `_require_auth()` формирует `MemoryStore` с owner_id текущей сессии; просмотренные memory/learning handlers используют этот профильный store. POST handlers проходят same-origin guard.
+- `learning.review()` — полезный атомарный образец: `BEGIN IMMEDIATE`, candidate lookup, memory insert и status update внутри одной транзакции.
+- `review_suggestion()` остаётся неатомарной: pending SELECT, create/update memory и status UPDATE происходят в разных sessions. Конкурентные accept способны создать дубликаты; конфликт accept/reject также не сериализован.
+- Shared knowledge намеренно доступна между профилями, `mine` вычисляется по owner; import создаёт отдельную personal copy. Preferences изолированы по owner. Shared context помечает опубликованный контент как непроверенный.
+- Удаление conversation не удаляет `conversation_records`; существующий тест явно закрепляет сохранение host record. Поэтому удаление чата и полное забывание данных — разные операции.
+- API `/memory` create и archive, suggestion review и learning review используют owner-scoped `self.user_memory`; exact DELETE routes и полная цепочка forget propagation ещё требуют проверки.
+
+**Проверки:** чтение исходников/тестов через GitHub. Локальные тесты и CI не запускались.
+
+**Production code:** не менялся.
+
 ## 2027-01-02 — AUDIT-002 — Project index, UI, API и расширенные тесты
 
 **Статус:** В ПРОЦЕССЕ (дополнительный проход завершён; stage 0 ещё открыт).
