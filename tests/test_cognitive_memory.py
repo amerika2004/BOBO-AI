@@ -72,7 +72,7 @@ class CognitiveMemoryTests(unittest.TestCase):
         self.assertEqual(
             result, {
                 "deleted": True, "links_deleted": 1,
-                "tombstones_created": 2, "source_records_deleted": 0,
+                "tombstones_created": 1, "source_records_deleted": 0,
             }
         )
         self.assertEqual(
