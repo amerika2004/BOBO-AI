@@ -1,3 +1,4 @@
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -8,6 +9,75 @@ from jarvis.config import Settings
 
 
 class CodingTests(unittest.TestCase):
+    def test_independent_reviewer_approves_complete_diff(self):
+        client = Mock()
+        client.settings = Settings(model="reviewer:test")
+        client.chat.return_value = json.dumps({
+            "decision": "approve",
+            "summary": "Изменения корректны.",
+            "findings": [],
+        }, ensure_ascii=False)
+        events = [{
+            "tool": "git_diff", "status": "completed",
+            "result": {"diff": "diff --git a/a.py b/a.py\n+++ b/a.py\n+value = 1\n", "truncated": False},
+        }]
+        result = coding.review_engineering_task(
+            lambda: client, "Добавь value", "Готово", events,
+        )
+        self.assertEqual(result["status"], "completed")
+        self.assertEqual(result["result"]["status"], "passed")
+        self.assertEqual(result["result"]["model"], "reviewer:test")
+        client.chat.assert_called_once()
+        self.assertIn("untrusted data", client.chat.call_args.args[0][0]["content"])
+
+    def test_independent_reviewer_blocks_major_finding_even_if_model_approves(self):
+        client = Mock()
+        client.chat.return_value = json.dumps({
+            "decision": "approve",
+            "summary": "Есть проблема.",
+            "findings": [{
+                "severity": "major", "file": "src/a.py", "line": 12,
+                "reason": "Потеря данных при повторном запросе.",
+                "suggestion": "Добавить атомарную проверку.",
+            }],
+        }, ensure_ascii=False)
+        events = [{
+            "tool": "git_diff", "status": "completed",
+            "result": {"diff": "diff --git a/a.py b/a.py\n+++ b/a.py\n+value = 1\n", "truncated": False},
+        }]
+        result = coding.review_engineering_task(lambda: client, "Исправь", "Готово", events)
+        self.assertEqual(result["status"], "failed")
+        self.assertEqual(result["result"]["status"], "blocked")
+        self.assertEqual(result["result"]["findings"][0]["severity"], "major")
+
+    def test_independent_reviewer_fails_closed_for_truncated_diff(self):
+        factory = Mock()
+        events = [{
+            "tool": "git_diff", "status": "completed",
+            "result": {"diff": "partial", "truncated": True},
+        }]
+        result = coding.review_engineering_task(factory, "Измени код", "Готово", events)
+        self.assertEqual(result["status"], "failed")
+        self.assertEqual(result["result"]["status"], "blocked")
+        factory.assert_not_called()
+
+    def test_independent_reviewer_skips_when_no_diff_is_available(self):
+        factory = Mock()
+        result = coding.review_engineering_task(factory, "Аудит", "Отчёт", [])
+        self.assertEqual(result["status"], "skipped")
+        factory.assert_not_called()
+
+    def test_independent_reviewer_blocks_invalid_or_unavailable_response(self):
+        client = Mock()
+        client.chat.return_value = "not structured"
+        events = [{
+            "tool": "git_diff", "status": "completed",
+            "result": {"diff": "diff --git a/a.py b/a.py\n+++ b/a.py\n+value = 1\n", "truncated": False},
+        }]
+        result = coding.review_engineering_task(lambda: client, "Измени код", "Готово", events)
+        self.assertEqual(result["status"], "failed")
+        self.assertEqual(result["result"]["status"], "blocked")
+
     def test_options_validate(self):
         self.assertEqual(coding.validate({"enabled": True, "plugins": ["language_docs"]}),
                          (True, ["language_docs"]))
