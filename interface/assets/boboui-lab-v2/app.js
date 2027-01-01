@@ -618,7 +618,13 @@
             const row = document.createElement('li');
             const state = document.createElement('span'); state.className = 'task-monitor-step-state';
             state.textContent = ({pending:'Ожидает', running:'Выполняется', completed:'Готово', blocked:'Требует проверки'})[step.status] || step.status;
-            const instruction = document.createElement('span'); instruction.textContent = step.instruction;
+            const instruction = document.createElement('span');
+            let stepDetails = null;
+            try { stepDetails = JSON.parse(step.instruction); } catch { /* Legacy plain-text step. */ }
+            const kind = stepDetails && typeof stepDetails.kind === 'string' ? stepDetails.kind : '';
+            const text = stepDetails && typeof stepDetails.instruction === 'string'
+              ? stepDetails.instruction : step.instruction;
+            instruction.textContent = (kind ? kind + ': ' : '') + text;
             row.append(state, instruction); list.append(row);
           }
           card.append(list);
