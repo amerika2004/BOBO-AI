@@ -378,6 +378,41 @@ def prepare_task_artifact(
         raise
 
 
+def discard_unreferenced_task_artifact(store, artifact):
+    """Remove a staged artifact only when no durable metadata references it."""
+    if not isinstance(artifact, TaskArtifact):
+        return False
+    validated = TaskArtifact.from_dict(artifact.to_dict())
+    if store.get_task(validated.task_id) is None:
+        return False
+    payload = json.dumps(validated.to_dict(), ensure_ascii=False, sort_keys=True)
+    payload_hash = hashlib.sha256(payload.encode("utf-8")).hexdigest()
+    with store._session() as db:
+        _initialize(db)
+        referenced = db.execute(
+            "SELECT 1 FROM task_artifacts WHERE task_id=? AND agent_id=? AND payload_hash=?",
+            (validated.task_id, validated.agent_id, payload_hash),
+        ).fetchone()
+    if referenced is not None:
+        return False
+    parsed = urlsplit(validated.uri)
+    if parsed.scheme != "file" or parsed.netloc:
+        return False
+    candidate = Path(url2pathname(unquote(parsed.path)))
+    if candidate.is_symlink():
+        return False
+    root = (Path(store.path).expanduser().resolve().parent / "task_artifacts").resolve()
+    target = candidate.resolve()
+    target.relative_to(root)
+    if not target.is_file():
+        return False
+    content = target.read_bytes()
+    if len(content) != validated.size_bytes or hashlib.sha256(content).hexdigest() != validated.content_hash:
+        return False
+    target.unlink()
+    return True
+
+
 def get_steps(store, task_id):
     if store.get_task(task_id) is None:
         raise ValueError("Task not found")
@@ -728,6 +763,8 @@ def run_next(
                              "AND position=? AND status='pending'", (task_id, step["position"]))
         if changed.rowcount != 1:
             raise ValueError("Step already started")
+    evidence_records = []
+    artifact_records = []
     try:
         result = execute(step["instruction"])
         encoded = json.dumps(result, ensure_ascii=False)
@@ -772,6 +809,8 @@ def run_next(
                 raise ValueError("Task artifact does not match the completed step")
         artifact_records = [TaskArtifact.from_dict(item.to_dict()) for item in artifact_records]
     except Exception:
+        for artifact in artifact_records:
+            discard_unreferenced_task_artifact(store, artifact)
         with store._session() as db:
             if lease_token is not None:
                 _require_active_lease(db, store, task_id, agent_id.strip(), lease_token)
@@ -800,6 +839,8 @@ def run_next(
             if changed.rowcount != 1:
                 raise ValueError("Step state changed before completion")
     except Exception:
+        for artifact in artifact_records:
+            discard_unreferenced_task_artifact(store, artifact)
         with store._session() as db:
             if lease_token is not None:
                 _require_active_lease(db, store, task_id, agent_id.strip(), lease_token)
