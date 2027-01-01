@@ -12,7 +12,7 @@ _RESULT_COLLECTIONS = ("evidence", "artifacts", "tests", "risks")
 
 def _text(value, field, *, minimum=1, maximum=4000):
     if not isinstance(value, str):
-        raise ValueError(f"{field} must be a string")
+        raise TypeError(f"{field} must be a string")
     normalized = value.strip()
     if not minimum <= len(normalized) <= maximum:
         raise ValueError(f"{field} must contain {minimum} to {maximum} characters")
@@ -42,9 +42,11 @@ class TaskStep:
         kind = payload["kind"]
         if not isinstance(kind, str) or kind not in _STEP_KINDS:
             raise ValueError("Invalid task step kind")
-        return cls(kind=kind, instruction=_text(
-            payload["instruction"], "instruction", maximum=1000
-        ))
+        try:
+            instruction = _text(payload["instruction"], "instruction", maximum=1000)
+        except TypeError as exc:
+            raise ValueError("Invalid task step instruction") from exc
+        return cls(kind=kind, instruction=instruction)
 
     def to_dict(self):
         return {"kind": self.kind, "instruction": self.instruction}
