@@ -723,3 +723,10 @@ The streaming engineering path now persists a bounded SQLite checkpoint after ea
 This is an incremental reliability improvement, not completion of durable autonomous execution. The current task still has one top-level step; the checkpoint is a bounded snapshot rather than a full append-only event log; recovery provides context and requires reinspection rather than automatically resuming execution. The next milestone is a versioned, typed multi-step task plan with evidence-backed state transitions and safe, idempotency-aware recovery.
 
 The local quality result verifies lint and unit tests only. It does not claim an end-to-end run against a live Ollama service, voice hardware, or a full security audit.
+
+
+### State-transition hardening follow-up — 2027-01-01
+
+A follow-up implementation protects the current step state from an external resolution while its executor is active: resolve_step now accepts only blocked steps. run_next finalizes a step with a conditional update requiring status=running and checks that exactly one row changed. A threaded regression test exercises the active-execution boundary. This code and test are committed after the locally verified c759180 revision and remain pending the user's next Windows quality run; do not treat the new test as passed yet.
+
+This is an incremental guard only. A full claim lease, heartbeat, dependency-aware transitions and recovery protocol are still required for durable multi-step execution.
