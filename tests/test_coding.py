@@ -106,6 +106,9 @@ class CodingTests(unittest.TestCase):
     def test_project_documentation_not_added_without_project_access(self):
         self.assertEqual(coding.context("Документация проекта", [], project_root=None), "")
 
+    def test_engineering_agent_has_bounded_multi_step_tool_budget(self):
+        self.assertEqual(coding.CODING_TOOL_ROUNDS, 8)
+
     def test_coding_prompt_exposes_agent_tools_and_web_access(self):
         self.assertIn("web_research", coding.CODING_PROMPT)
         self.assertIn("инструментами", coding.CODING_PROMPT)
