@@ -560,7 +560,25 @@
         const body = document.createElement('p'); body.textContent = item.content;
         const provenance = document.createElement('small');
         provenance.textContent = 'Источник: ' + (item.provenance.source_ref || item.provenance.source_type || 'не указан');
-        card.append(title, meta, body, provenance); candidates.append(card);
+        card.append(title, meta, body, provenance);
+        if (item.state === 'draft') {
+          const reject = document.createElement('button');
+          reject.type = 'button';
+          reject.textContent = 'Отклонить';
+          reject.addEventListener('click', async () => {
+            reject.disabled = true;
+            try {
+              await api('/cognitive-memory/candidates/' + encodeURIComponent(item.id) + '/reject',
+                'POST', {reason: 'Отклонено при пользовательской проверке'});
+              await loadCognitiveMemory();
+            } catch (error) {
+              status.textContent = t('loading_error').replace('{error}', error.message);
+              reject.disabled = false;
+            }
+          });
+          card.append(reject);
+        }
+        candidates.append(card);
       }
       if (!candidateData.items.length) {
         const empty = document.createElement('p'); empty.textContent = 'Кандидатов пока нет.'; candidates.append(empty);
