@@ -1,5 +1,6 @@
 (() => {
   const $ = id => document.getElementById(id);
+  const t = key => window.boboLanguage?.t(key) || key;
   const defaults = {theme:'dark', accent:'blue', density:'comfortable', enter_send:true,
     read_aloud:true, shared_context:true, show_author:false, answer_style:'balanced', language:'device'};
   let preferences = {...defaults}, user = null, generation = 0;
@@ -47,11 +48,11 @@
   };
   async function load() {
     const status = $('shared-status'), list = $('shared-items');
-    status.textContent = 'Загрузка…';
+    status.textContent = t('loading');
     try {
       const data = await api('/shared?q=' + encodeURIComponent($('shared-search').value));
       list.replaceChildren();
-      status.textContent = data.items.length ? 'Публикаций: ' + data.items.length : 'Публикаций не найдено.';
+      status.textContent = data.items.length ? t('publications_count').replace('{count}', data.items.length) : t('no_publications');
       for (const item of data.items) {
         const card = document.createElement('article'); card.className = 'panel-item';
         const title = document.createElement('strong'); title.textContent = item.title;
@@ -63,6 +64,9 @@
     } catch (error) { status.textContent = error.message; }
   }
   $('shared-refresh').onclick = load;
+  document.addEventListener('boboai:language-changed', () => {
+    if (!$('shared-view').hidden && user) load();
+  });
   $('shared-search').addEventListener('keydown', event => { if (event.key === 'Enter') load(); });
   window.boboCommunity = {activate, load, get preferences() { return preferences; }};
 })();
