@@ -96,12 +96,13 @@ class ReplayEvaluationTests(unittest.TestCase):
 
     def test_artifact_payload_tampering_is_detected(self):
         result, _ = self._evaluate()
-        with sqlite3.connect(self.database) as db:
-            db.execute(
-                "UPDATE cognitive_evaluations SET artifact_json=? WHERE artifact_id=?",
-                ('{"tampered":true}', result.artifact_id),
-            )
-        self.assertFalse(self.pipeline.verify(
+        with self.assertRaises(sqlite3.IntegrityError):
+            with sqlite3.connect(self.database) as db:
+                db.execute(
+                    "UPDATE cognitive_evaluations SET artifact_json=? WHERE artifact_id=?",
+                    ('{"tampered":true}', result.artifact_id),
+                )
+        self.assertTrue(self.pipeline.verify(
             result.artifact_id, candidate_id="candidate-1",
             candidate_text="procedure-v1",
         ))
