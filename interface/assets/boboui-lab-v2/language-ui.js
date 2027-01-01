@@ -173,6 +173,10 @@
       task_created:"Задача добавлена.",
       task_deleted:"Задача удалена.",
       task_updated:"Задача обновлена.",
+      task_monitor_error:"Не удалось получить состояние задач",
+      kind_research:"Исследование",
+      kind_analyze:"Анализ",
+      kind_write:"Создание",
       title_device:'Устройство', title_learning:'Обучение', title_vision:'Зрение'
     },
     en: {
@@ -348,6 +352,10 @@
       task_created:"Task added.",
       task_deleted:"Task deleted.",
       task_updated:"Task updated.",
+      task_monitor_error:"Could not load task status",
+      kind_research:"Research",
+      kind_analyze:"Analysis",
+      kind_write:"Writing",
       title_device:'Device', title_learning:'Learning', title_vision:'Vision'
     },
     ka: {
@@ -523,6 +531,10 @@
       task_created:"ამოცანა დაემატა.",
       task_deleted:"ამოცანა წაიშალა.",
       task_updated:"ამოცანა განახლდა.",
+      task_monitor_error:"ამოცანების მდგომარეობის მიღება ვერ მოხერხდა",
+      kind_research:"კვლევა",
+      kind_analyze:"ანალიზი",
+      kind_write:"შექმნა",
       title_device:'მოწყობილობა', title_learning:'სწავლა', title_vision:'ხედვა'
     }
   };
