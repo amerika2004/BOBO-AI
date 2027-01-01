@@ -133,3 +133,8 @@ TaskStep, TaskPlan и AgentResult реализованы как immutable datacl
 
 Осталось перед закрытием этапа: проверить Windows/Python CI, провести API integration tests, проверить все legacy/internal task execution callers на обход lease и закрыть найденные race conditions. Параллельный scheduler пока не входит в этот этап.
 Инженерный coding lifecycle также переведён на lease: активные процессы сохраняют ownership, stale/legacy running задачи блокируются для review, checkpoints и финализация fenced. Длительный streaming/non-stream coding loop поддерживает heartbeat keeper.
+
+
+### Language locale negotiation hardening — 2027-01-01
+
+Backend принимает упорядоченные browser/device locales и выбирает первую поддерживаемую локаль; ручной выбор профиля остаётся приоритетным, legacy одиночное поле API поддерживается. Персональный system context (имя, роль, приветствия и формы обращения) формируется на выбранном языке. Task Monitor использует локализованный формат прогресса и дат. Следующий этап локализации — покрытие оставшихся статических/динамических сообщений интерфейса и voice/TTS, затем browser E2E и проверка повторного входа после очистки site data.
