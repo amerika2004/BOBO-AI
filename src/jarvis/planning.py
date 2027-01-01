@@ -1,6 +1,7 @@
 """Plan and execute research and writing tasks using persisted steps."""
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import sqlite3
@@ -12,6 +13,7 @@ from jarvis.task_contracts import (
     CONTRACT_SCHEMA_VERSION,
     AgentContext,
     AgentResult,
+    TaskEvidence,
     TaskPlan,
     TaskStep,
 )
@@ -279,6 +281,53 @@ def execute_plan(store, task_id, client, researcher, *, agent_id=None, lease_tok
             }
         )
 
+    def active_step_position(instruction):
+        running = [
+            item for item in task_execution.get_steps(store, task_id)
+            if item["status"] == "running" and item["instruction"] == instruction
+        ]
+        if len(running) != 1:
+            raise RuntimeError("Unable to identify the active plan step")
+        return running[0]["position"]
+
+    def build_task_evidence(instruction, result):
+        position = active_step_position(instruction)
+        records = []
+        for page in result.get("pages", [])[:20]:
+            if not isinstance(page, dict) or not isinstance(page.get("url"), str):
+                continue
+            content = page.get("content", "")
+            digest = hashlib.sha256(content.encode("utf-8")).hexdigest() if isinstance(content, str) and content else None
+            records.append(TaskEvidence.from_dict({
+                "schema_version": CONTRACT_SCHEMA_VERSION,
+                "task_id": task_id,
+                "agent_id": {
+                    "research": "researcher", "analyze": "analyst", "write": "writer"
+                }[deserialize_step(instruction)["kind"]],
+                "kind": "url",
+                "uri": page["url"],
+                "title": page.get("title", "")[:500] if isinstance(page.get("title", ""), str) else "",
+                "content_hash": digest,
+                "step_position": position,
+            }))
+        return records
+
+    def build_task_artifacts(instruction, result):
+        position = active_step_position(instruction)
+        text_output = result.get("text", "")
+        if not text_output and result.get("findings"):
+            text_output = json.dumps(result["findings"], ensure_ascii=False, indent=2)
+        if not text_output:
+            return []
+        agent = {
+            "research": "researcher", "analyze": "analyst", "write": "writer"
+        }[deserialize_step(instruction)["kind"]]
+        artifact = task_execution.prepare_task_artifact(
+            store, task_id, agent, position, text_output,
+            kind="agent_output", media_type="text/markdown",
+        )
+        return [artifact]
+
     heartbeat_stop = None
     heartbeat_thread = None
     heartbeat_errors = []
@@ -310,6 +359,7 @@ def execute_plan(store, task_id, client, researcher, *, agent_id=None, lease_tok
                 raise ValueError("Task heartbeat failed; execution ownership is no longer trusted") from heartbeat_errors[0]
             if not task_execution.run_next(
                 store, task_id, execute, verify, agent_result_factory=build_agent_result,
+                evidence_factory=build_task_evidence, artifact_factory=build_task_artifacts,
                 agent_id=agent_id, lease_token=lease_token,
             ):
                 break
