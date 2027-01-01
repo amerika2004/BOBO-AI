@@ -71,6 +71,16 @@ class CodingTests(unittest.TestCase):
         self.assertEqual(result["result"]["status"], "blocked")
         factory.assert_not_called()
 
+    def test_independent_reviewer_skips_for_complete_empty_diff(self):
+        factory = Mock()
+        events = [{
+            "tool": "git_diff", "status": "completed",
+            "result": {"diff": "", "truncated": False},
+        }]
+        result = coding.review_engineering_task(factory, "Аудит", "Отчёт", events)
+        self.assertEqual(result["status"], "skipped")
+        factory.assert_not_called()
+
     def test_independent_reviewer_blocks_empty_but_truncated_diff(self):
         factory = Mock()
         events = [{
