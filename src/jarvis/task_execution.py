@@ -277,13 +277,16 @@ def _require_task_step_position(store, task_id, step_position):
         raise ValueError("Task step not found")
 
 
-def record_task_evidence(store, evidence):
+def record_task_evidence(store, evidence, *, agent_id=None, lease_token=None):
     validated = TaskEvidence.from_dict(evidence.to_dict()) if isinstance(evidence, TaskEvidence) else TaskEvidence.from_dict(evidence)
+    _validate_engineering_lease(agent_id, lease_token)
     if store.get_task(validated.task_id) is None:
         raise ValueError("Task not found")
     _require_task_step_position(store, validated.task_id, validated.step_position)
     with store._session() as db:
         _initialize(db)
+        if lease_token is not None:
+            _require_active_lease(db, store, validated.task_id, agent_id.strip(), lease_token)
         return _insert_task_evidence(db, validated)
 
 
@@ -1046,6 +1049,46 @@ def _engineering_checks_failed(tool_events):
     return False
 
 
+def _persist_engineering_diff_evidence(
+    store, task_id, tool_events, *, agent_id=None, lease_token=None
+):
+    """Create per-file provenance records from captured Git diff sections."""
+    owner_agent = agent_id or "coder"
+    records = []
+    for event in (tool_events if isinstance(tool_events, list) else [])[:20]:
+        if not isinstance(event, dict) or event.get("tool") != "git_diff":
+            continue
+        result = event.get("result")
+        if not isinstance(result, dict) or not isinstance(result.get("diff"), str):
+            continue
+        sections = re.split(r"(?m)(?=^diff --git )", result["diff"])
+        for section in sections:
+            match = re.search(r"(?m)^\+\+\+ b/(.+)$", section)
+            if match is None or match.group(1) == "/dev/null":
+                continue
+            file_path = match.group(1).strip().strip('"')
+            if not file_path or file_path.startswith("../") or file_path.startswith("/"):
+                continue
+            evidence = TaskEvidence.from_dict({
+                "schema_version": 1,
+                "task_id": task_id,
+                "agent_id": owner_agent,
+                "kind": "file",
+                "uri": "repo://" + file_path,
+                "title": file_path,
+                "content_hash": hashlib.sha256(section.encode("utf-8")).hexdigest(),
+                "source_revision": result.get("head_sha"),
+                "step_position": 0,
+            })
+            record_task_evidence(
+                store, evidence, agent_id=agent_id, lease_token=lease_token
+            )
+            records.append(evidence)
+            if len(records) >= 20:
+                return records
+    return records
+
+
 def _persist_engineering_tool_artifacts(
     store, task_id, tool_events, *, agent_id=None, lease_token=None
 ):
@@ -1106,6 +1149,9 @@ def finish_engineering_task(
     failed = failed or _engineering_checks_failed(tool_events)
     status = "blocked" if failed else "completed"
     _persist_engineering_tool_artifacts(
+        store, task_id, tool_events, agent_id=agent_id, lease_token=lease_token
+    )
+    _persist_engineering_diff_evidence(
         store, task_id, tool_events, agent_id=agent_id, lease_token=lease_token
     )
     with store._session() as db:
