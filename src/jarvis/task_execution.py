@@ -280,6 +280,8 @@ def _require_task_step_position(store, task_id, step_position):
 def record_task_evidence(store, evidence, *, agent_id=None, lease_token=None):
     validated = TaskEvidence.from_dict(evidence.to_dict()) if isinstance(evidence, TaskEvidence) else TaskEvidence.from_dict(evidence)
     _validate_engineering_lease(agent_id, lease_token)
+    if lease_token is not None and validated.agent_id != agent_id.strip():
+        raise ValueError("Evidence agent_id must match the active lease owner")
     if store.get_task(validated.task_id) is None:
         raise ValueError("Task not found")
     _require_task_step_position(store, validated.task_id, validated.step_position)
@@ -309,6 +311,8 @@ def get_task_evidence(store, task_id, *, step_position=None):
 def record_task_artifact(store, artifact, *, agent_id=None, lease_token=None):
     validated = TaskArtifact.from_dict(artifact.to_dict()) if isinstance(artifact, TaskArtifact) else TaskArtifact.from_dict(artifact)
     _validate_engineering_lease(agent_id, lease_token)
+    if lease_token is not None and validated.agent_id != agent_id.strip():
+        raise ValueError("Artifact agent_id must match the active lease owner")
     if store.get_task(validated.task_id) is None:
         raise ValueError("Task not found")
     _require_task_step_position(store, validated.task_id, validated.step_position)
