@@ -301,6 +301,7 @@ class TaskExecutionTests(unittest.TestCase):
         self.assertIn("321 ms", report)
         self.assertIn("Found 1 error", report)
         self.assertIn("+value = 1", diff)
+        self.assertEqual(self.store.get_task(task.id).status, "blocked")
         self.assertIsNone(execution.get_task_lease(self.store, task.id))
 
     def test_agent_result_history_can_be_filtered_by_agent(self):
