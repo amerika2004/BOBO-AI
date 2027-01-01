@@ -1,10 +1,55 @@
 import json
 import unittest
 
-from jarvis.task_contracts import AgentContext, AgentResult, TaskPlan, TaskStep
+from jarvis.task_contracts import AgentContext, AgentResult, TaskArtifact, TaskEvidence, TaskPlan, TaskStep
 
 
 class TaskContractTests(unittest.TestCase):
+    def test_task_evidence_round_trip_and_validation(self):
+        evidence = TaskEvidence.from_dict({
+            "schema_version": 1,
+            "task_id": "task-1",
+            "agent_id": "researcher",
+            "kind": "url",
+            "uri": "https://example.com/docs",
+            "title": "Documentation",
+            "content_hash": "a" * 64,
+            "step_position": 0,
+            "line_start": 2,
+            "line_end": 8,
+        })
+        self.assertEqual(TaskEvidence.from_dict(evidence.to_dict()), evidence)
+        for change in (
+            {"content_hash": "invalid"},
+            {"kind": "unknown"},
+            {"step_position": True},
+            {"line_start": 8, "line_end": 2},
+        ):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                TaskEvidence.from_dict(evidence.to_dict() | change)
+
+    def test_task_artifact_round_trip_and_validation(self):
+        artifact = TaskArtifact.from_dict({
+            "schema_version": 1,
+            "task_id": "task-1",
+            "agent_id": "writer",
+            "kind": "agent_output",
+            "uri": "file:///tmp/task-output.md",
+            "content_hash": "b" * 64,
+            "size_bytes": 42,
+            "media_type": "text/markdown",
+            "step_position": 1,
+        })
+        self.assertEqual(TaskArtifact.from_dict(artifact.to_dict()), artifact)
+        for change in (
+            {"content_hash": "invalid"},
+            {"kind": "unknown"},
+            {"size_bytes": True},
+            {"size_bytes": 50 * 1024 * 1024 + 1},
+        ):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                TaskArtifact.from_dict(artifact.to_dict() | change)
+
     def test_task_plan_json_round_trip(self):
         plan = TaskPlan.from_dict({
             "schema_version": 1,
