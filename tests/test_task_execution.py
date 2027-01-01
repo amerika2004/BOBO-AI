@@ -480,7 +480,7 @@ class TaskExecutionTests(unittest.TestCase):
             execution.heartbeat_task(
                 self.store, task.id, "worker-b", lease["lease_token"], now=101
             )
-        with self.assertRaisesRegex(ValueError, "not owned"):
+        with self.assertRaisesRegex(ValueError, "no longer owned"):
             execution.heartbeat_task(
                 self.store, task.id, "worker-a", "wrong-token", now=101
             )
