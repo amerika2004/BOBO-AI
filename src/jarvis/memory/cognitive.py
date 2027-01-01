@@ -1016,6 +1016,13 @@ class CognitiveMemory:
                 ).fetchone()
                 if exists is None:
                     continue
+                columns = {
+                    item["name"] for item in db.execute(
+                        f"PRAGMA table_info({table})"
+                    ).fetchall()
+                }
+                if not {"id", "owner", "status"}.issubset(columns):
+                    continue
                 source_records_deleted += db.execute(
                     f"DELETE FROM {table} WHERE id=? AND owner=? AND status='pending'",
                     (source_id, legacy_owner),
