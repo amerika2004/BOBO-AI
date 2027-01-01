@@ -88,8 +88,8 @@ Workload classes:
 - P3 opportunistic: benchmark suites, model downloads, bulk re-indexing.
 
 Rules:
-- P0 preempts or pauses P2/P3 work.
-- P1 may run alongside inference only when CPU/RAM headroom allows.
+- P0 is ordered ahead of queued P1/P2/P3 inference requests; an already-running model call is not forcibly preempted.
+- P1 deterministic work may run alongside inference only when CPU/RAM headroom allows.
 - P2/P3 must yield when an interactive request arrives.
 - Do not kill arbitrary user processes to free resources.
 - Never unload a model while it has an active request.
@@ -688,3 +688,22 @@ BoboAI is successful when it can receive a normal-language engineering request a
 - never claim success without verification.
 
 **Guiding rule:** Maximize verified quality per unit of elapsed time. Never trade away correctness merely to reduce model calls.
+
+---
+
+## 17. Current implementation baseline (2027-01-01)
+
+The first implementation increments have been committed to the repository:
+
+- ResourceManager provides a shared single-inference admission gate with numeric priority and FIFO ordering within a priority.
+- Primary, coding and embedding providers created by one ModelRouter share that gate. Interactive generation defaults to priority 10; embedding work defaults to priority 50.
+- Best-effort CPU/RAM telemetry uses psutil; GPU VRAM/utilization telemetry uses nvidia-smi when available. Missing NVIDIA tooling leaves GPU fields null rather than disabling the API.
+- Developer-only GET /system/resources exposes telemetry; the Device view displays the runtime resource card when developer access is available.
+- Auto coding routing recognizes short code-generation requests such as creating HTML, CSS, JavaScript and Python artifacts and sends them to the coding quality route rather than treating them as ordinary chat.
+- New project source files can be prepared through prepare_file_create, reviewed in the chat UI and written only after the existing explicit confirmation flow. Existing files continue to use prepare_file_edit.
+- Identical tool calls are deduplicated within one tool-loop request, including failed calls, to prevent repeating side effects or retrying a deterministic failure with identical arguments.
+- Coding instructions distinguish source-file creation from text drafts and prohibit claiming completion before confirmation.
+
+These are foundations, not the completed autonomous-agent system. The current scheduler does not preempt an active inference, estimate future VRAM before loading a model, or automatically unload models. The current agent roles are not yet durable independent workers. Persistent task envelopes, multi-agent handoff, full independent review workflow, sandboxed self-development, incremental project graph and benchmark-driven model selection remain subsequent phases.
+
+No local Windows execution or test suite run is implied by these repository commits. The local machine must pull the commits and run the prescribed checks before the implementation is considered verified on the target hardware.
