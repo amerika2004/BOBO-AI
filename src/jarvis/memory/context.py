@@ -8,7 +8,9 @@ from jarvis.memory.retrieval import memory_context
 
 def project_location(root, name):
     root = Path(root).resolve()
-    if name is None or name.casefold() == "boboai":
+    if name is None:
+        return None
+    if name.casefold() == "boboai":
         return root
     try:
         projects = json.loads((root / "config" / "projects.json").read_text(encoding="utf-8"))
