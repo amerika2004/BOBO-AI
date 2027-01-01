@@ -56,6 +56,16 @@ class LanguagePreferenceTests(unittest.TestCase):
         georgian = conversation_messages({"message": "გამარჯობა"}, response_language="ka")
         self.assertIn("ქართულ ენაზე", georgian[0]["content"])
 
+    def test_account_address_instructions_follow_selected_language(self):
+        russian = community.user_context_instruction("ru", "Алексей", "user")
+        english = community.user_context_instruction("en", "Alex", "user")
+        georgian = community.user_context_instruction("ka", "გიორგი", "user")
+        self.assertIn("Приветствия", russian)
+        self.assertIn("greetings", english)
+        self.assertIn("მისალმება", georgian)
+        self.assertNotIn("Текущий пользователь", english)
+        self.assertNotIn("Текущий пользователь", georgian)
+
 
 if __name__ == "__main__":
     unittest.main()
