@@ -1397,11 +1397,8 @@ def make_handler(
                 messages = conversation_messages(
                     context_payload, settings, response_language=response_language
                 )
-                messages[0]["content"] += (
-                    f" Текущий пользователь: {self.jarvis_user['name']}; "
-                    f"уровень доступа: {self.jarvis_user['role']}. "
-                    "Обращайся к пользователю по имени, если это уместно. "
-                    "Соблюдай выбранный язык также в приветствиях, уточнениях и обращениях."
+                messages[0]["content"] += " " + community.user_context_instruction(
+                    response_language, self.jarvis_user["name"], self.jarvis_user["role"]
                 )
             except (TypeError, ValueError, UnicodeDecodeError, json.JSONDecodeError) as exc:
                 self._send_invalid(exc)
