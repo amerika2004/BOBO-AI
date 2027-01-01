@@ -145,6 +145,7 @@
       const value = catalog[element.dataset.i18nTitle];
       if (value !== undefined) element.title = value;
     });
+    document.dispatchEvent(new Event('bobo-language-changed'));
     return language;
   }
   function t(key) {
