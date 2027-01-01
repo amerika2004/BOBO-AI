@@ -121,6 +121,56 @@ class ReplayEvaluationTests(unittest.TestCase):
             candidate_text="procedure-v1",
         ))
 
+    def test_legacy_artifacts_without_expiry_are_migrated_fail_closed(self):
+        database = Path(self.temp.name) / "legacy.sqlite3"
+        candidate_text = "legacy candidate"
+        candidate_hash = __import__("hashlib").sha256(
+            candidate_text.encode("utf-8")
+        ).hexdigest()
+        payload = (
+            '{"candidate_hash":"' + candidate_hash
+            + '","candidate_id":"legacy","evaluator_version":"runner-v1",'
+            + '"owner_id":"alice"}'
+        )
+        artifact_hash = __import__("hashlib").sha256(
+            payload.encode("utf-8")
+        ).hexdigest()
+        with sqlite3.connect(database) as db:
+            db.execute("""
+                CREATE TABLE cognitive_evaluations (
+                    artifact_id TEXT PRIMARY KEY,
+                    owner_id TEXT NOT NULL,
+                    candidate_id TEXT NOT NULL,
+                    candidate_hash TEXT NOT NULL,
+                    evaluator_version TEXT NOT NULL,
+                    replay_passed INTEGER NOT NULL,
+                    regression_passed INTEGER NOT NULL,
+                    independent_review_passed INTEGER NOT NULL,
+                    artifact_json TEXT NOT NULL,
+                    artifact_hash TEXT NOT NULL,
+                    created_at TEXT NOT NULL
+                )
+            """)
+            db.execute(
+                "INSERT INTO cognitive_evaluations VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                (
+                    artifact_hash, "alice", "legacy", candidate_hash, "runner-v1",
+                    1, 1, 1, payload, artifact_hash, "2000-01-01T00:00:00+00:00",
+                ),
+            )
+        pipeline = ReplayEvaluationPipeline(
+            database, owner_id="alice", evaluator_version="runner-v1"
+        )
+        self.assertFalse(pipeline.verify(
+            artifact_hash, candidate_id="legacy", candidate_text=candidate_text,
+        ))
+        with sqlite3.connect(database) as db:
+            expiry = db.execute(
+                "SELECT expires_at FROM cognitive_evaluations WHERE artifact_id=?",
+                (artifact_hash,),
+            ).fetchone()[0]
+        self.assertEqual(expiry, "2000-01-01T00:00:00+00:00")
+
     def test_reviewer_identity_is_required_and_distinct(self):
         with self.assertRaises(ValueError):
             self.pipeline.evaluate(
