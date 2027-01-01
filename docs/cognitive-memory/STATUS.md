@@ -18,7 +18,7 @@
 
 ## Первые изменения новой реализации (ветка cognitive-memory-modernization)
 
-- Добавлен `src/jarvis/memory/cognitive.py`: отдельная owner-scoped schema v2 для эпизодов, кандидатов, связей и hash-chained audit; версия 2 добавляет DB trigger для проверки связей, upgrade с v1 идемпотентен.
+- Добавлен `src/jarvis/memory/cognitive.py`: отдельная owner-scoped schema v3 для эпизодов, кандидатов, связей и hash-chained audit; версия 2 добавляет DB trigger для проверки связей, upgrade с v1 идемпотентен.
 - Добавлены явные promotion gates: replay, regression, independent review и evidence references; каждый gate требует строгого boolean true, evidence refs уникальны. Недостаточные доказательства оставляют кандидат в draft; успешная проверка фиксирует validated и promoted переходы в транзакции.
 - Capture требует непустую provenance и ISO-8601 timestamp с timezone; JSON serialization запрещает NaN/Infinity. Повторный ID с изменённым содержимым или другим owner отклоняется.
 - Добавлены транзакционные reject и supersede переходы с audit events; supersede связывает новую promoted запись с предыдущей через relation `supersedes`.
