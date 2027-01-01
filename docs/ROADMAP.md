@@ -14,7 +14,8 @@
 - Scoped recovery context с требованием проверить фактическое состояние файлов/Git до повтора side effects.
 - Streaming checkpoint-и: tool events сохраняются в SQLite до отправки события клиенту.
 - Ограничение размера снимка и событий.
-- Сохраняемые шаги планировщика записываются с `schema_version: 1`; чтение legacy-строк сохранено.\n- Добавлены версионированные контракты TaskStep, TaskPlan и AgentResult с проверкой структуры, типов, статусов и ограничений размера.
+- Сохраняемые шаги планировщика записываются с `schema_version: 1`; чтение legacy-строк сохранено.
+- Добавлены версионированные контракты TaskStep, TaskPlan и AgentResult с проверкой структуры, типов, статусов и ограничений размера.
 - Локально на 283ca92: Ruff и 190 unit-тестов прошли. Изменения versioned plan прошли GitHub Actions run #142: Ruff, Python unit tests и PowerShell parsing.
 
 Осталось:
