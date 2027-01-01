@@ -6,6 +6,7 @@ import unittest
 from pathlib import Path
 from types import SimpleNamespace
 
+from jarvis.memory import MemoryStore
 from jarvis.memory.cognitive import CognitiveMemory, CognitiveMemoryError
 from jarvis.memory.evaluation import ReplayCase, ReplayEvaluationPipeline
 from jarvis.memory.semantic import index_cognitive_candidates
@@ -69,7 +70,10 @@ class CognitiveMemoryTests(unittest.TestCase):
             "forget-source", reason="User requested deletion",
         )
         self.assertEqual(
-            result, {"deleted": True, "links_deleted": 1, "tombstones_created": 2}
+            result, {
+                "deleted": True, "links_deleted": 1,
+                "tombstones_created": 2, "source_records_deleted": 0,
+            }
         )
         self.assertEqual(
             [item["id"] for item in self.memory.list_episodes()],
@@ -77,6 +81,22 @@ class CognitiveMemoryTests(unittest.TestCase):
         )
         self.assertEqual(self.memory.list_episode_links("forget-target"), [])
         self.assertTrue(self.memory.verify_audit_chain())
+
+    def test_episode_forget_deletes_tool_action_source(self):
+        store = MemoryStore(self.path, owner_id="alice")
+        action_id = store.log_tool_action(
+            "search", "completed", ["query"], "private search summary",
+        )
+        self.memory.record_episode(
+            "tool-source-episode", event_type="tool.completed", payload={},
+            provenance={"source_type": "tool_action", "source_id": str(action_id)},
+            occurred_at="2027-01-02T00:00:00Z",
+        )
+        result = self.memory.forget_episode(
+            "tool-source-episode", reason="Forget source tool action",
+        )
+        self.assertEqual(result["source_records_deleted"], 1)
+        self.assertEqual(store.list_tool_actions(), [])
 
     def test_forgotten_episode_source_cannot_be_recreated(self):
         provenance = {"source_type": "tool_action", "source_id": "action-42"}
