@@ -27,6 +27,17 @@ class TaskExecutionTests(unittest.TestCase):
     def tearDown(self):
         self.temp.cleanup()
 
+    def test_engineering_gate_requires_a_complete_diff_snapshot(self):
+        self.assertTrue(execution._engineering_checks_failed([]))
+        self.assertTrue(execution._engineering_checks_failed([{
+            "tool": "git_diff", "status": "completed",
+            "result": {"diff": "", "truncated": True},
+        }]))
+        self.assertFalse(execution._engineering_checks_failed([{
+            "tool": "git_diff", "status": "completed",
+            "result": {"diff": "", "truncated": False},
+        }]))
+
     def test_set_plan_persists_envelope_and_ordered_steps(self):
         task = self.store.create_task("Persist a plan")
         plan = TaskPlan.from_dict({
