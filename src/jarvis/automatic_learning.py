@@ -44,6 +44,7 @@ def consolidate(store: MemoryStore) -> None:
             event_type="task.completed",
             payload={
                 "task_id": task.id,
+                "project": getattr(task, "project", None),
                 "title": task.title,
                 "description": task.description,
                 "completed_at": task.completed_at,
@@ -70,6 +71,7 @@ def consolidate(store: MemoryStore) -> None:
                 event_type="task.step.completed",
                 payload={
                     "task_id": task.id,
+                    "project": getattr(task, "project", None),
                     "step_position": position,
                     "instruction_hash": hashlib.sha256(
                         instruction.encode("utf-8")
