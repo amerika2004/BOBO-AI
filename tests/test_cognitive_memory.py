@@ -351,6 +351,8 @@ class CognitiveMemoryTests(unittest.TestCase):
             self.assertEqual(results[0]["bm25_rank"], 1)
             self.assertIsInstance(results[0]["bm25_score"], float)
         self.assertIn("rtx", results[0]["matched_terms"])
+        self.assertIn("lexical_score", results[0]["score_components"])
+        self.assertIn("confidence_multiplier", results[0]["score_components"])
 
     def test_fts_index_tracks_candidate_lifecycle_and_owner_scope(self):
         if not self.memory._fts_available:
