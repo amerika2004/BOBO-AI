@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import re
+import threading
 from dataclasses import asdict
 
 from jarvis import intent, learning, research_analysis, task_execution
@@ -277,13 +278,40 @@ def execute_plan(store, task_id, client, researcher, *, agent_id=None, lease_tok
             }
         )
 
+    heartbeat_stop = None
+    heartbeat_thread = None
+    heartbeat_errors = []
+    if lease_token is not None:
+        lease_duration = max(1.0, lease["expires_at"] - lease["heartbeat_at"])
+        heartbeat_interval = max(0.25, min(lease_duration / 3, 20.0))
+        heartbeat_stop = threading.Event()
+
+        def keep_lease_alive():
+            while not heartbeat_stop.wait(heartbeat_interval):
+                try:
+                    task_execution.heartbeat_task(
+                        store, task_id, agent_id, lease_token,
+                        lease_seconds=lease_duration,
+                    )
+                except (TypeError, ValueError, OSError, RuntimeError) as exc:
+                    heartbeat_errors.append(exc)
+                    return
+
+        heartbeat_thread = threading.Thread(
+            target=keep_lease_alive, name="boboai-task-heartbeat", daemon=True
+        )
+        heartbeat_thread.start()
+
     store.update_task(task_id, status="running")
     try:
-        while task_execution.run_next(
-            store, task_id, execute, verify, agent_result_factory=build_agent_result,
-            agent_id=agent_id, lease_token=lease_token,
-        ):
-            pass
+        while True:
+            if heartbeat_errors:
+                raise ValueError("Task heartbeat failed; execution ownership is no longer trusted") from heartbeat_errors[0]
+            if not task_execution.run_next(
+                store, task_id, execute, verify, agent_result_factory=build_agent_result,
+                agent_id=agent_id, lease_token=lease_token,
+            ):
+                break
     except Exception:
         if lease_token is None:
             store.update_task(task_id, status="blocked")
@@ -292,8 +320,15 @@ def execute_plan(store, task_id, client, researcher, *, agent_id=None, lease_tok
                 store, task_id, agent_id, lease_token, status="blocked"
             )
         raise
+    finally:
+        if heartbeat_stop is not None:
+            heartbeat_stop.set()
+        if heartbeat_thread is not None:
+            heartbeat_thread.join(timeout=2)
     if lease_token is None:
         store.update_task(task_id, status="completed")
+    elif heartbeat_errors:
+        raise ValueError("Task heartbeat failed; execution ownership is no longer trusted") from heartbeat_errors[0]
     elif not task_execution.release_task(
         store, task_id, agent_id, lease_token, status="completed"
     ):
