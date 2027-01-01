@@ -475,6 +475,7 @@ class CognitiveMemory:
             )
         now = self._now()
         with self._session() as db:
+            db.execute("BEGIN IMMEDIATE")
             tombstones = _tombstone_fingerprints("episode", episode_id, provenance)
             placeholders = ",".join("?" for _ in tombstones)
             blocked = db.execute(
