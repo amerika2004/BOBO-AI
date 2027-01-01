@@ -9,12 +9,13 @@
   function resetCapture() { state.recording = false; state.chunks = []; state.quiet = 0; state.voiced = 0; state.preroll = []; }
   function stopPlayback() {
     state.generation++; state.queue = []; state.text = ''; state.pending = 0; state.muted = true; state.next = null; state.markup = ''; state.codeMode = false;
+    window.speechSynthesis?.cancel();
     if (state.source) { try { state.source.stop(); } catch {} state.source = null; }
     state.speaking = false; state.playing = false;
   }
   async function post(path, body, binary = false) {
     const response = await fetch(path, {method:'POST', credentials:'same-origin',
-      headers:{'Content-Type':binary ? 'audio/wav' : 'application/json'},
+      headers:{'Content-Type':binary ? 'audio/wav' : 'application/json', 'X-Bobo-Language':document.documentElement.dataset.language || 'en'},
       body:binary ? body : JSON.stringify(body)});
     if (!response.ok) {
       let detail = 'HTTP ' + response.status;
@@ -82,8 +83,31 @@
     if (state.quiet >= 1.5 || duration >= 59) finishCapture();
   }
   async function prepare(text) {
-    const response = await post('/voice/synthesize', {text});
-    return state.context.decodeAudioData(await response.arrayBuffer());
+    const language = document.documentElement.dataset.language || 'en';
+    try {
+      const response = await post('/voice/synthesize', {text, language});
+      return state.context.decodeAudioData(await response.arrayBuffer());
+    } catch (error) {
+      if (error.message === 'tts_language_unsupported') {
+        return {browserSpeech:true, text, language:document.documentElement.lang || language};
+      }
+      throw error;
+    }
+  }
+  function browserSpeak(text, language) {
+    if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) {
+      return Promise.reject(new Error(t('tts_not_available')));
+    }
+    return new Promise((resolve, reject) => {
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = language;
+      utterance.onend = resolve;
+      utterance.onerror = event => {
+        if (['canceled','interrupted'].includes(event.error)) resolve();
+        else reject(new Error(t('tts_not_available')));
+      };
+      window.speechSynthesis.speak(utterance);
+    });
   }
   function prefetch() {
     if (!state.enabled || !state.playing || state.next || !state.queue.length) return;
@@ -102,12 +126,16 @@
         const audio = pending?.text === text ? await pending.promise : await prepare(text);
         prefetch();
         if (generation !== state.generation || !state.enabled) break;
-        await new Promise(resolve => {
-          const source = state.context.createBufferSource(); state.source = source;
-          source.buffer = audio; source.connect(state.context.destination);
-          source.onended = () => { if (state.source === source) state.source = null; resolve(); };
-          source.start();
-        });
+        if (audio?.browserSpeech) {
+          await browserSpeak(audio.text, audio.language);
+        } else {
+          await new Promise(resolve => {
+            const source = state.context.createBufferSource(); state.source = source;
+            source.buffer = audio; source.connect(state.context.destination);
+            source.onended = () => { if (state.source === source) state.source = null; resolve(); };
+            source.start();
+          });
+        }
       }
     } catch (error) { if (generation === state.generation) status(t('voice_synthesis_error').replace('{error}', error.message)); }
     finally {
