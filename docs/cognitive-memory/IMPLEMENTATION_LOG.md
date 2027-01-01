@@ -1,3 +1,13 @@
+## 2027-01-02 — CI follow-up — Windows SQLite test cleanup
+
+**Finding:** GitHub Actions run 53211935153 passed JavaScript syntax and Ruff, then failed one test: `test_schema_initialization_is_idempotent`. The test used `with sqlite_connection`, which commits/rolls back but does not close the connection. Windows therefore refused to remove the temporary SQLite file.
+
+**Fix:** The test now uses the cognitive store's `_session()` context manager, which closes the connection deterministically. This is a test resource-lifecycle fix; production behavior is unchanged.
+
+**Validation:** Awaiting the next Windows CI run.
+
+---
+
 ## 2027-01-02 — IMPL-007 — Atomic dialogue suggestion review
 
 **Статус:** Реализация внесена; локальные проверки/CI текущего head ещё не подтверждены.
