@@ -239,6 +239,7 @@ def claim_task(store, task_id, agent_id, *, lease_seconds=60, now=None):
     expired = False
     with store._session() as db:
         _initialize(db)
+        db.execute("BEGIN IMMEDIATE")
         task = db.execute(
             "SELECT status FROM tasks WHERE id=? AND owner_id IS ?",
             (task_id, store.owner_id),
@@ -364,7 +365,7 @@ def release_task(store, task_id, agent_id, lease_token, *, status="blocked", now
             (status, store._now(), store._now() if status == "completed" else None,
              task_id, store.owner_id),
         )
-        if status == "blocked":
+        if status != "completed":
             db.execute(
                 "UPDATE task_steps SET status='blocked' "
                 "WHERE task_id=? AND status='running'",
@@ -386,6 +387,7 @@ def recover_expired_leases(store, *, now=None, limit=100):
     recovered = []
     with store._session() as db:
         _initialize(db)
+        db.execute("BEGIN IMMEDIATE")
         rows = db.execute(
             "SELECT task_id, agent_id, expires_at FROM task_leases "
             "WHERE owner_id IS ? AND expires_at<=? ORDER BY expires_at LIMIT ?",
