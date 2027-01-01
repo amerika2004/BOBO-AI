@@ -1534,6 +1534,10 @@ def make_handler(
                                 max_rounds=coding.CODING_TOOL_ROUNDS,
                                 conversation_id=conversation_id,
                             )
+                            tool_events.append(coding.review_engineering_task(
+                                lambda: model_router.provider("reviewer").client,
+                                payload["message"], reply, tool_events,
+                            ))
                     except OllamaError as exc:
                         try:
                             task_execution.finish_engineering_task(
@@ -1674,6 +1678,17 @@ def make_handler(
                             emit({"type": "tool", "event": value})
                         elif kind == "done":
                             reply, tool_events = value
+                    emit({"type": "status", "text": "Выполняю независимую проверку изменений"})
+                    review_event = coding.review_engineering_task(
+                        lambda: model_router.provider("reviewer").client,
+                        message, reply, tool_events,
+                    )
+                    tool_events.append(review_event)
+                    task_execution.record_engineering_progress(
+                        self.user_memory, engineering_task.id, reply, tool_events,
+                        agent_id=engineering_agent_id, lease_token=engineering_lease_token,
+                    )
+                    emit({"type": "tool", "event": review_event})
                 task_execution.finish_engineering_task(
                     self.user_memory, engineering_task.id, reply, tool_events,
                     agent_id=engineering_agent_id, lease_token=engineering_lease_token,
