@@ -125,9 +125,9 @@ class ToolRegistry:
         extension = self._extensions.get(name)
         if extension is not None:
             extension_arguments = dict(arguments)
-            if name == "prepare_file_edit":
+            if name in {"prepare_file_edit", "prepare_file_create"}:
                 if not self.owner_id:
-                    raise ValueError("File edit requires an authenticated owner")
+                    raise ValueError("File operation requires an authenticated owner")
                 extension_arguments["_owner_id"] = self.owner_id
             return extension[1](extension_arguments)
         if name == "system_status" and not arguments:
