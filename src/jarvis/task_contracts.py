@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import re
+from urllib.parse import urlsplit
 from dataclasses import dataclass
 
 CONTRACT_SCHEMA_VERSION = 1
@@ -182,6 +183,11 @@ class TaskEvidence:
         kind = payload["kind"]
         if not isinstance(kind, str) or kind not in {"url", "file", "command", "test", "note"}:
             raise ValueError("Invalid task evidence kind")
+        uri = _text(payload["uri"], "uri", maximum=2000)
+        if kind == "url":
+            parsed_uri = urlsplit(uri)
+            if parsed_uri.scheme not in {"http", "https"} or not parsed_uri.netloc:
+                raise ValueError("URL evidence must use an absolute HTTP(S) URL")
         content_hash = payload.get("content_hash")
         if content_hash is not None and (
             not isinstance(content_hash, str) or not re.fullmatch(r"[0-9a-f]{64}", content_hash)
@@ -205,7 +211,7 @@ class TaskEvidence:
             task_id=_text(payload["task_id"], "task_id", maximum=128),
             agent_id=_text(payload["agent_id"], "agent_id", maximum=128),
             kind=kind,
-            uri=_text(payload["uri"], "uri", maximum=2000),
+            uri=uri,
             title=_text(payload.get("title", ""), "title", minimum=0, maximum=500),
             content_hash=content_hash,
             source_revision=source_revision,
