@@ -36,6 +36,51 @@ class PlanningTests(unittest.TestCase):
             self.assertTrue(all(record["result"].status == "success"
                                 for record in agent_results))
 
+    def test_legacy_persisted_plan_keeps_sequential_handoffs(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = MemoryStore(Path(directory) / "tasks.sqlite3", owner_id="one")
+            task = store.create_task("Legacy sequential plan")
+            plan = planning.TaskPlan.from_dict({
+                "schema_version": 1,
+                "goal": "Legacy sequential plan",
+                "steps": [
+                    {"kind": "write", "instruction": "First step", "depends_on": []},
+                    {"kind": "write", "instruction": "Second step", "depends_on": [0]},
+                ],
+            })
+            task_execution.set_plan(store, task.id, plan)
+            legacy_payload = json.dumps({
+                "schema_version": 1,
+                "goal": "Legacy sequential plan",
+                "steps": [
+                    {"kind": "write", "instruction": "First step"},
+                    {"kind": "write", "instruction": "Second step"},
+                ],
+            })
+            with store._session() as db:
+                db.execute(
+                    "UPDATE task_plans SET payload=? WHERE task_id=?",
+                    (legacy_payload, task.id),
+                )
+                for position, instruction in enumerate(("First step", "Second step")):
+                    db.execute(
+                        "UPDATE task_steps SET instruction=? WHERE task_id=? AND position=?",
+                        (
+                            json.dumps({
+                                "schema_version": 1,
+                                "step": {"kind": "write", "instruction": instruction},
+                            }),
+                            task.id,
+                            position,
+                        ),
+                    )
+            client = Mock()
+            client.chat.side_effect = ["LEGACY_FIRST", "LEGACY_SECOND"]
+            planning.execute_plan(store, task.id, client, Mock())
+            second_context = client.chat.call_args_list[1].args[0][1]["content"]
+            self.assertIn("LEGACY_FIRST", second_context)
+            self.assertEqual(json.loads(second_context)["step"]["depends_on"], [0])
+
     def test_agent_receives_only_declared_verified_dependencies(self):
         with tempfile.TemporaryDirectory() as directory:
             store = MemoryStore(Path(directory) / "tasks.sqlite3", owner_id="one")
