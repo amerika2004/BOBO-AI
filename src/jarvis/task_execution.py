@@ -371,8 +371,8 @@ def get_task_lease(store, task_id, *, now=None):
 
 def release_task(store, task_id, agent_id, lease_token, *, status="blocked", now=None):
     """Release a live lease and leave the task in a safe, explicit state."""
-    if status not in {"pending", "blocked", "completed"}:
-        raise ValueError("release status must be pending, blocked, or completed")
+    if status not in {"blocked", "completed"}:
+        raise ValueError("release status must be blocked or completed")
     if not isinstance(agent_id, str) or not agent_id.strip():
         raise ValueError("agent_id is required")
     if not isinstance(lease_token, str) or not lease_token:
