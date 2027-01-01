@@ -344,6 +344,8 @@
       search_no_snippet:"Поисковик не предоставил краткое описание.",
       loading_project_index:"Индексирую файлы…",
       system_default_option:"системное по умолчанию",
+      chat_delete_failed:"Не удалось удалить чат: {error}",
+      vector_progress:"Векторы: {embedded}/{total}",
       title_device:'Устройство', title_learning:'Обучение', title_vision:'Зрение'
     },
     en: {
@@ -689,6 +691,8 @@
       search_no_snippet:"The search provider did not return a summary.",
       loading_project_index:"Indexing files…",
       system_default_option:"system default",
+      chat_delete_failed:"Could not delete chat: {error}",
+      vector_progress:"Vectors: {embedded}/{total}",
       title_device:'Device', title_learning:'Learning', title_vision:'Vision'
     },
     ka: {
@@ -1035,6 +1039,8 @@
       search_no_snippet:"საძიებო სისტემამ მოკლე აღწერა არ დააბრუნა.",
       loading_project_index:"ფაილების ინდექსირება…",
       system_default_option:"სისტემური ნაგულისხმევი",
+      chat_delete_failed:"ჩატის წაშლა ვერ მოხერხდა: {error}",
+      vector_progress:"ვექტორები: {embedded}/{total}",
       title_device:'მოწყობილობა', title_learning:'სწავლა', title_vision:'ხედვა'
     }
   };
