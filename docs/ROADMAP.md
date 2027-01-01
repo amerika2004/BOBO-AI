@@ -26,6 +26,11 @@
 
 Критерий завершения: многошаговая задача переживает остановку процесса; система различает подтверждённые, незавершённые и требующие проверки шаги, сохраняет проверяемые evidence/artifact/test records и продолжает только после проверки критериев шага. UI показывает состояние, прогресс и доказательства без раскрытия секретов/fencing tokens.
 
+
+### Task Evidence / Artifact lifecycle — 2027-01-01
+
+В ветке feat/task-evidence-artifacts-current связаны AgentResult, TaskEvidence и TaskArtifact с persisted step lifecycle: исследовательские источники получают URL/title/content hash, результаты шагов сохраняются в content-addressed Markdown artifacts, metadata коммитится атомарно с завершением шага. Добавлены owner-scoped API metadata/download, integrity checks и UI для просмотра источников и скачивания artifacts. Осталось: регистрировать реальные изменённые project files/diffs, привязывать evidence к repository revision/blob hash/line ranges, сохранять точные test commands/exit codes/duration/output, а также проверить browser E2E на локальном экземпляре.
+
 ## P1 — Качество инженерных изменений
 
 - Типизированные роли Architect, Researcher, Coder, Test Executor, Reviewer и Debugger.
