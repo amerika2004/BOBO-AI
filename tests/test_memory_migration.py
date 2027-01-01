@@ -113,9 +113,11 @@ class MemoryMigrationDryRunTests(unittest.TestCase):
             self.assertEqual(json.loads(output.getvalue())["writes_performed"], 0)
 
     def test_missing_database_is_rejected(self):
-        with tempfile.TemporaryDirectory() as directory:
-            with self.assertRaises(MemoryMigrationError):
-                inspect_legacy_database(Path(directory) / "missing.sqlite3")
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            self.assertRaises(MemoryMigrationError),
+        ):
+            inspect_legacy_database(Path(directory) / "missing.sqlite3")
 
 
 if __name__ == "__main__":
