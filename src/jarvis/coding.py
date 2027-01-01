@@ -49,6 +49,26 @@ _QUALITY_MARKERS = (
     "fix bug", "write tests", "test suite", "security vulnerability",
 )
 
+_CODE_ACTIONS = (
+    "создай", "создать", "сделай", "сделать", "напиши", "написать",
+    "сгенерируй", "сгенерировать", "построй", "построить", "реализуй",
+    "реализовать", "добавь", "добавить", "исправь", "исправить",
+    "create", "build", "write", "implement", "generate", "add", "fix",
+)
+_CODE_ARTIFACTS = (
+    "код", "функци", "скрипт", "программ", "python", "html", "css",
+    "javascript", "typescript", "страниц", "веб-прилож", "сайт",
+    "модул", "класс", "endpoint", "api", "компонент", "бот",
+    "приложен", "репозитор", "тест", "component", "website", "web app",
+)
+
+
+def _is_code_change_request(normalized: str) -> bool:
+    """Recognize short code-generation requests that keyword-only routing misses."""
+    has_action = any(marker in normalized for marker in _CODE_ACTIONS)
+    has_artifact = any(marker in normalized for marker in _CODE_ARTIFACTS)
+    return has_action and has_artifact
+
 
 def requested_mode(options):
     return options.get("mode", "auto") if isinstance(options, dict) else "auto"
@@ -70,7 +90,10 @@ def route_for(message, mode="auto"):
     marker = next((item for item in _QUALITY_MARKERS if item in normalized), None)
     if marker:
         return {"role": "coding", "tier": "quality", "mode": mode,
-                "reason": f"Обнаружена сложная задача: {marker}."}
+                "reason": f"Обнаружена инженерная задача: {marker}."}
+    if _is_code_change_request(normalized):
+        return {"role": "coding", "tier": "quality", "mode": mode,
+                "reason": "Запрошено создание или изменение программного артефакта."}
     if len(message) > 1000 or message.count("\n") >= 5:
         return {"role": "coding", "tier": "quality", "mode": mode,
                 "reason": "Большой объём запроса требует более сильной модели."}
@@ -158,7 +181,10 @@ def context(query, plugins, *, project_root=None, project=None, data_dir=None, r
 
 
 CODING_PROMPT = (
-    "\nРежим программирования BoboAI. Модель выбрана маршрутизатором по сложности задачи. "
+    "\nРежим программирования BoboAI. При изменениях кода приоритет — максимально качественный "
+    "проверенный результат за минимальное практическое время; не жертвуй качеством ради меньшего "
+    "числа генераций, токенов или вызовов инструментов. Используй сильнейшую назначенную модель "
+    "и достаточный контекст. Модель выбрана маршрутизатором по сложности задачи. "
     "Сразу выполняй поставленную задачу и отвечай по существу. Не начинай ответ с приветствия, "
     "не представляйся и не проси пользователя повторить уже сформулированную задачу. "
     "Если вопрос касается архитектуры или исходного кода проекта, используй доступные инструменты "
