@@ -455,6 +455,12 @@
     if (name === 'shared') window.boboCommunity?.load();
     window.boboDevice?.view(name);
   }
+  document.addEventListener('boboai:language-changed', () => {
+    if (!busy && !$('chat-view').hidden) render();
+    if (!$('memory-view').hidden) loadMemories();
+    if (!$('tasks-view').hidden) { loadTasks(); loadTaskMonitor(); }
+    if (!$('learning-view').hidden) loadLearning();
+  });
   document.querySelectorAll('[data-view]').forEach(button => button.onclick = () => showView(button.dataset.view));
   $('top-profile').onclick = () => $('open-settings').click();
   function closeSidebar() {
