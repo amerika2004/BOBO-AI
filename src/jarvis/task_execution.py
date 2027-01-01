@@ -46,7 +46,7 @@ def resolve_step(store, task_id, position, *, completed, result=None):
     with store._session() as db:
         changed = db.execute(
             "UPDATE task_steps SET status=?, result=? WHERE task_id=? AND position=? "
-            "AND status IN ('running', 'blocked')",
+            "AND status='blocked'",
             ("completed" if completed else "pending", encoded, task_id, position),
         )
         if changed.rowcount != 1:
@@ -77,8 +77,13 @@ def run_next(store, task_id, execute, verify):
                        (task_id, step["position"]))
         raise
     with store._session() as db:
-        db.execute("UPDATE task_steps SET status='completed', result=? WHERE task_id=? AND position=?",
-                   (encoded, task_id, step["position"]))
+        changed = db.execute(
+            "UPDATE task_steps SET status='completed', result=? "
+            "WHERE task_id=? AND position=? AND status='running'",
+            (encoded, task_id, step["position"]),
+        )
+        if changed.rowcount != 1:
+            raise ValueError("Step state changed before completion")
     return True
 
 def begin_engineering_task(store, conversation_id, message, project=None):
