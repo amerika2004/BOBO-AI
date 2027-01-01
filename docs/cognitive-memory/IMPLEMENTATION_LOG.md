@@ -270,3 +270,16 @@
 **Проверки:** CI run #597 успешно завершился на предшествующем head 802eb3f4, до RET-002. Для новых изменений CI ещё не запускался; локальный Windows gate не запускался. PASS для текущего head не заявляется.
 
 **Следующий шаг:** проверить текущий head на Windows CI, исправить lint/test regressions, затем реализовать audited validity updates и dense+sparse retrieval baseline.
+
+
+## 2027-01-02 — RET-003 — Audited validity updates
+
+**Статус:** реализация и regression tests добавлены; CI для актуального head ожидается.
+
+**Изменения:**
+- Вынесена общая UTC-нормализация validity boundaries с timezone-aware ISO-8601 validation.
+- Добавлен set_candidate_validity(): owner-scoped transactional update для draft/active promoted candidates с обязательной причиной и audit event.
+- Отклонённые и superseded candidates не могут быть изменены через этот путь; invalid interval не записывается.
+- Добавлены тесты на изменение active retrieval, owner isolation, terminal lifecycle protection, invalid intervals и audit-chain integrity.
+
+**Проверки:** CI run #618 проверяет head 00e31d49 (до RET-003); его результат ещё не завершён. Текущий head 8be1adea не имеет подтверждённого CI результата. Локальный Windows gate не запускался.
