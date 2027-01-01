@@ -265,12 +265,16 @@ class AgentContext:
         ):
             raise ValueError("Agent context contains an unrelated dependency result")
         positions = [result.step_position for result in results]
-        if positions != list(step.depends_on) or any(
-            dependency >= position for dependency in step.depends_on
+        if any(dependency >= position for dependency in step.depends_on):
+            raise ValueError("Agent context contains invalid dependency positions")
+        if len(positions) != len(set(positions)) or any(
+            dependency not in step.depends_on for dependency in positions
         ):
             raise ValueError("Agent context contains invalid dependency positions")
         if set(positions) != set(step.depends_on):
             raise ValueError("Agent context is missing a dependency result")
+        if positions != list(step.depends_on):
+            raise ValueError("Agent context dependency results are out of order")
         return cls(
             task_id=_text(payload["task_id"], "task_id", maximum=128),
             goal=_text(payload["goal"], "goal"),
