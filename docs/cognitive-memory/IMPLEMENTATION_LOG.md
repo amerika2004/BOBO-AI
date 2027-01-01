@@ -354,3 +354,13 @@
 - cognitive_memory_context() now uses this read-only initialization mode, so legacy databases are not modified merely because a chat context is assembled.
 - Added a regression test proving that calling cognitive recall does not create cognitive tables in a legacy-only database.
 - Worker/explicit store initialization continues to own schema migration and FTS backfill.
+
+
+## 2027-01-02 — GOV-003 — Project-scoped cognitive memory
+
+- Cognitive schema поднята до v4; добавлена nullable project колонка и индекс owner/state/project/validity. Миграция v3→v4 идемпотентна и сохраняет существующие записи как global (project=NULL).
+- create_candidate() принимает project scope; повторное использование ID с другим project отклоняется. Полный candidate snapshot включает project, поэтому прежнее evaluation evidence не может быть повторно использовано после изменения scope.
+- retrieve_promoted() фильтрует owner, promoted state, project scope и temporal validity до ранжирования. В контексте проекта доступны global и записи этого проекта; записи других проектов исключены. Graph expansion соблюдает тот же scope.
+- supersede_candidate() не позволяет кандидату из одного проекта supersede запись другого проекта, чтобы не скрывать глобальные/чужие по scope знания.
+- Chat context передаёт активный project в cognitive retrieval; Learning UI показывает project/global scope.
+- Добавлены миграционные, retrieval, idempotency, supersession и chat-context tests.
