@@ -7,6 +7,7 @@
   projectInput.addEventListener('input', () => localStorage.setItem('boboai.newChatProject', projectInput.value));
   let threads = readThreads(), activeId = localStorage.getItem('jarvis.chat.active') || '';
   let busy = false;
+  let taskMonitorTimer = null, taskMonitorRequest = 0;
   let currentUser = null, authWaiter = null, authPromise = null, registrationRequired = false;
   const enterSend = true;
   $('enter-send').checked = enterSend;
@@ -431,7 +432,14 @@
     $('chat-project').hidden = $('chat-project').previousElementSibling.hidden = name !== 'chat';
     $('view-title').textContent = ({chat:'Чат', memory:'Память', shared:'Общие знания', tasks:'Задачи', research:'Исследование', device:'Устройство', learning:'Обучение', vision:'Зрение'})[name] || name;
     if (name === 'memory') { loadMemories(); }
-    if (name === 'tasks') loadTasks();
+    if (taskMonitorTimer) { clearInterval(taskMonitorTimer); taskMonitorTimer = null; }
+    if (name === 'tasks') {
+      loadTasks();
+      loadTaskMonitor();
+      taskMonitorTimer = setInterval(() => {
+        if (!document.getElementById('tasks-view').hidden) loadTaskMonitor();
+      }, 5000);
+    }
     if (name === 'learning') loadLearning();
     if (name === 'shared') window.boboCommunity?.load();
     window.boboDevice?.view(name);
@@ -558,6 +566,76 @@
       }
     } catch (error) { $('task-error').textContent = error.message; }
   }
+
+  async function loadTaskMonitor() {
+    const request = ++taskMonitorRequest;
+    const statusNode = $('task-monitor-status'), itemsNode = $('task-monitor-items');
+    statusNode.textContent = 'Обновляю состояние инженерных задач…';
+    try {
+      const data = await api('/tasks?limit=100');
+      const active = data.items.filter(item => ['running', 'blocked'].includes(item.status));
+      const snapshots = await Promise.all(active.map(async item => {
+        const taskPath = '/tasks/' + encodeURIComponent(item.id);
+        const [leaseData, stepData] = await Promise.all([
+          api(taskPath + '/lease'), api(taskPath + '/steps')
+        ]);
+        return {item, lease:leaseData.lease, steps:stepData.items};
+      }));
+      if (request !== taskMonitorRequest) return;
+      itemsNode.replaceChildren();
+      if (!snapshots.length) {
+        const empty = document.createElement('p');
+        empty.className = 'task-monitor-empty';
+        empty.textContent = 'Нет активных или заблокированных инженерных задач.';
+        itemsNode.append(empty);
+      }
+      for (const snapshot of snapshots) {
+        const {item, lease, steps} = snapshot;
+        const card = document.createElement('article'); card.className = 'task-monitor-card';
+        const heading = document.createElement('div'); heading.className = 'task-monitor-card-heading';
+        const title = document.createElement('strong'); title.textContent = item.title;
+        const badge = document.createElement('span');
+        badge.className = 'task-monitor-state ' + (item.status === 'running' ? 'is-running' : 'is-blocked');
+        badge.textContent = item.status === 'running' ? 'Выполняется' : 'Заблокирована';
+        heading.append(title, badge);
+        const completed = steps.filter(step => step.status === 'completed').length;
+        const progress = document.createElement('p'); progress.className = 'task-monitor-progress';
+        progress.textContent = `Шаги: ${completed} из ${steps.length} завершено`;
+        const leaseInfo = document.createElement('p'); leaseInfo.className = 'task-monitor-lease';
+        if (lease?.expired) {
+          leaseInfo.textContent = 'Аренда истекла — задаче требуется проверка перед повторным запуском.';
+        } else if (lease) {
+          const heartbeat = new Date(lease.heartbeat_at * 1000).toLocaleString();
+          const expires = new Date(lease.expires_at * 1000).toLocaleString();
+          leaseInfo.textContent = `Агент: ${lease.agent_id} · Heartbeat: ${heartbeat} · Истекает: ${expires}`;
+        } else {
+          leaseInfo.textContent = 'Активная аренда не найдена. Проверьте состояние задачи перед продолжением.';
+        }
+        card.append(heading, progress, leaseInfo);
+        if (steps.length) {
+          const list = document.createElement('ol'); list.className = 'task-monitor-steps';
+          for (const step of steps) {
+            const row = document.createElement('li');
+            const state = document.createElement('span'); state.className = 'task-monitor-step-state';
+            state.textContent = ({pending:'Ожидает', running:'Выполняется', completed:'Готово', blocked:'Требует проверки'})[step.status] || step.status;
+            const instruction = document.createElement('span'); instruction.textContent = step.instruction;
+            row.append(state, instruction); list.append(row);
+          }
+          card.append(list);
+        } else {
+          const note = document.createElement('p'); note.className = 'task-monitor-empty';
+          note.textContent = 'Сохранённые шаги плана отсутствуют.';
+          card.append(note);
+        }
+        itemsNode.append(card);
+      }
+      statusNode.textContent = `Обновлено: ${new Date().toLocaleTimeString()} · автообновление каждые 5 секунд`;
+    } catch (error) {
+      if (request !== taskMonitorRequest) return;
+      statusNode.textContent = 'Не удалось получить состояние задач: ' + error.message;
+    }
+  }
+  $('task-monitor-refresh').onclick = () => loadTaskMonitor();
   $('task-form').onsubmit = async event => {
     event.preventDefault(); $('task-error').textContent = '';
     try { await api('/tasks', 'POST', {title:$('task-title').value.trim(), description:$('task-description').value.trim(), project:$('task-project').value.trim() || null}); event.target.reset(); await loadTasks(); } catch (error) { $('task-error').textContent = error.message; }
