@@ -18,7 +18,7 @@
 
 ## Первые изменения новой реализации (ветка cognitive-memory-modernization)
 
-- Добавлен `src/jarvis/memory/cognitive.py`: отдельная owner-scoped schema v4 для эпизодов, кандидатов, связей и hash-chained audit; v2 добавляет DB trigger для проверки связей, v3 — temporal validity (`valid_from`/`valid_until`), v4 — project scope; upgrade с v1/v2/v3 идемпотентен.
+- Добавлен `src/jarvis/memory/cognitive.py`: отдельная owner-scoped schema v5 для эпизодов, кандидатов, связей и hash-chained audit; v2 добавляет DB trigger для проверки связей, v3 — temporal validity (`valid_from`/`valid_until`), v4 — project scope, v5 — causal episode links; upgrade с v1/v2/v3/v4 идемпотентен.
 - Promotion теперь принимает только ID persisted evaluation artifact, проверяет его digest/owner/candidate binding и три passing gate в одной транзакции. Artifact привязан к canonical snapshot полей candidate (kind/title/content/provenance/confidence/validity); любое изменение snapshot делает доказательство недействительным. Добавлен Ollama reviewer adapter, который требует отдельную модель и fail-closed отклоняет отсутствие distinct reviewer; structured rationale/risks сохраняются внутри хешированного evaluation artifact. Production orchestration и operational policy ещё требуют завершения.
 - Capture требует непустую provenance и ISO-8601 timestamp с timezone; JSON serialization запрещает NaN/Infinity. Повторный ID с изменённым содержимым или другим owner отклоняется.
 - Добавлены транзакционные reject и supersede переходы с audit events; supersede связывает новую promoted запись с предыдущей через relation `supersedes`.
