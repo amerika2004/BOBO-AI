@@ -25,7 +25,9 @@ def project_location(root, name):
     return None
 
 
-def cognitive_memory_context(store, query, budget=700, *, project=None):
+def cognitive_memory_context(
+    store, query, budget=700, *, project=None, embedding_client=None
+):
     """Format a small, owner-scoped slice of promoted cognitive memory."""
     if not isinstance(budget, int) or isinstance(budget, bool) or budget < 200:
         return ""
@@ -36,7 +38,9 @@ def cognitive_memory_context(store, query, budget=700, *, project=None):
         from jarvis.memory.cognitive import CognitiveMemory
 
         memory = CognitiveMemory(store.path, owner_id=owner_id, initialize=False)
-        items = memory.retrieve_promoted(query, limit=5, project=project)
+        items = memory.retrieve_promoted(
+            query, limit=5, project=project, embedding_client=embedding_client,
+        )
     except (OSError, ValueError, sqlite3.Error):
         return ""
     header = (
@@ -76,7 +80,8 @@ def chat_context(store, query, conversation_id, client=None, *, embedding_client
     retrieval_client = embedding_client if embedding_client is not None else client
     context = (memory_context(store, query, client=retrieval_client, project=project)
                + style_context(store) + shared_context(store, query)
-               + cognitive_memory_context(store, query, project=project))
+               + cognitive_memory_context(
+                   store, query, project=project, embedding_client=retrieval_client))
     location = project_location(project_root, project) if project_root is not None else None
     if location is not None:
         from jarvis.memory.project_index import source_context
