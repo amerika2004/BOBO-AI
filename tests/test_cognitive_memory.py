@@ -210,7 +210,7 @@ class CognitiveMemoryTests(unittest.TestCase):
                 content="Different content", provenance={"source": "test"},
             )
 
-    def test_schema_upgrades_v1_to_v2_idempotently(self):
+    def test_schema_upgrades_v1_to_v4_idempotently(self):
         with self.memory._session() as db:
             db.execute("DROP TRIGGER trg_cognitive_links_validate_insert")
             db.execute("DELETE FROM cognitive_schema WHERE version >= 2")
@@ -226,15 +226,58 @@ class CognitiveMemoryTests(unittest.TestCase):
                 "SELECT 1 FROM sqlite_master WHERE type='trigger' "
                 "AND name='trg_cognitive_links_validate_insert'"
             ).fetchone()
-        self.assertEqual(versions, [1, 2, 3])
+        self.assertEqual(versions, [1, 2, 3, 4])
         self.assertIsNotNone(trigger)
 
     def test_schema_initialization_is_idempotent(self):
         CognitiveMemory(self.path, owner_id="alice")
         with self.memory._session() as db:
             versions = db.execute("SELECT version FROM cognitive_schema").fetchall()
-        self.assertEqual([row[0] for row in versions], [1, 2, 3])
+        self.assertEqual([row[0] for row in versions], [1, 2, 3, 4])
 
+
+    def test_project_scope_includes_global_and_matching_candidates_only(self):
+        candidates = (
+            ("global", None),
+            ("alpha", "Project Alpha"),
+            ("beta", "Project Beta"),
+        )
+        for candidate_id, project in candidates:
+            self.memory.create_candidate(
+                candidate_id, kind="semantic_fact", title="Database cache policy",
+                content="Use a bounded database cache for safe retrieval.",
+                provenance={"source": "test"}, project=project,
+            )
+            self._promote(candidate_id)
+        alpha_results = self.memory.retrieve_promoted(
+            "database cache", project="Project Alpha",
+        )
+        self.assertEqual(
+            {item["id"] for item in alpha_results}, {"global", "alpha"}
+        )
+        beta_results = self.memory.retrieve_promoted(
+            "database cache", project="Project Beta",
+        )
+        self.assertEqual(
+            {item["id"] for item in beta_results}, {"global", "beta"}
+        )
+        all_results = self.memory.retrieve_promoted("database cache")
+        self.assertEqual(
+            {item["id"] for item in all_results}, {"global", "alpha", "beta"}
+        )
+
+    def test_candidate_idempotency_includes_project_scope(self):
+        self.memory.create_candidate(
+            "project-bound", kind="semantic_fact", title="Project fact",
+            content="Scoped fact.", provenance={"source": "test"},
+            project="Project Alpha",
+        )
+        with self.assertRaises(CognitiveMemoryError):
+            self.memory.create_candidate(
+                "project-bound", kind="semantic_fact", title="Project fact",
+                content="Scoped fact.", provenance={"source": "test"},
+                project="Project Beta",
+            )
 
     def test_retrieval_returns_only_active_promoted_candidates(self):
         self.memory.create_candidate(
