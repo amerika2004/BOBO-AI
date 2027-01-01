@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import math
 import time
 import uuid
 
@@ -204,8 +205,11 @@ def resolve_step(store, task_id, position, *, completed, result=None):
 def _lease_time(now=None):
     value = time.time() if now is None else now
     if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise ValueError("now must be a numeric Unix timestamp")
-    return float(value)
+        raise TypeError("now must be a numeric Unix timestamp")
+    timestamp = float(value)
+    if not math.isfinite(timestamp):
+        raise ValueError("now must be a finite Unix timestamp")
+    return timestamp
 
 
 def _validate_lease_request(agent_id, lease_seconds):
