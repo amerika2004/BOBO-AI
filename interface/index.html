@@ -227,24 +227,24 @@
         <p data-i18n="language_note">При автоматическом выборе BoboAI использует язык браузера/устройства. Выбор хранится в вашем профиле на сервере и не зависит от кеша сайта.</p>
       </details>
       <div id="developer-upgrade" hidden>
-        <label for="developer-upgrade-code">Код разработчика</label>
+        <label for="developer-upgrade-code" data-i18n="dev_code">Код разработчика</label>
         <input id="developer-upgrade-code" type="password" inputmode="numeric" autocomplete="off" pattern="[0-9]{6}" maxlength="6" placeholder="6 цифр">
-        <button id="activate-developer">Включить профиль разработчика</button>
+        <button id="activate-developer" data-i18n="activate_developer">Включить профиль разработчика</button>
         <small id="developer-upgrade-note"></small>
       </div>
       <details class="settings-disclosure" open><summary data-i18n="appearance">Внешний вид</summary>
-        <label>Тема <select id="pref-theme"><option value="dark">Тёмная</option><option value="light">Светлая</option><option value="system">Системная</option></select></label>
-        <label>Акцент <select id="pref-accent"><option value="blue">Голубой</option><option value="violet">Фиолетовый</option><option value="green">Зелёный</option></select></label>
-        <label>Плотность <select id="pref-density"><option value="comfortable">Обычная</option><option value="compact">Компактная</option></select></label>
+        <label><span data-i18n="theme_label">Тема</span> <select id="pref-theme"><option value="dark" data-i18n="dark">Тёмная</option><option value="light" data-i18n="light">Светлая</option><option value="system" data-i18n="system">Системная</option></select></label>
+        <label><span data-i18n="accent_label">Акцент</span> <select id="pref-accent"><option value="blue" data-i18n="blue">Голубой</option><option value="violet" data-i18n="violet">Фиолетовый</option><option value="green" data-i18n="green">Зелёный</option></select></label>
+        <label><span data-i18n="density_label">Плотность</span> <select id="pref-density"><option value="comfortable" data-i18n="comfortable">Обычная</option><option value="compact" data-i18n="compact">Компактная</option></select></label>
       </details>
       <details class="settings-disclosure"><summary data-i18n="dialogue">Диалог и ответы</summary>
         <label><span data-i18n="answer_detail">Подробность ответов</span> <select id="pref-answer_style"><option value="balanced">Обычная</option><option value="brief">Кратко</option><option value="detailed">Подробно</option></select></label>
       </details>
       <details class="settings-disclosure"><summary data-i18n="privacy">Конфиденциальность и общие знания</summary>
-        <label><input id="pref-shared_context" type="checkbox"> Использовать общие публикации в ответах</label>
-        <label><input id="pref-show_author" type="checkbox"> Предлагать имя профиля при публикации</label>
-        <p>Импорт создаёт личную копию. Удаление публикации не удаляет уже импортированные копии.</p>
-        <p>Личные чаты автоматически не публикуются. Перед публикацией можно изменить текст и подпись.</p>
+        <label><input id="pref-shared_context" type="checkbox"> <span data-i18n="shared_context">Использовать общие публикации в ответах</span></label>
+        <label><input id="pref-show_author" type="checkbox"> <span data-i18n="show_author">Предлагать имя профиля при публикации</span></label>
+        <p data-i18n="shared_note">Импорт создаёт личную копию. Удаление публикации не удаляет уже импортированные копии.</p>
+        <p data-i18n="personal_note">Личные чаты автоматически не публикуются. Перед публикацией можно изменить текст и подпись.</p>
       </details>
       <div class="setting-row"><div><strong data-i18n="model">Модель</strong><small id="model-name">Проверяю подключение…</small></div><button id="refresh-status" data-i18n="refresh">Обновить состояние</button></div>
       <div class="setting-row"><label for="voice-device"><strong data-i18n="input_device">Устройство ввода</strong><small id="voice-device-note">Выбор применяется после перезапуска голосового BoboAI</small></label><select id="voice-device"></select></div>
