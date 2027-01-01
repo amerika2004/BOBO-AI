@@ -2,11 +2,11 @@
 from __future__ import annotations
 
 import hashlib
-from contextlib import closing
 import json
 import sqlite3
 import tempfile
 import unittest
+from contextlib import closing
 from datetime import datetime, timedelta
 from pathlib import Path
 
