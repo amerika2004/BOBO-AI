@@ -43,7 +43,10 @@
       const name = document.createElement('span'); name.className = 'work-log-name';
       name.textContent = String(event.tool || 'Инструмент').replaceAll('_',' ');
       const status = document.createElement('small'); status.className = 'work-log-status';
-      status.textContent = event.status === 'completed' ? 'Готово' : event.status === 'failed' ? 'Ошибка' : String(event.status || 'Завершено');
+      status.textContent = event.status === 'completed' ? 'Готово'
+        : event.status === 'failed' ? 'Ошибка'
+        : event.status === 'deduplicated' ? 'Повтор предотвращён'
+        : String(event.status || 'Завершено');
       summary.append(icon, name, status); item.append(summary);
       let result = event.error ?? event.result;
       if (result?.confirmation_required) result = {path:result.path, status:'Ожидает подтверждения'};
