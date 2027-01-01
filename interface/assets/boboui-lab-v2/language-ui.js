@@ -92,8 +92,13 @@
     }
   };
   const supported = new Set(Object.keys(catalogs));
+  function deviceLanguages() {
+    const values = Array.isArray(navigator.languages) && navigator.languages.length
+      ? navigator.languages : [navigator.language || 'en'];
+    return values.filter(value => typeof value === 'string' && value.length <= 35).slice(0, 10);
+  }
   function deviceLanguage() {
-    return (Array.isArray(navigator.languages) && navigator.languages[0]) || navigator.language || 'en';
+    return resolve('device');
   }
   function resolve(preference) {
     if (supported.has(preference)) return preference;
