@@ -30,7 +30,8 @@
 - procedural candidate/active/retired lifecycle and version rollback.
 
 ### Retrieval
-- sparse, dense and graph candidate generation;
+- sparse FTS5/BM25, dense and graph candidate generation;
+- FTS5 initial backfill, insert/update/delete trigger synchronization, owner isolation and lexical fallback when FTS5 is unavailable;
 - promoted-only cognitive retrieval; owner isolation; draft/rejected/superseded exclusion;
 - one-hop graph expansion boundedness and relation allowlist;
 - retrieval trace includes score, matched terms, reason and graph provenance;
