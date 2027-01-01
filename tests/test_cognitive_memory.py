@@ -284,7 +284,7 @@ class CognitiveMemoryTests(unittest.TestCase):
             valid_until="2000-01-01T00:00:00Z",
         )
         for candidate_id in ("current", "future", "expired"):
-            self.memory.promote_candidate(candidate_id, evidence)
+            self._promote(candidate_id)
 
         results = self.memory.retrieve_promoted("deployment policy", graph_expansion=False)
         self.assertEqual([item["id"] for item in results], ["current"])
