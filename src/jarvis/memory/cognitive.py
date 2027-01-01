@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import json
 import sqlite3
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -52,8 +53,17 @@ class CognitiveMemory:
         db.execute("PRAGMA busy_timeout=10000")
         return db
 
+    @contextmanager
+    def _session(self):
+        db = self._connect()
+        try:
+            with db:
+                yield db
+        finally:
+            db.close()
+
     def _initialize(self) -> None:
-        with self._connect() as db:
+        with self._session() as db:
             db.executescript(
                 """
                 CREATE TABLE IF NOT EXISTS cognitive_schema (
@@ -159,7 +169,7 @@ class CognitiveMemory:
         if not isinstance(payload, dict) or not isinstance(provenance, dict):
             raise CognitiveMemoryError("payload and provenance must be objects")
         now = self._now()
-        with self._connect() as db:
+        with self._session() as db:
             db.execute(
                 "INSERT INTO cognitive_episodes(id,owner_id,session_id,task_id,event_type,"
                 "occurred_at,payload_json,outcome,provenance_json,trust,created_at) "
@@ -181,7 +191,7 @@ class CognitiveMemory:
         if not 0 <= confidence <= 1:
             raise CognitiveMemoryError("confidence must be between 0 and 1")
         now = self._now()
-        with self._connect() as db:
+        with self._session() as db:
             db.execute(
                 "INSERT INTO cognitive_candidates(id,owner_id,kind,title,content,state,"
                 "provenance_json,confidence,created_at,updated_at) "
@@ -206,7 +216,7 @@ class CognitiveMemory:
             "evidence_refs": list(evidence.evidence_refs),
             "evaluator": evidence.evaluator,
         }
-        with self._connect() as db:
+        with self._session() as db:
             db.execute("BEGIN IMMEDIATE")
             row = db.execute(
                 "SELECT state FROM cognitive_candidates WHERE id=? AND owner_id=?",
@@ -217,9 +227,15 @@ class CognitiveMemory:
             if row["state"] != "draft":
                 raise CognitiveMemoryError("only draft candidates can be promoted")
             db.execute(
-                "UPDATE cognitive_candidates SET state='promoted',validation_json=?,"
-                "promoted_at=?,updated_at=? WHERE id=? AND owner_id=? AND state='draft'",
-                (self._json(validation), now, now, candidate_id, self.owner_id),
+                "UPDATE cognitive_candidates SET state='validated',validation_json=?,updated_at=? "
+                "WHERE id=? AND owner_id=? AND state='draft'",
+                (self._json(validation), now, candidate_id, self.owner_id),
+            )
+            self._audit(db, "candidate.validated", candidate_id, validation, now)
+            db.execute(
+                "UPDATE cognitive_candidates SET state='promoted',promoted_at=?,updated_at=? "
+                "WHERE id=? AND owner_id=? AND state='validated'",
+                (now, now, candidate_id, self.owner_id),
             )
             self._audit(db, "candidate.promoted", candidate_id, validation, now)
         return {"id": candidate_id, "state": "promoted"}
@@ -227,7 +243,7 @@ class CognitiveMemory:
     def list_candidates(self, state: str | None = None) -> list[dict[str, Any]]:
         if state is not None and state not in CANDIDATE_STATES:
             raise CognitiveMemoryError("invalid candidate state")
-        with self._connect() as db:
+        with self._session() as db:
             rows = db.execute(
                 "SELECT id,kind,title,content,state,confidence,provenance_json,"
                 "validation_json,created_at,updated_at FROM cognitive_candidates "
@@ -237,7 +253,7 @@ class CognitiveMemory:
         return [dict(row) for row in rows]
 
     def verify_audit_chain(self) -> bool:
-        with self._connect() as db:
+        with self._session() as db:
             rows = db.execute(
                 "SELECT event,subject_id,details_json,previous_hash,event_hash,created_at "
                 "FROM cognitive_audit WHERE owner_id=? ORDER BY sequence",
