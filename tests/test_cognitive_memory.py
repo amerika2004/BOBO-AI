@@ -428,6 +428,16 @@ class CognitiveMemoryTests(unittest.TestCase):
         self.assertIn("sparse-hit", by_id)
         self.assertEqual(by_id["dense-only"]["retrieval_reason"], "dense")
         self.assertEqual(by_id["dense-only"]["dense_similarity"], 1.0)
+        self.memory.supersede_candidate(
+            "dense-only", "sparse-hit", reason="Replace older sparse candidate",
+        )
+        with self.memory._session() as db:
+            superseded_vector = db.execute(
+                "SELECT 1 FROM cognitive_candidate_vectors "
+                "WHERE owner_id=? AND candidate_id=?",
+                ("alice", "sparse-hit"),
+            ).fetchone()
+        self.assertIsNone(superseded_vector)
         self.memory.forget_candidate(
             "dense-only", reason="Remove vectorized candidate",
         )
