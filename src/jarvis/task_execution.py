@@ -299,6 +299,14 @@ def prepare_task_artifact(
     """Write an immutable content-addressed task artifact and return its typed reference."""
     if store.get_task(task_id) is None:
         raise ValueError("Task not found")
+    if not isinstance(agent_id, str) or not agent_id.strip() or len(agent_id) > 128:
+        raise ValueError("agent_id must contain 1 to 128 characters")
+    if type(step_position) is not int or step_position < 0:
+        raise ValueError("step_position must be a nonnegative integer")
+    if kind not in {"agent_output", "file", "diff", "test_report", "log"}:
+        raise ValueError("Invalid task artifact kind")
+    if not isinstance(media_type, str) or not media_type.strip() or len(media_type) > 120:
+        raise ValueError("media_type must contain 1 to 120 characters")
     if not isinstance(content, str) or not content.strip():
         raise ValueError("Artifact content must be a nonempty string")
     payload = content.encode("utf-8")
@@ -307,13 +315,24 @@ def prepare_task_artifact(
     digest = hashlib.sha256(payload).hexdigest()
     owner_key = hashlib.sha256(str(store.owner_id or "").encode("utf-8")).hexdigest()[:20]
     task_key = hashlib.sha256(task_id.encode("utf-8")).hexdigest()[:20]
-    root = (Path(store.path).expanduser().resolve().parent / "task_artifacts").resolve()
+    parent = Path(store.path).expanduser().resolve().parent
+    root_candidate = parent / "task_artifacts"
+    if root_candidate.is_symlink():
+        raise ValueError("Task artifact directory must not be a symbolic link")
+    root = root_candidate.resolve()
+    root.relative_to(parent)
     directory = (root / owner_key / task_key).resolve()
     directory.relative_to(root)
     directory.mkdir(parents=True, exist_ok=True)
     target = directory / f"step-{step_position:04d}-{digest}.md"
+    if target.is_symlink():
+        raise ValueError("Task artifact target must not be a symbolic link")
     created = False
-    if not target.exists():
+    if target.exists():
+        existing = target.read_bytes()
+        if len(existing) != len(payload) or hashlib.sha256(existing).hexdigest() != digest:
+            raise RuntimeError("Existing content-addressed artifact failed integrity verification")
+    else:
         temporary = directory / f".{digest}.{uuid.uuid4().hex}.tmp"
         try:
             temporary.write_bytes(payload)
