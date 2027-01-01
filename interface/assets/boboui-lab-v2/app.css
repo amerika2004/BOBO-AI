@@ -140,6 +140,15 @@ input[type=checkbox] { accent-color:var(--accent); width:1.1rem; height:1.1rem }
 .panel h1 { margin:0 0 1rem; font-size:clamp(1.6rem,3vw,2.2rem); letter-spacing:-.04em }
 .panel > p,.panel-item p { color:var(--soft) }
 
+.task-evidence-details { margin:.7rem 0 0; }
+.task-evidence-content { display:grid; gap:.8rem; padding:.2rem 1rem 1rem; }
+.task-evidence-step { display:grid; gap:.35rem; padding-top:.65rem; border-top:1px solid var(--line); min-width:0; }
+.task-evidence-step p { margin:0; overflow-wrap:anywhere; }
+.task-evidence-step ul { margin:.1rem 0 .2rem; padding-left:1.25rem; overflow-wrap:anywhere; }
+.task-evidence-step small { color:var(--muted); overflow-wrap:anywhere; }
+.task-evidence-step a { overflow-wrap:anywhere; }
+
+
 .task-monitor { margin:1rem 0 1.4rem; padding:1rem; border:1px solid var(--line); border-radius:var(--radius); background:var(--surface); }
 .task-monitor-heading,.task-monitor-card-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:1rem; }
 .task-monitor-heading h2 { margin:0; font-size:1.05rem; }
