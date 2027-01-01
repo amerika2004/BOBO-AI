@@ -838,10 +838,10 @@
       for (const item of data.items || []) {
         const existing = threads.find(thread => thread.conversationId === item.id);
         if (existing) {
-          if (existing.title === 'Диалог' && item.title) existing.title = item.title;
+          if ((existing.title === 'Диалог' || existing.title === t('conversation')) && item.title) existing.title = item.title;
           continue;
         }
-        threads.push({id:item.id, conversationId:item.id, title:item.title || 'Новый чат', updatedAt:item.updated_at || '', messages:null});
+        threads.push({id:item.id, conversationId:item.id, title:item.title || t('new_chat'), updatedAt:item.updated_at || '', messages:null});
       }
       threads.sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''));
       if (!current() && threads.length && !location.hash.startsWith('#chat=')) activeId = threads[0].id;
@@ -852,7 +852,7 @@
     try {
       await ensureAuth();
       if (location.hash.startsWith('#chat=')) await openChatFromUrl();
-      const [, data] = await Promise.all([loadRemoteHistory(), api('/health')]); $('connection').textContent = t('local_model_connected'); $('model-name').textContent = data.model || 'модель не определена';
+      const [, data] = await Promise.all([loadRemoteHistory(), api('/health')]); $('connection').textContent = t('local_model_connected'); $('model-name').textContent = data.model || t('model_unknown');
     } catch (error) { $('connection').textContent = error.message === 'Подключение отменено.' ? t('connection_failed') : t('api_unavailable'); }
   })();
 })();
