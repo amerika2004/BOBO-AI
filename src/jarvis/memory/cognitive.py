@@ -16,7 +16,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-SCHEMA_VERSION = 5
+SCHEMA_VERSION = 6
 CANDIDATE_STATES = {"draft", "validated", "promoted", "rejected", "superseded"}
 CANDIDATE_KINDS = {"semantic_fact", "preference", "constraint", "procedure"}
 
@@ -160,6 +160,16 @@ class CognitiveMemory:
                     created_at TEXT NOT NULL,
                     PRIMARY KEY(owner_id, source_id, target_id, relation)
                 );
+                CREATE TABLE IF NOT EXISTS cognitive_candidate_vectors (
+                    owner_id TEXT NOT NULL,
+                    candidate_id TEXT NOT NULL,
+                    model TEXT NOT NULL,
+                    fingerprint TEXT NOT NULL,
+                    vector_json TEXT NOT NULL,
+                    dimension INTEGER NOT NULL CHECK(dimension > 0),
+                    updated_at TEXT NOT NULL,
+                    PRIMARY KEY(owner_id,candidate_id,model)
+                );
                 CREATE TABLE IF NOT EXISTS cognitive_audit (
                     sequence INTEGER PRIMARY KEY AUTOINCREMENT,
                     owner_id TEXT NOT NULL,
@@ -278,6 +288,23 @@ class CognitiveMemory:
                 db.execute(
                     "INSERT INTO cognitive_schema(version, applied_at) VALUES (?, ?)",
                     (5, now),
+                )
+            if current < 6:
+                db.execute(
+                    "CREATE INDEX IF NOT EXISTS idx_cognitive_vectors_owner_model "
+                    "ON cognitive_candidate_vectors(owner_id,model,candidate_id)"
+                )
+                db.execute("""
+                    CREATE TRIGGER IF NOT EXISTS trg_cognitive_candidate_vectors_delete
+                    AFTER DELETE ON cognitive_candidates
+                    BEGIN
+                        DELETE FROM cognitive_candidate_vectors
+                        WHERE owner_id=old.owner_id AND candidate_id=old.id;
+                    END
+                """)
+                db.execute(
+                    "INSERT INTO cognitive_schema(version, applied_at) VALUES (?, ?)",
+                    (6, now),
                 )
             self._initialize_fts(db)
 
