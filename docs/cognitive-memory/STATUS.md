@@ -9,9 +9,9 @@
 |---|---|---|
 | Документационная структура и ТЗ | **ГОТОВО** | Пакет документации создан и связан из `docs/README.md` |
 | Этап 0: baseline-аудит памяти | **В ПРОЦЕССЕ** | Core, project index, часть UI, API routes и расширенный набор тестов просмотрены; полный lifecycle/security audit продолжается |
-| Этап 1: Memory Foundation | **В ПРОЦЕССЕ** | Episodes/candidates/links, owner scope, audit chain, promotion evidence; worker, owner-scoped read/reject API и базовая UI-панель с отклонением draft подключены |
+| Этап 1: Memory Foundation | **В ПРОЦЕССЕ** | Episodes/candidates/links, owner scope, audit chain, worker и read/reject API подключены; безопасный promotion пока не завершён |
 | Этап 2: Retrieval & Governance | **В ПРОЦЕССЕ** | Добавлен изолированный sparse retrieval promoted candidates с one-hop graph expansion, trace и temporal validity; нет dense fusion, chat integration и полного governance |
-| Этап 3: Consolidation & Scaffold Learning | **В ПРОЦЕССЕ** | Фоновый worker переведён на capture/staging-only: автопринятие отключено; реальный replay/evaluator pipeline ещё не реализован |
+| Этап 3: Consolidation & Scaffold Learning | **В ПРОЦЕССЕ** | Worker работает в capture/staging-only; добавлен отдельный candidate-bound replay artifact prototype, интеграция с promotion и production evaluator ещё не завершены |
 | Этап 4: Operations UI | **НЕ ГОТОВО** | Есть базовые Memory и Learning views; расширенные cognitive/observability panels отсутствуют в просмотренной разметке |
 | Этап 5: Sleep / Parameter Learning | **НЕ ГОТОВО** | Периодический consolidation worker есть; parameter-level learning не обнаружено |
 | Этап 6: Recursive Harness Improvement | **НЕ ГОТОВО** | Поздний этап после устойчивых regression/security gates |
@@ -19,7 +19,7 @@
 ## Первые изменения новой реализации (ветка cognitive-memory-modernization)
 
 - Добавлен `src/jarvis/memory/cognitive.py`: отдельная owner-scoped schema v3 для эпизодов, кандидатов, связей и hash-chained audit; v2 добавляет DB trigger для проверки связей, v3 — temporal validity (`valid_from`/`valid_until`); upgrade с v1/v2 идемпотентен.
-- Добавлены явные promotion gates: replay, regression, independent review и evidence references; каждый gate требует строгого boolean true, evidence refs уникальны. Недостаточные доказательства оставляют кандидат в draft; успешная проверка фиксирует validated и promoted переходы в транзакции.
+- В первой итерации promotion использовал caller-supplied booleans. Это признано недостаточной границей доверия: до интеграции persisted artifacts и проверки полного candidate hash promotion не должен считаться безопасным production-путём.
 - Capture требует непустую provenance и ISO-8601 timestamp с timezone; JSON serialization запрещает NaN/Infinity. Повторный ID с изменённым содержимым или другим owner отклоняется.
 - Добавлены транзакционные reject и supersede переходы с audit events; supersede связывает новую promoted запись с предыдущей через relation `supersedes`.
 - Добавлен `memory/migration.py`: read-only dry-run inventory legacy таблиц, owner/category counts и warnings; открытие БД только в `mode=ro` + `query_only=ON`, без миграционных записей. Добавлен CLI `python -m jarvis.memory.migration data/jarvis.sqlite3` и тесты неизменности файла/старых схем/JSON CLI.
@@ -41,7 +41,7 @@
 - Chat context ограничен бюджетом по символам (default 2400) и включает durable memories, community/style context и optional project source context.
 - `learning.py` создаёт source-backed candidates из web/task. Ручной accept требует confirmed=True и выполняется в транзакции.
 - `automatic_learning.py` запускается из API startup и повторяет consolidation примерно каждые 60 секунд. В текущей ветке worker больше не auto-accept: он только пишет task episodes и переносит pending knowledge/dialogue suggestions в draft candidates. Replay/regression/independent evaluator pipeline пока не реализован.
-- `suggestions.review_suggestion` сначала читает pending row, затем отдельно создаёт/обновляет memory и отдельно меняет status. Между этими операциями нет одной общей транзакции; нужно проверить race/double-accept и исправить с тестом.
+- `suggestions.review_suggestion` исправлена: pending/owner check, memory insert/update и status transition выполняются внутри `BEGIN IMMEDIATE`; добавлены конкурентные accept/reject regression tests.
 - UI-разметка содержит базовые Memory и Learning views, поиск/тип/архив, project index refresh и learning status filter. В просмотренной разметке нет Memory Explorer/Knowledge Graph/Retrieval Debugger/Audit/Consolidation dashboards.
 - API содержит routes для memory, suggestions, learning, archive, project index и task lifecycle. Важно пройти полный auth/scope path и все handlers, не ограничиваясь route inventory.
 
@@ -78,6 +78,6 @@
 
 ## Следующий этап
 
-Следующий этап: проверить новый retrieval на CI, затем добавить dense+sparse fusion и temporal validity с детерминированными тестами; после этого — evaluator/replay artifacts, forget propagation и HTTP/UI integration. Promotion остаётся закрыт для API до реального evaluator pipeline. После этого — миграция legacy memories с dry-run/verification, deletion propagation и полноценный replay/evaluator pipeline. Старый автоматический accept уже отключён в рабочей ветке.
+Следующий этап: довести evaluator/replay artifact pipeline до проверяемого доверенного контура и связать его с транзакционным promotion по хешу полной версии candidate. Нынешний evaluation.py — прототип: replay получает текст кандидата, regression и independent-review callbacks внедряются вызывающей стороной; это само по себе ещё не доказывает независимость или безопасность production. Затем — dense+sparse fusion, chat integration, forget propagation, HTTP/UI integration и миграция legacy memories с dry-run/verification. Автоматический accept отключён.
 
-Локальный baseline до начала изменений был предоставлен пользователем: `run_jarvis.cmd --check` — Ruff PASS, 284 tests OK (25 skipped из-за optional dependencies). На commit `71116cfd` GitHub Actions PR run #584 прошёл: JavaScript syntax, Ruff, Python unit tests и PowerShell parse — SUCCESS. Последующие retrieval changes пока ожидают отдельного CI gate; локальный Windows gate не запускался.
+Локальный baseline до начала изменений был предоставлен пользователем: `run_jarvis.cmd --check` — Ruff PASS, 284 tests OK (25 skipped из-за optional dependencies). На commit `71116cfd` GitHub Actions PR run #584 прошёл: JavaScript syntax, Ruff, Python unit tests и PowerShell parse — SUCCESS. На актуальной ветке были добавлены UTC normalization, candidate-bound replay prototype и его тесты. CI последнего SHA требуется подтвердить после запуска; локальный Windows gate не запускался.
