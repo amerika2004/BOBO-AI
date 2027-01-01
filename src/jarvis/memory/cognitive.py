@@ -97,7 +97,7 @@ class CognitiveMemory:
                     "PRAGMA table_info(cognitive_candidates)"
                 ).fetchall()
             }
-            self._schema_available = {"valid_from", "valid_until"}.issubset(columns)
+            self._schema_available = {"valid_from", "valid_until", "project"}.issubset(columns)
             self._fts_available = (
                 self._schema_available and "cognitive_candidate_fts" in tables
             )
