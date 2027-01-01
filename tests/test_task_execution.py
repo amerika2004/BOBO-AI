@@ -425,7 +425,7 @@ class TaskExecutionTests(unittest.TestCase):
         lease = execution.claim_task(self.store, task.id, "worker-a", now=100)
         other = MemoryStore(self.path, owner_id="two")
         self.assertIsNone(execution.get_task_lease(other, task.id, now=101))
-        with self.assertRaisesRegex(ValueError, "not owned"):
+        with self.assertRaisesRegex(ValueError, "no longer owned"):
             execution.heartbeat_task(
                 self.store, task.id, "worker-b", lease["lease_token"], now=101
             )
