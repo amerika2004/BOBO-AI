@@ -399,3 +399,122 @@ class TaskExecutionTests(unittest.TestCase):
         self.assertEqual(self.store.get_task(first.id).status, "running")
         self.assertEqual(self.store.get_task(second.id).status, "running")
 
+
+
+    def test_atomic_task_claim_allows_only_one_active_agent(self):
+        task = self.store.create_task("Claim once")
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            futures = [
+                pool.submit(execution.claim_task, self.store, task.id, f"agent-{index}")
+                for index in range(8)
+            ]
+        successes = []
+        failures = []
+        for future in futures:
+            try:
+                successes.append(future.result())
+            except ValueError as exc:
+                failures.append(str(exc))
+        self.assertEqual(len(successes), 1)
+        self.assertEqual(len(failures), 7)
+        self.assertEqual(execution.get_task_lease(self.store, task.id)["agent_id"],
+                         successes[0]["agent_id"])
+
+    def test_task_lease_is_scoped_to_owner_and_agent_token(self):
+        task = self.store.create_task("Owned lease")
+        lease = execution.claim_task(self.store, task.id, "worker-a", now=100)
+        other = MemoryStore(self.path, owner_id="two")
+        self.assertIsNone(execution.get_task_lease(other, task.id, now=101))
+        with self.assertRaisesRegex(ValueError, "not owned"):
+            execution.heartbeat_task(
+                self.store, task.id, "worker-b", lease["lease_token"], now=101
+            )
+        with self.assertRaisesRegex(ValueError, "not owned"):
+            execution.heartbeat_task(
+                self.store, task.id, "worker-a", "wrong-token", now=101
+            )
+
+    def test_heartbeat_extends_only_unexpired_lease(self):
+        task = self.store.create_task("Heartbeat")
+        lease = execution.claim_task(self.store, task.id, "worker", lease_seconds=10, now=100)
+        renewed = execution.heartbeat_task(
+            self.store, task.id, "worker", lease["lease_token"],
+            lease_seconds=20, now=105,
+        )
+        self.assertEqual(renewed["expires_at"], 125)
+        with self.assertRaisesRegex(ValueError, "expired"):
+            execution.heartbeat_task(
+                self.store, task.id, "worker", lease["lease_token"], now=126
+            )
+
+    def test_expired_lease_recovery_blocks_task_and_running_steps(self):
+        task = self.store.create_task("Crash recovery")
+        lease = execution.claim_task(self.store, task.id, "worker", now=100)
+        with self.store._session() as db:
+            db.execute(
+                "UPDATE task_steps SET status='running' WHERE task_id=? AND position=0",
+                (task.id,),
+            )
+        recovered = execution.recover_expired_leases(self.store, now=161)
+        self.assertEqual([item["task_id"] for item in recovered], [task.id])
+        self.assertEqual(self.store.get_task(task.id).status, "blocked")
+        self.assertEqual(execution.get_steps(self.store, task.id)[0]["status"], "blocked")
+        self.assertIsNone(execution.get_task_lease(self.store, task.id, now=161))
+        self.assertEqual(execution.recover_expired_leases(self.store, now=200), [])
+        with self.assertRaisesRegex(ValueError, "not eligible"):
+            execution.claim_task(self.store, task.id, "new-worker", now=200)
+        self.assertIsNotNone(lease)
+
+    def test_expired_lease_is_recovered_before_a_new_claim(self):
+        task = self.store.create_task("No lease stealing")
+        execution.claim_task(self.store, task.id, "worker-a", now=100)
+        with self.assertRaisesRegex(ValueError, "requires review"):
+            execution.claim_task(self.store, task.id, "worker-b", now=161)
+        self.assertEqual(self.store.get_task(task.id).status, "blocked")
+        self.assertIsNone(execution.get_task_lease(self.store, task.id, now=161))
+
+    def test_stale_lease_cannot_run_or_complete_a_step(self):
+        task = self.store.create_task("Fenced execution")
+        lease = execution.claim_task(self.store, task.id, "worker", lease_seconds=1, now=100)
+        with patch.object(execution.time, "time", return_value=102):
+            with self.assertRaisesRegex(ValueError, "expired"):
+                execution.run_next(
+                    self.store, task.id, lambda step: "done", lambda *_: True,
+                    agent_id="worker", lease_token=lease["lease_token"],
+                )
+        self.assertEqual(execution.get_steps(self.store, task.id)[0]["status"], "pending")
+
+    def test_lease_expiring_during_execution_prevents_stale_completion(self):
+        task = self.store.create_task("Lease expiry during work")
+        lease = execution.claim_task(self.store, task.id, "worker", lease_seconds=10, now=100)
+        clock = [105]
+        def execute(step):
+            clock[0] = 111
+            return "side effect may have happened"
+        with patch.object(execution.time, "time", side_effect=lambda: clock[0]):
+            with self.assertRaisesRegex(ValueError, "expired"):
+                execution.run_next(
+                    self.store, task.id, execute, lambda *_: True,
+                    agent_id="worker", lease_token=lease["lease_token"],
+                )
+        self.assertEqual(execution.get_steps(self.store, task.id)[0]["status"], "blocked")
+        self.assertEqual(self.store.get_task(task.id).status, "pending")
+        self.assertEqual(
+            execution.recover_expired_leases(self.store, now=111)[0]["task_id"], task.id
+        )
+        self.assertEqual(self.store.get_task(task.id).status, "blocked")
+
+    def test_release_requires_current_fencing_token(self):
+        task = self.store.create_task("Release lease")
+        lease = execution.claim_task(self.store, task.id, "worker", now=100)
+        self.assertFalse(
+            execution.release_task(self.store, task.id, "worker", "stale", now=101)
+        )
+        self.assertIsNotNone(execution.get_task_lease(self.store, task.id, now=101))
+        self.assertTrue(
+            execution.release_task(
+                self.store, task.id, "worker", lease["lease_token"], status="blocked", now=101
+            )
+        )
+        self.assertEqual(self.store.get_task(task.id).status, "blocked")
+        self.assertIsNone(execution.get_task_lease(self.store, task.id, now=101))
