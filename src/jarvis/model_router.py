@@ -184,6 +184,10 @@ class ModelRouter:
                     "primary": {"model": self.settings.model, "installed": None},
                     "coding": {"model": os.getenv("JARVIS_CODING_MODEL", "qwen3-coder:30b").strip(), "installed": None},
                     "embeddings": {"model": self.settings.embedding_model, "installed": None},
+                    "reviewer": {
+                        "model": os.getenv("JARVIS_REVIEWER_MODEL", "").strip() or self.settings.model,
+                        "installed": None,
+                    },
                 },
             }
         roles = {
