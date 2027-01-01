@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import json
 
-
 _REVIEW_SCHEMA = {
     "type": "object",
     "properties": {
