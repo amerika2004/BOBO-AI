@@ -312,3 +312,6 @@
 - Переписаны cognitive memory tests: lifecycle/retrieval scenarios теперь получают artifacts через replay pipeline; добавлен regression test на mutation между evaluation и promotion.
 
 - Evaluation artifacts now carry a bounded TTL (default one hour, maximum seven days); verification rejects expired artifacts. Legacy artifact rows without the new expiry column are migrated fail-closed by setting expiry to their original creation time.
+
+- Добавлен OllamaCandidateReviewer: использует отдельный ModelRouter reviewer role, structured JSON output, bounded inputs, prompt-injection-aware system instruction и fail-closed behavior при одинаковой с primary модели, malformed decision, risks или недоступности reviewer. Требует JARVIS_REVIEWER_MODEL, отличный от JARVIS_MODEL.
+- Добавлены unit tests на distinct-model enforcement, malformed review, material risks, reviewer failure и input bounds.
