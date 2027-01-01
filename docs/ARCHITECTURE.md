@@ -115,3 +115,13 @@ HTTP-исследователь выполняет поиск DuckDuckGo и чт
 ### Версионирование сохранённых шагов планировщика
 
 `planning.py` записывает новый шаг в JSON-конверте `{"schema_version": 1, "step": {...}}`. Перед исполнением `deserialize_step` проверяет целочисленную версию и структуру шага. Старые строки без конверта читаются как legacy-формат, поэтому существующая SQLite-база не требует немедленной миграции. Неизвестная версия или неверный тип приводит к `ValueError`, а не к неуправляемому исключению при проверке enum. Пока версионируется только payload шага: полноценные типы TaskPlan и AgentResult, зависимости и evidence остаются следующими частями workflow.
+
+
+### Версионированные контракты task workflow
+
+Модуль `jarvis.task_contracts` содержит provider-neutral immutable dataclasses:
+- `TaskStep`: kind + instruction, строгая проверка разрешённых типов и длины.
+- `TaskPlan`: schema_version, goal и 1–6 TaskStep; неизвестные поля и версии отклоняются.
+- `AgentResult`: task_id, agent_id, status, summary и ограниченные коллекции evidence/artifacts/tests/risks.
+
+Каждый контракт предоставляет `from_dict` / `to_dict`; TaskPlan и AgentResult также поддерживают JSON round-trip. Никакие новые зависимости не добавлены. Planning валидирует полный план до создания task record, но существующее SQLite-хранилище пока сохраняет отдельные versioned step envelopes для совместимости. AgentResult пока не подключён к фактическому agent handoff.
