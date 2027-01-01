@@ -53,6 +53,7 @@ class TaskContractTests(unittest.TestCase):
             {"kind": "unknown"},
             {"size_bytes": True},
             {"size_bytes": 50 * 1024 * 1024 + 1},
+            {"media_type": "text/markdown\\r\\nX-Evil: yes"},
         ):
             with self.subTest(change=change), self.assertRaises(ValueError):
                 TaskArtifact.from_dict(artifact.to_dict() | change)
