@@ -37,6 +37,7 @@ def _cognitive_fingerprint(item):
 
 
 def _index_cognitive(memory, client, model, key, pending):
+    indexed = 0
     try:
         for start in range(0, len(pending), 8):
             batch = pending[start:start + 8]
@@ -62,12 +63,15 @@ def _index_cognitive(memory, client, model, key, pending):
                          json.dumps(vector, separators=(",", ":"), allow_nan=False),
                          len(vector), memory._now()),
                     )
+                    indexed += 1
     except (OSError, ValueError, RuntimeError, sqlite3.Error, TypeError):
         with _LOCK:
             _RETRY_AFTER[key] = time.monotonic() + 300
+        return 0
     finally:
         with _LOCK:
             _RUNNING.discard(key)
+    return indexed
 
 
 def index_cognitive_candidates(memory, client, *, project=None):
@@ -97,8 +101,7 @@ def index_cognitive_candidates(memory, client, *, project=None):
         if cached.get(item['id']) != fingerprint:
             pending.append((item['id'], fingerprint, text))
     key = ("cognitive", str(memory.path), memory.owner_id, model, project)
-    _index_cognitive(memory, client, model, key, pending)
-    return len(pending)
+    return _index_cognitive(memory, client, model, key, pending)
 
 
 def cognitive_semantic_scores(memory, client, query, *, project=None):
