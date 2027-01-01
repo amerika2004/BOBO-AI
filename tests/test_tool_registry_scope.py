@@ -49,6 +49,60 @@ class ToolRegistryScopeTests(unittest.TestCase):
             windows.system_status.assert_not_called()
             client.chat_response.assert_not_called()
 
+    def test_explicit_unit_tests_run_without_model_tool_selection(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            (root / "pyproject.toml").write_text("[tool.ruff]\\n", encoding="utf-8")
+            (root / "src" / "jarvis").mkdir(parents=True)
+            windows = Mock()
+            windows.allowed_roots = (root,)
+            windows.run_project_check.return_value = {
+                "status": "passed", "path": str(root), "return_code": 0,
+                "stdout": "Ran 178 tests\\nOK\\n", "stderr": "",
+            }
+            registry = ToolRegistry(windows, Mock(), Mock())
+            client = Mock()
+            reply, events = run_tool_chat(
+                client,
+                [{"role": "user", "content": "Запусти unit-тесты проекта BoboAI"}],
+                registry,
+            )
+            self.assertIn("[UNITTEST] PASSED", reply)
+            self.assertEqual(events[0]["execution"], "direct")
+            windows.run_project_check.assert_called_once_with(
+                str(root), "unittest", 180
+            )
+            client.chat_response.assert_not_called()
+
+    def test_full_quality_request_runs_ruff_and_unittest_in_order(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            (root / "pyproject.toml").write_text("[tool.ruff]\\n", encoding="utf-8")
+            (root / "src" / "jarvis").mkdir(parents=True)
+            windows = Mock()
+            windows.allowed_roots = (root,)
+            windows.run_project_check.side_effect = [
+                {"status": "passed", "path": str(root), "return_code": 0,
+                 "stdout": "All checks passed!\\n", "stderr": ""},
+                {"status": "passed", "path": str(root), "return_code": 0,
+                 "stdout": "Ran 178 tests\\nOK\\n", "stderr": ""},
+            ]
+            registry = ToolRegistry(windows, Mock(), Mock())
+            client = Mock()
+            reply, events = run_tool_chat(
+                client,
+                [{"role": "user", "content": "Запусти все проверки проекта BoboAI"}],
+                registry,
+            )
+            self.assertIn("[RUFF] PASSED", reply)
+            self.assertIn("[UNITTEST] PASSED", reply)
+            self.assertEqual([event["status"] for event in events], ["completed", "completed"])
+            self.assertEqual(
+                [call.args[1] for call in windows.run_project_check.call_args_list],
+                ["ruff", "unittest"],
+            )
+            client.chat_response.assert_not_called()
+
     def test_streaming_root_listing_uses_same_direct_tool_path(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir)
