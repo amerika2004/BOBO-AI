@@ -61,8 +61,7 @@ class PlanningTests(unittest.TestCase):
                 planning.validate_plan(plan)
 
     def test_requested_goal_ignores_non_string_input(self):
-        self.assertIsNone(planning.requested_goal(None)
-        )
+        self.assertIsNone(planning.requested_goal(None))
 
     def test_rejects_invalid_plan(self):
         with self.assertRaises(ValueError):
