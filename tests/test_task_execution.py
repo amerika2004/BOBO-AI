@@ -187,6 +187,7 @@ class TaskExecutionTests(unittest.TestCase):
     def test_task_artifact_storage_is_owner_scoped(self):
         other = MemoryStore(self.path, owner_id="two")
         other_task = other.create_task("Private artifact")
+        execution.set_steps(other, other_task.id, ["write private artifact"])
         artifact = execution.prepare_task_artifact(other, other_task.id, "writer", 0, "Private")
         with self.assertRaisesRegex(ValueError, "Task not found"):
             execution.record_task_artifact(self.store, artifact)
