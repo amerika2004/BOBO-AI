@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Any
 
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 CANDIDATE_STATES = {"draft", "validated", "promoted", "rejected", "superseded"}
 CANDIDATE_KINDS = {"semantic_fact", "preference", "constraint", "procedure"}
 
@@ -113,22 +113,6 @@ class CognitiveMemory:
                     created_at TEXT NOT NULL,
                     PRIMARY KEY(owner_id, source_id, target_id, relation)
                 );
-                CREATE TRIGGER IF NOT EXISTS trg_cognitive_links_validate_insert
-                BEFORE INSERT ON cognitive_links
-                BEGIN
-                    SELECT CASE WHEN NEW.source_id = NEW.target_id
-                        THEN RAISE(ABORT, 'cognitive link cannot target itself') END;
-                    SELECT CASE WHEN NOT EXISTS (
-                        SELECT 1 FROM cognitive_candidates
-                        WHERE id=NEW.source_id AND owner_id=NEW.owner_id
-                    ) OR NOT EXISTS (
-                        SELECT 1 FROM cognitive_candidates
-                        WHERE id=NEW.target_id AND owner_id=NEW.owner_id
-                    ) THEN RAISE(ABORT, 'cognitive link candidates must share owner') END;
-                    SELECT CASE WHEN NEW.relation NOT IN
-                        ('related_to','supports','contradicts','supersedes','derived_from')
-                        THEN RAISE(ABORT, 'unsupported cognitive relationship') END;
-                END;
                 CREATE TABLE IF NOT EXISTS cognitive_audit (
                     sequence INTEGER PRIMARY KEY AUTOINCREMENT,
                     owner_id TEXT NOT NULL,
@@ -145,10 +129,38 @@ class CognitiveMemory:
             current = int(row[0] or 0)
             if current > SCHEMA_VERSION:
                 raise CognitiveMemoryError("database cognitive schema is newer than this BoboAI")
+            now = self._now()
             if current < 1:
-                now = self._now()
-                db.execute("INSERT INTO cognitive_schema(version, applied_at) VALUES (?, ?)",
-                           (1, now))
+                db.execute(
+                    "INSERT INTO cognitive_schema(version, applied_at) VALUES (?, ?)",
+                    (1, now),
+                )
+                current = 1
+            if current < 2:
+                db.execute(
+                    """
+                    CREATE TRIGGER IF NOT EXISTS trg_cognitive_links_validate_insert
+                    BEFORE INSERT ON cognitive_links
+                    BEGIN
+                        SELECT CASE WHEN NEW.source_id = NEW.target_id
+                            THEN RAISE(ABORT, 'cognitive link cannot target itself') END;
+                        SELECT CASE WHEN NOT EXISTS (
+                            SELECT 1 FROM cognitive_candidates
+                            WHERE id=NEW.source_id AND owner_id=NEW.owner_id
+                        ) OR NOT EXISTS (
+                            SELECT 1 FROM cognitive_candidates
+                            WHERE id=NEW.target_id AND owner_id=NEW.owner_id
+                        ) THEN RAISE(ABORT, 'cognitive link candidates must share owner') END;
+                        SELECT CASE WHEN NEW.relation NOT IN
+                            ('related_to','supports','contradicts','supersedes','derived_from')
+                            THEN RAISE(ABORT, 'unsupported cognitive relationship') END;
+                    END;
+                    """
+                )
+                db.execute(
+                    "INSERT INTO cognitive_schema(version, applied_at) VALUES (?, ?)",
+                    (2, now),
+                )
 
     @staticmethod
     def _now() -> str:
