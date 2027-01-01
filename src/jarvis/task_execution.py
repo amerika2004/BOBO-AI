@@ -1139,7 +1139,7 @@ def _persist_engineering_tool_artifacts(
             report = "# Independent review\n\n" + json.dumps(
                 result, ensure_ascii=False, indent=2
             )
-            kind = "agent_output"
+            kind = "review_report"
         else:
             continue
         artifact = prepare_task_artifact(
