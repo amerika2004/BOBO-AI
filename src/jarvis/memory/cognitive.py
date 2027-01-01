@@ -297,6 +297,7 @@ class CognitiveMemory:
         if (not isinstance(confidence, (int, float)) or isinstance(confidence, bool)
                 or not math.isfinite(confidence) or not 0 <= confidence <= 1):
             raise CognitiveMemoryError("confidence must be a finite number between 0 and 1")
+
         def normalize_validity(value: str | None, field: str) -> str | None:
             if value is None:
                 return None
@@ -464,7 +465,8 @@ class CognitiveMemory:
         with self._session() as db:
             rows = db.execute(
                 "SELECT id,kind,title,content,state,confidence,provenance_json,"
-                "validation_json,created_at,updated_at FROM cognitive_candidates "
+                "validation_json,created_at,updated_at,valid_from,valid_until "
+                "FROM cognitive_candidates "
                 "WHERE owner_id=? AND (? IS NULL OR state=?) "
                 "ORDER BY created_at DESC LIMIT ?",
                 (self.owner_id, state, state, limit),
@@ -582,7 +584,7 @@ class CognitiveMemory:
                 placeholders = ",".join("?" for _ in seeds)
                 links = db.execute(
                     "SELECT l.source_id,l.target_id,l.relation,c.id,c.kind,c.title,c.content,"
-                    "c.confidence,c.provenance_json,c.promoted_at "
+                    "c.confidence,c.provenance_json,c.promoted_at,c.valid_from,c.valid_until "
                     "FROM cognitive_links l JOIN cognitive_candidates c "
                     "ON c.id=l.target_id AND c.owner_id=l.owner_id "
                     f"WHERE l.owner_id=? AND l.source_id IN ({placeholders}) "
