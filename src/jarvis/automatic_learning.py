@@ -39,7 +39,7 @@ def consolidate(store: MemoryStore) -> None:
             continue
         steps = task_execution.get_steps(store, task.id)
         episode_id = _stable_id(cognitive.owner_id, "task", f"{task.id}:{task.completed_at}")
-        cognitive.record_episode(
+        task_episode_recorded = cognitive.record_episode(
             episode_id,
             event_type="task.completed",
             payload={
@@ -66,7 +66,7 @@ def consolidate(store: MemoryStore) -> None:
                 cognitive.owner_id, "task-step",
                 f"{task.id}:{position}:{task.completed_at}",
             )
-            cognitive.record_episode(
+            recorded_step_id = cognitive.record_episode(
                 step_episode_id,
                 event_type="task.step.completed",
                 payload={
@@ -86,14 +86,16 @@ def consolidate(store: MemoryStore) -> None:
                 outcome="completed",
                 trust=0.75,
             )
+            if recorded_step_id is None:
+                continue
             if previous_step_id is not None:
                 cognitive.link_episodes(
-                    previous_step_id, step_episode_id, relation="followed_by",
+                    previous_step_id, recorded_step_id, relation="followed_by",
                 )
-            previous_step_id = step_episode_id
-        if previous_step_id is not None:
+            previous_step_id = recorded_step_id
+        if previous_step_id is not None and task_episode_recorded is not None:
             cognitive.link_episodes(
-                previous_step_id, episode_id, relation="followed_by",
+                previous_step_id, task_episode_recorded, relation="followed_by",
             )
 
     for action in store.list_tool_actions(limit=500):
