@@ -7,6 +7,15 @@
   const close = byId('vision-close-camera');
   let selected = null, stream = null, previewUrl = null;
   let referenceUrl = null, running = false;
+  let hasVisionResult = false;
+  status.textContent = t('vision_result_placeholder');
+  byId('vision-stage').textContent = t('vision_prepare');
+  document.addEventListener('boboai:language-changed', () => {
+    if (!running) {
+      byId('vision-stage').textContent = t('vision_prepare');
+      if (!hasVisionResult) status.textContent = t('vision_result_placeholder');
+    }
+  });
   const progress = byId('vision-progress'), previews = byId('vision-previews');
   byId('vision-reference').addEventListener('change', event => {
     if (referenceUrl) URL.revokeObjectURL(referenceUrl);
@@ -160,7 +169,7 @@
     event.preventDefault();
     if (!selected) { status.textContent = t('select_photo_first'); return; }
     const button = form.querySelector('button[type="submit"]');
-    button.disabled = true; status.textContent = t('vision_analyzing');
+    button.disabled = true; hasVisionResult = false; status.textContent = t('vision_analyzing');
     try {
       const image = await encodePhoto(selected);
       const ref = byId('vision-reference').files[0];
@@ -170,8 +179,8 @@
       const lines = [t('face_count').replace('{count}', String(faces.count))];
       if (faces.cosine_similarity != null) lines.push(t('similarity_score').replace('{score}', String(faces.cosine_similarity)) + t('identity_not_proven'));
       lines.push(data.description || data.vision_error || t('vision_model_missing'));
-      status.textContent = lines.join('\n');
-    } catch (error) { status.textContent = error.message || t('vision_error'); }
+      status.textContent = lines.join('\n'); hasVisionResult = true;
+    } catch (error) { status.textContent = error.message || t('vision_error'); hasVisionResult = true; }
     finally { button.disabled = false; }
   });
 
