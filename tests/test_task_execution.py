@@ -304,10 +304,14 @@ class TaskExecutionTests(unittest.TestCase):
         evidence = execution.get_task_evidence(self.store, task.id)
         self.assertEqual(len(evidence), 1)
         self.assertEqual(evidence[0]["evidence"].uri, "repo://example.py")
-        self.assertEqual(evidence[0]["evidence"].content_hash, hashlib.sha256(
+        expected_diff = (
             "diff --git a/example.py b/example.py\n--- a/example.py\n+++ b/example.py\n"
-            "@@ -0,0 +1 @@\n+value = 1\n".encode("utf-8")
-        ).hexdigest())
+            "@@ -0,0 +1 @@\n+value = 1\n"
+        )
+        self.assertEqual(
+            evidence[0]["evidence"].content_hash,
+            hashlib.sha256(expected_diff.encode("utf-8")).hexdigest(),
+        )
         self.assertEqual(self.store.get_task(task.id).status, "blocked")
         self.assertIsNone(execution.get_task_lease(self.store, task.id))
 
