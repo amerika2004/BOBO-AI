@@ -20,13 +20,17 @@ class MemoryMigrationDryRunTests(unittest.TestCase):
             db.executescript(
                 """
                 CREATE TABLE memories(id INTEGER PRIMARY KEY, owner_id TEXT, kind TEXT);
-                CREATE TABLE learning_entries(id INTEGER PRIMARY KEY, owner TEXT, kind TEXT, status TEXT);
+                CREATE TABLE learning_entries(
+                    id INTEGER PRIMARY KEY, owner TEXT, kind TEXT, status TEXT
+                );
                 CREATE TABLE memory_suggestions(owner TEXT, kind TEXT, status TEXT);
                 CREATE TABLE tasks(owner_id TEXT, status TEXT);
                 CREATE TABLE tool_actions(owner_id TEXT, status TEXT);
                 CREATE TABLE conversations(owner_id TEXT);
                 CREATE TABLE conversation_records(owner_id TEXT, role TEXT);
-                CREATE TABLE memory_vectors(memory_id INTEGER, model TEXT, fingerprint TEXT, vector TEXT);
+                CREATE TABLE memory_vectors(
+                    memory_id INTEGER, model TEXT, fingerprint TEXT, vector TEXT
+                );
                 CREATE TABLE learning_decisions(entry_id INTEGER, reason TEXT, decided_at TEXT);
                 INSERT INTO memories VALUES (1,'alice','knowledge'),(2,'bob','project');
                 INSERT INTO learning_entries VALUES (1,'alice','knowledge','pending');
