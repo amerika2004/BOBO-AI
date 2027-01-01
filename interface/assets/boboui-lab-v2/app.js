@@ -464,6 +464,7 @@
     if (!$('project-index-status').dataset.loaded) $('project-index-status').textContent = t('project_index_desc');
     if (!$('system-output').dataset.loaded) $('system-output').textContent = t('refresh_status_prompt');
     if (!$('audit-output').dataset.loaded) $('audit-output').textContent = t('audit_empty');
+  $('voice-device-note').textContent = t('voice_device_note');
   });
   document.querySelectorAll('[data-view]').forEach(button => button.onclick = () => showView(button.dataset.view));
   $('top-profile').onclick = () => $('open-settings').click();
