@@ -240,3 +240,10 @@
 - Non-ignored untracked UTF-8 text files are included with SHA-256 hashes.
 - Binary, oversized, unreadable, symlink/escaping and over-limit untracked paths force a truncated/incomplete result; the reviewer cannot approve it.
 - Staged-only diff reports incomplete status when untracked files exist.
+
+
+### Mandatory engineering diff snapshot — 2027-01-01
+
+- Engineering finish теперь требует успешный полный `git_diff` даже для read-only/no-change задач.
+- Empty complete diff допускает завершение без reviewer pass; missing, failed или truncated diff блокирует задачу.
+- Coding Mode prompt и tool description явно требуют финальный snapshot tracked/untracked изменений.
