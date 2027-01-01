@@ -1,4 +1,5 @@
 import json
+import sqlite3
 import tempfile
 import unittest
 from concurrent.futures import ThreadPoolExecutor
@@ -45,6 +46,41 @@ class TaskExecutionTests(unittest.TestCase):
 
         reopened = MemoryStore(self.path, owner_id="one")
         self.assertEqual(execution.get_plan(reopened, task.id), plan)
+
+    def test_set_plan_rolls_back_envelope_when_step_insert_fails(self):
+        task = self.store.create_task("Atomic plan")
+        with self.store._session() as db:
+            db.execute(
+                "CREATE TRIGGER reject_task_step BEFORE INSERT ON task_steps "
+                "WHEN NEW.instruction LIKE '%REJECT%' "
+                "BEGIN SELECT RAISE(ABORT, 'simulated step insert failure'); END"
+            )
+        plan = TaskPlan.from_dict({
+            "schema_version": 1,
+            "goal": "Prepare a release",
+            "steps": [{"kind": "write", "instruction": "REJECT this step"}],
+        })
+
+        with self.assertRaises(sqlite3.IntegrityError):
+            execution.set_plan(self.store, task.id, plan)
+        self.assertIsNone(execution.get_plan(self.store, task.id))
+        self.assertEqual(execution.get_steps(self.store, task.id), [])
+
+    def test_get_plan_rejects_mismatched_storage_version(self):
+        task = self.store.create_task("Version mismatch")
+        plan = TaskPlan.from_dict({
+            "schema_version": 1,
+            "goal": "Prepare a release",
+            "steps": [{"kind": "write", "instruction": "Draft"}],
+        })
+        execution.set_plan(self.store, task.id, plan)
+        with self.store._session() as db:
+            db.execute(
+                "UPDATE task_plans SET schema_version=2 WHERE task_id=?",
+                (task.id,),
+            )
+        with self.assertRaisesRegex(ValueError, "does not match its envelope"):
+            execution.get_plan(self.store, task.id)
 
     def test_legacy_step_only_task_has_no_plan_envelope(self):
         self.assertIsNone(execution.get_plan(self.store, self.task.id))
