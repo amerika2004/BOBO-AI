@@ -108,6 +108,39 @@ class CognitiveMemoryTests(unittest.TestCase):
                 True, True, True, ("",), "critic",
             ))
 
+    def test_episode_and_candidate_retries_are_idempotent(self):
+        self.memory.record_episode(
+            "retry-episode", event_type="task.completed",
+            payload={"task_id": "t1"}, provenance={"source": "task"},
+            occurred_at="2027-01-02T00:00:00Z",
+        )
+        self.memory.record_episode(
+            "retry-episode", event_type="task.completed",
+            payload={"task_id": "t1"}, provenance={"source": "task"},
+            occurred_at="2027-01-02T00:00:00Z",
+        )
+        self.assertEqual(len(self.memory.list_episodes()), 1)
+        with self.assertRaises(CognitiveMemoryError):
+            self.memory.record_episode(
+                "retry-episode", event_type="task.completed",
+                payload={"task_id": "different"}, provenance={"source": "task"},
+                occurred_at="2027-01-02T00:00:00Z",
+            )
+        self.memory.create_candidate(
+            "retry-candidate", kind="semantic_fact", title="Stable",
+            content="Same candidate", provenance={"source": "test"},
+        )
+        self.memory.create_candidate(
+            "retry-candidate", kind="semantic_fact", title="Stable",
+            content="Same candidate", provenance={"source": "test"},
+        )
+        self.assertEqual(len(self.memory.list_candidates()), 1)
+        with self.assertRaises(CognitiveMemoryError):
+            self.memory.create_candidate(
+                "retry-candidate", kind="semantic_fact", title="Changed",
+                content="Different content", provenance={"source": "test"},
+            )
+
     def test_schema_initialization_is_idempotent(self):
         CognitiveMemory(self.path, owner_id="alice")
         with self.memory._connect() as db:
