@@ -1402,6 +1402,13 @@ def make_handler(
                     engineering_task, recovered_tasks = task_execution.begin_engineering_task(
                         self.user_memory, conversation_id, payload["message"], payload.get("project")
                     )
+                    engineering_lease = task_execution.get_task_lease(
+                        self.user_memory, engineering_task.id
+                    )
+                    if engineering_lease is None or engineering_lease["expired"]:
+                        raise RuntimeError("Engineering task lease was not acquired")
+                    engineering_agent_id = engineering_lease["agent_id"]
+                    engineering_lease_token = engineering_lease["lease_token"]
                     messages[0]["content"] += task_execution.engineering_recovery_context(recovered_tasks)
                     try:
                         messages[0]["content"] += coding.context(payload["message"], plugins, **context_options)
@@ -1412,17 +1419,20 @@ def make_handler(
                         )
                     except OllamaError as exc:
                         task_execution.finish_engineering_task(
-                            self.user_memory, engineering_task.id, str(exc), [], failed=True
+                            self.user_memory, engineering_task.id, str(exc), [], failed=True,
+                            agent_id=engineering_agent_id, lease_token=engineering_lease_token,
                         )
                         self._send_json(502, {"error": "coding_model_unavailable", "detail": str(exc)})
                         return
                     except Exception as exc:
                         task_execution.finish_engineering_task(
-                            self.user_memory, engineering_task.id, str(exc), [], failed=True
+                            self.user_memory, engineering_task.id, str(exc), [], failed=True,
+                            agent_id=engineering_agent_id, lease_token=engineering_lease_token,
                         )
                         raise
                     task_execution.finish_engineering_task(
-                        self.user_memory, engineering_task.id, reply, tool_events
+                        self.user_memory, engineering_task.id, reply, tool_events,
+                        agent_id=engineering_agent_id, lease_token=engineering_lease_token,
                     )
                     self.user_memory.add_message(conversation_id, "user", payload["message"])
                     self.user_memory.add_message(conversation_id, "assistant", reply or "Ответ пуст.")
@@ -1508,6 +1518,13 @@ def make_handler(
                 engineering_task, recovered_tasks = task_execution.begin_engineering_task(
                     self.user_memory, conversation_id, message, context_options.get("project")
                 )
+                engineering_lease = task_execution.get_task_lease(
+                    self.user_memory, engineering_task.id
+                )
+                if engineering_lease is None or engineering_lease["expired"]:
+                    raise RuntimeError("Engineering task lease was not acquired")
+                engineering_agent_id = engineering_lease["agent_id"]
+                engineering_lease_token = engineering_lease["lease_token"]
                 messages[0]["content"] += task_execution.engineering_recovery_context(recovered_tasks)
                 emit({"type": "status", "text": "Подбираю материалы для задачи"})
                 messages[0]["content"] += coding.context(message, plugins, **context_options)
@@ -1524,13 +1541,15 @@ def make_handler(
                     elif kind == "tool":
                         tool_events.append(value)
                         task_execution.record_engineering_progress(
-                            self.user_memory, engineering_task.id, reply, tool_events
+                            self.user_memory, engineering_task.id, reply, tool_events,
+                            agent_id=engineering_agent_id, lease_token=engineering_lease_token,
                         )
                         emit({"type": "tool", "event": value})
                     elif kind == "done":
                         reply, tool_events = value
                 task_execution.finish_engineering_task(
-                    self.user_memory, engineering_task.id, reply, tool_events
+                    self.user_memory, engineering_task.id, reply, tool_events,
+                    agent_id=engineering_agent_id, lease_token=engineering_lease_token,
                 )
                 self.user_memory.add_message(conversation_id, "user", message)
                 self.user_memory.add_message(conversation_id, "assistant", reply or "Ответ пуст.")
@@ -1546,7 +1565,8 @@ def make_handler(
                 if "engineering_task" in locals():
                     task_execution.finish_engineering_task(
                         self.user_memory, engineering_task.id, str(exc),
-                        locals().get("tool_events", []), failed=True
+                        locals().get("tool_events", []), failed=True,
+                        agent_id=engineering_agent_id, lease_token=engineering_lease_token,
                     )
                 try:
                     emit({"type": "error", "error": str(exc)})
@@ -1557,7 +1577,8 @@ def make_handler(
                     try:
                         task_execution.finish_engineering_task(
                             self.user_memory, engineering_task.id, str(exc),
-                            locals().get("tool_events", []), failed=True
+                            locals().get("tool_events", []), failed=True,
+                            agent_id=engineering_agent_id, lease_token=engineering_lease_token,
                         )
                     except (ValueError, RuntimeError):
                         pass
