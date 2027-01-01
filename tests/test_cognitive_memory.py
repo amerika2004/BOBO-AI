@@ -68,13 +68,50 @@ class CognitiveMemoryTests(unittest.TestCase):
         result = self.memory.forget_episode(
             "forget-source", reason="User requested deletion",
         )
-        self.assertEqual(result, {"deleted": True, "links_deleted": 1})
+        self.assertEqual(
+            result, {"deleted": True, "links_deleted": 1, "tombstones_created": 2}
+        )
         self.assertEqual(
             [item["id"] for item in self.memory.list_episodes()],
             ["forget-target"],
         )
         self.assertEqual(self.memory.list_episode_links("forget-target"), [])
         self.assertTrue(self.memory.verify_audit_chain())
+
+    def test_forgotten_episode_source_cannot_be_recreated(self):
+        provenance = {"source_type": "tool_action", "source_id": "action-42"}
+        self.memory.record_episode(
+            "tool-episode-42", event_type="tool.completed", payload={},
+            provenance=provenance, occurred_at="2027-01-02T00:00:00Z",
+        )
+        self.memory.forget_episode(
+            "tool-episode-42", reason="Forget tool event",
+        )
+        self.assertIsNone(self.memory.record_episode(
+            "tool-episode-42", event_type="tool.completed", payload={},
+            provenance=provenance, occurred_at="2027-01-02T00:00:00Z",
+        ))
+        self.assertIsNone(self.memory.record_episode(
+            "new-episode-id", event_type="tool.completed", payload={},
+            provenance=provenance, occurred_at="2027-01-02T00:00:00Z",
+        ))
+
+    def test_forgotten_candidate_source_cannot_be_recreated_with_new_id(self):
+        provenance = {
+            "source_type": "web",
+            "learning_entry_id": "legacy-entry-77",
+        }
+        self.memory.create_candidate(
+            "candidate-before-forget", kind="semantic_fact", title="Legacy fact",
+            content="A source-backed fact.", provenance=provenance,
+        )
+        self.memory.forget_candidate(
+            "candidate-before-forget", reason="Forget source-backed fact",
+        )
+        self.assertIsNone(self.memory.create_candidate(
+            "candidate-after-forget", kind="semantic_fact", title="Legacy fact",
+            content="A source-backed fact.", provenance=provenance,
+        ))
 
     def test_episode_forget_blocks_when_candidate_provenance_depends_on_it(self):
         self.memory.record_episode(
@@ -281,7 +318,7 @@ class CognitiveMemoryTests(unittest.TestCase):
                 content="Different content", provenance={"source": "test"},
             )
 
-    def test_schema_upgrades_v1_to_v6_idempotently(self):
+    def test_schema_upgrades_v1_to_v7_idempotently(self):
         with self.memory._session() as db:
             db.execute("DROP TRIGGER trg_cognitive_links_validate_insert")
             db.execute("DELETE FROM cognitive_schema WHERE version >= 2")
@@ -297,14 +334,14 @@ class CognitiveMemoryTests(unittest.TestCase):
                 "SELECT 1 FROM sqlite_master WHERE type='trigger' "
                 "AND name='trg_cognitive_links_validate_insert'"
             ).fetchone()
-        self.assertEqual(versions, [1, 2, 3, 4, 5, 6])
+        self.assertEqual(versions, [1, 2, 3, 4, 5, 6, 7])
         self.assertIsNotNone(trigger)
 
     def test_schema_initialization_is_idempotent(self):
         CognitiveMemory(self.path, owner_id="alice")
         with self.memory._session() as db:
             versions = db.execute("SELECT version FROM cognitive_schema").fetchall()
-        self.assertEqual([row[0] for row in versions], [1, 2, 3, 4, 5, 6])
+        self.assertEqual([row[0] for row in versions], [1, 2, 3, 4, 5, 6, 7])
 
 
     def test_project_scope_includes_global_and_matching_candidates_only(self):
