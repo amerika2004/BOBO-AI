@@ -1,9 +1,10 @@
 import tempfile
 import unittest
 from pathlib import Path
+import json
 from types import SimpleNamespace
 
-from jarvis import automatic_learning, learning
+from jarvis import automatic_learning, learning, task_execution
 from jarvis.memory import MemoryStore
 from jarvis.memory.cognitive import CognitiveMemory
 
@@ -26,6 +27,12 @@ class AutomaticLearningTests(unittest.TestCase):
             )
             learning.propose_page_candidates(store, page)
             task = store.create_task("Example task", description="Check a completed workflow")
+            task_execution.set_steps(store, task.id, ["Inspect inputs", "Verify output"])
+            with store._session() as db:
+                db.execute(
+                    "UPDATE task_steps SET status='completed' WHERE task_id=?",
+                    (task.id,),
+                )
             store.update_task(task.id, status="completed")
             automatic_learning.run_cycle(path)
             automatic_learning.run_cycle(path)
@@ -36,8 +43,30 @@ class AutomaticLearningTests(unittest.TestCase):
             episodes = cognitive.list_episodes()
             self.assertEqual(len(candidates), 1)
             self.assertEqual(candidates[0]["state"], "draft")
-            self.assertEqual(len(episodes), 1)
-            self.assertEqual(episodes[0]["event_type"], "task.completed")
+            self.assertEqual(len(episodes), 3)
+            task_episode = next(
+                item for item in episodes if item["event_type"] == "task.completed"
+            )
+            step_episodes = [
+                item for item in episodes if item["event_type"] == "task.step.completed"
+            ]
+            self.assertEqual(len(step_episodes), 2)
+            positions = {
+                json.loads(item["payload_json"])["step_position"]: item["id"]
+                for item in step_episodes
+            }
+            links = cognitive.list_episode_links(positions[0])
+            self.assertEqual(
+                [(item["source_id"], item["target_id"], item["relation"]) for item in links],
+                [
+                    (positions[0], positions[1], "followed_by"),
+                ],
+            )
+            completion_links = cognitive.list_episode_links(task_episode["id"])
+            self.assertEqual(
+                [(item["source_id"], item["target_id"]) for item in completion_links],
+                [(positions[1], task_episode["id"])],
+            )
             self.assertEqual(
                 len(list(MemoryStore(path, owner_id="two").iter_memories())), 0
             )
