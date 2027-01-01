@@ -646,7 +646,7 @@
                 for (const entry of artifacts) {
                   const row = document.createElement('li'), link = document.createElement('a');
                   link.href = base + '/artifacts/' + entry.id;
-                  link.textContent = t(entry.artifact.kind === 'test_report' ? 'task_test_report' : entry.artifact.kind === 'diff' ? 'task_diff' : 'task_download') + ' (' + entry.artifact.size_bytes + ' ' + t('bytes') + ')';
+                  link.textContent = t(entry.artifact.kind === 'test_report' ? 'task_test_report' : entry.artifact.kind === 'review_report' ? 'task_review_report' : entry.artifact.kind === 'diff' ? 'task_diff' : 'task_download') + ' (' + entry.artifact.size_bytes + ' ' + t('bytes') + ')';
                   row.append(link); list.append(row);
                 }
                 section.append(artifactTitle, list);
