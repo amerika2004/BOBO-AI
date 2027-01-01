@@ -146,7 +146,7 @@ TaskStep теперь содержит depends_on — ограниченный �
 - planning.execute_plan поддерживает fencing; автономный complete_goal получает lease до запуска, а API /tasks/{id}/run требует claim credentials.
 - API добавляет claim, heartbeat, release, чтение lease status без выдачи fencing token и scoped recovery истёкших lease.
 - recover_expired_leases и повторный claim переводят истёкшую running-задачу и её running steps в blocked. Потенциально выполненные side effects автоматически не повторяются: требуется проверка и явное разрешение.
-- Release с blocked/pending не оставляет шаги в running; устаревший токен не может освободить аренду.
+- Release разрешает только blocked/completed: pending без review запрещён; устаревший токен не может освободить аренду.
 
 Добавлено 13 unit-тестов на конкурентный claim, owner/agent/token fencing, heartbeat, истечение, recovery, legacy running tasks и release. Для долгих плановых шагов включён keepalive thread.  Проверки GitHub Actions и локальный Windows прогон для этой ветки пока не заявляются.
 
