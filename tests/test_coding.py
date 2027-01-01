@@ -64,10 +64,22 @@ class CodingTests(unittest.TestCase):
         self.assertEqual(result["result"]["status"], "blocked")
         factory.assert_not_called()
 
-    def test_independent_reviewer_skips_when_no_diff_is_available(self):
+    def test_independent_reviewer_blocks_when_diff_snapshot_is_missing(self):
         factory = Mock()
         result = coding.review_engineering_task(factory, "Аудит", "Отчёт", [])
-        self.assertEqual(result["status"], "skipped")
+        self.assertEqual(result["status"], "failed")
+        self.assertEqual(result["result"]["status"], "blocked")
+        factory.assert_not_called()
+
+    def test_independent_reviewer_blocks_empty_but_truncated_diff(self):
+        factory = Mock()
+        events = [{
+            "tool": "git_diff", "status": "completed",
+            "result": {"diff": "", "truncated": True},
+        }]
+        result = coding.review_engineering_task(factory, "Аудит", "Отчёт", events)
+        self.assertEqual(result["status"], "failed")
+        self.assertEqual(result["result"]["status"], "blocked")
         factory.assert_not_called()
 
     def test_independent_reviewer_rejects_findings_for_files_outside_diff(self):
@@ -138,6 +150,11 @@ class CodingTests(unittest.TestCase):
         self.assertIn("src/store.py:42", notice)
         self.assertIn("Транзакция не атомарна", notice)
 
+    def test_completion_gate_notice_reports_missing_diff_snapshot(self):
+        notice = coding.completion_gate_notice([], "en")
+        self.assertIn("The task is blocked", notice)
+        self.assertIn("A complete Git diff was not captured", notice)
+
     def test_completion_gate_notice_reports_missing_check_and_reviewer(self):
         notice = coding.completion_gate_notice([{
             "tool": "git_diff", "status": "completed",
@@ -148,6 +165,10 @@ class CodingTests(unittest.TestCase):
 
     def test_completion_gate_notice_is_empty_for_passed_or_skipped_checks(self):
         notice = coding.completion_gate_notice([
+            {
+                "tool": "git_diff", "status": "completed",
+                "result": {"diff": "", "truncated": False},
+            },
             {
                 "tool": "run_project_check", "status": "completed",
                 "result": {"check": "ruff", "status": "passed", "return_code": 0},
