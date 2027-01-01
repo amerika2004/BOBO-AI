@@ -176,6 +176,8 @@ class ProjectCheckRunnerTests(unittest.TestCase):
             with patch("jarvis.tools.windows.subprocess.run", return_value=result) as run:
                 output = WindowsTools([root]).run_project_check(str(root), "ruff")
             self.assertEqual(output["status"], "passed")
+            self.assertIn("ruff", output["command"])
+            self.assertGreaterEqual(output["duration_ms"], 0)
             args, kwargs = run.call_args
             self.assertEqual(args[0][-4:], ["ruff", "check", "src", "tests"])
             self.assertEqual(kwargs["cwd"], root.resolve())
@@ -206,6 +208,8 @@ class ProjectCheckRunnerTests(unittest.TestCase):
                 output = tools.run_project_check(str(root), "ruff", 1)
             self.assertEqual(output["status"], "timeout")
             self.assertEqual(output["stdout"], "partial")
+            self.assertIn("ruff", output["command"])
+            self.assertGreaterEqual(output["duration_ms"], 0)
 
 
 if __name__ == "__main__":
