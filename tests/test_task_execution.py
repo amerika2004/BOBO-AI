@@ -6,6 +6,8 @@ import unittest
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from threading import Event
+from urllib.parse import urlsplit
+from urllib.request import url2pathname
 from unittest.mock import patch
 
 from jarvis import task_execution as execution
@@ -173,12 +175,10 @@ class TaskExecutionTests(unittest.TestCase):
         first = execution.record_task_artifact(self.store, artifact)
         repeated = execution.record_task_artifact(self.store, artifact)
         self.assertEqual(first["id"], repeated["id"])
-        self.assertEqual(artifact.size_bytes, len("# Verified output".encode("utf-8")))
+        self.assertEqual(artifact.size_bytes, len(b"# Verified output"))
         self.assertEqual(len(execution.get_task_artifacts(self.store, self.task.id)), 1)
         reopened = MemoryStore(self.path, owner_id="one")
         self.assertEqual(execution.get_task_artifacts(reopened, self.task.id)[0]["artifact"], artifact)
-        from urllib.request import url2pathname
-        from urllib.parse import urlsplit
         artifact_path = Path(url2pathname(urlsplit(artifact.uri).path))
         artifact_path.write_text("tampered", encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "failed integrity verification"):
@@ -223,8 +223,6 @@ class TaskExecutionTests(unittest.TestCase):
         self.assertEqual(execution.get_task_evidence(self.store, task.id), [])
         with self.store._session() as db:
             self.assertEqual(db.execute("SELECT COUNT(*) FROM task_artifacts").fetchone()[0], 0)
-        from urllib.parse import urlsplit
-        from urllib.request import url2pathname
         artifact_path = Path(url2pathname(urlsplit(artifact.uri).path))
         self.assertFalse(artifact_path.exists())
 
