@@ -8,6 +8,7 @@ from typing import Protocol, runtime_checkable
 
 from jarvis.config import Settings
 from jarvis.ollama import OllamaClient, OllamaError
+from jarvis.resource_manager import ResourceManager
 
 
 @runtime_checkable
@@ -35,8 +36,14 @@ class ModelProvider(Protocol):
 class OllamaProvider:
     """Provider adapter that preserves the existing Ollama client behavior."""
 
-    def __init__(self, client: OllamaClient, settings: Settings | None = None):
+    def __init__(
+        self,
+        client: OllamaClient,
+        settings: Settings | None = None,
+        resource_manager: ResourceManager | None = None,
+    ):
         self.client = client
+        self.resource_manager = resource_manager or ResourceManager()
         self.settings = getattr(client, "settings", None) or settings
         if self.settings is None:
             raise ValueError("Provider requires model settings")
@@ -46,33 +53,38 @@ class OllamaProvider:
         return self.settings.model
 
     def chat(self, messages: list[dict], **kwargs):
-        return self.client.chat(messages, **kwargs)
+        with self.resource_manager.inference_slot():
+            return self.client.chat(messages, **kwargs)
 
     def chat_response(self, messages: list[dict], tools: list[dict] | None = None, **kwargs):
         method = getattr(self.client, "chat_response", None)
-        if callable(method):
-            return method(messages, tools=tools, **kwargs)
-        # Preserve support for legacy injected clients that only implement chat().
-        return {"message": {"role": "assistant", "content": self.client.chat(messages, **kwargs)}}
+        with self.resource_manager.inference_slot():
+            if callable(method):
+                return method(messages, tools=tools, **kwargs)
+            # Preserve support for legacy injected clients that only implement chat().
+            return {"message": {"role": "assistant", "content": self.client.chat(messages, **kwargs)}}
 
     def chat_stream(self, messages: list[dict], tools: list[dict] | None = None):
         method = getattr(self.client, "chat_stream", None)
-        if callable(method):
-            yield from method(messages, tools=tools)
-            return
-        yield {"role": "assistant", "content": self.client.chat(messages)}
+        with self.resource_manager.inference_slot():
+            if callable(method):
+                yield from method(messages, tools=tools)
+                return
+            yield {"role": "assistant", "content": self.client.chat(messages)}
 
     def structured_chat(self, messages: list[dict], schema: dict, **kwargs):
         method = getattr(self.client, "structured_chat", None)
         if not callable(method):
             raise OllamaError("Injected model client does not support structured responses")
-        return method(messages, schema, **kwargs)
+        with self.resource_manager.inference_slot():
+            return method(messages, schema, **kwargs)
 
     def embed(self, texts: list[str], timeout: float | None = None):
         method = getattr(self.client, "embed", None)
         if not callable(method):
             raise OllamaError("Injected model client does not support embeddings")
-        return method(texts, timeout=timeout)
+        with self.resource_manager.inference_slot():
+            return method(texts, timeout=timeout)
 
     def list_models(self):
         method = getattr(self.client, "list_models", None)
@@ -90,9 +102,12 @@ class ModelRouter:
 
     def __init__(self, settings: Settings, *, primary_client: OllamaClient | None = None):
         self.settings = settings
+        self.resources = ResourceManager()
         self._providers: dict[str, OllamaProvider] = {}
         if primary_client is not None:
-            self._providers["primary"] = OllamaProvider(primary_client, settings)
+            self._providers["primary"] = OllamaProvider(
+                primary_client, settings, self.resources
+            )
 
     def provider(self, role: str = "primary") -> OllamaProvider:
         if role not in {"primary", "coding", "embeddings"}:
@@ -119,7 +134,8 @@ class ModelRouter:
                     raise ValueError("Не задана embedding-модель.")
                 configured = replace(self.settings, model=model)
             self._providers[role] = OllamaProvider(
-                OllamaClient(configured, keep_alive=keep_alive)
+                OllamaClient(configured, keep_alive=keep_alive),
+                resource_manager=self.resources,
             )
         return self._providers[role]
 
