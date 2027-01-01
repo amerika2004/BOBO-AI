@@ -342,16 +342,16 @@ def completion_gate_notice(tool_events, language="ru"):
             failed_reviews.append({"summary": missing_diff})
         elif diff_result.get("truncated"):
             failed_reviews.append({"summary": truncated_diff})
-        elif latest_review is not None:
-            event, result = latest_review
-            if (
-                event.get("status") != "completed"
-                or result.get("status") != "passed"
-                or result.get("decision") != "approve"
-            ):
-                failed_reviews.append(result)
-        elif has_diff:
+        elif has_diff and latest_review is None:
             failed_reviews.append({"summary": missing_review})
+    if latest_review is not None:
+        event, result = latest_review
+        if (
+            event.get("status") != "completed"
+            or result.get("status") != "passed"
+            or result.get("decision") != "approve"
+        ):
+            failed_reviews.append(result)
     if not failed_checks and not failed_reviews:
         return ""
     labels = {
