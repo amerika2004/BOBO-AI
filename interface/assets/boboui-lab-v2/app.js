@@ -554,7 +554,85 @@
         const actions = document.createElement('div'); actions.className = 'item-actions';
         const status = document.createElement('button'); status.textContent = item.status === 'completed' ? 'Вернуть в ожидание' : 'Отметить выполненной'; status.onclick = async () => { try { await api('/tasks/' + encodeURIComponent(item.id), 'PATCH', {status:item.status === 'completed' ? 'pending' : 'completed'}); await loadTasks(); } catch (error) { $('task-error').textContent = error.message; } };
         const remove = document.createElement('button'); remove.textContent = 'Удалить'; remove.onclick = async () => { if (!confirm(`Удалить задачу «${item.title}»?`)) return; try { await api('/tasks/' + encodeURIComponent(item.id), 'DELETE'); await loadTasks(); } catch (error) { $('task-error').textContent = error.message; } };
-        actions.append(status, remove); card.append(title, description, source, actions); $('task-items').append(card);
+        const detailPanel = document.createElement('details'); detailPanel.className = 'create-disclosure task-evidence-details';
+        const detailTitle = document.createElement('summary'); detailTitle.textContent = 'Этапы, доказательства и результаты';
+        const detailContent = document.createElement('div'); detailContent.className = 'task-evidence-content';
+        detailPanel.append(detailTitle, detailContent);
+        detailPanel.addEventListener('toggle', async () => {
+          if (!detailPanel.open || detailPanel.dataset.loaded === 'true') return;
+          detailContent.replaceChildren();
+          const loading = document.createElement('p'); loading.textContent = 'Загружаю проверяемые результаты…';
+          detailContent.append(loading);
+          try {
+            const base = '/tasks/' + encodeURIComponent(item.id);
+            const [stepsData, evidenceData, artifactsData, resultsData] = await Promise.all([
+              api(base + '/steps'), api(base + '/evidence'),
+              api(base + '/artifacts'), api(base + '/results')
+            ]);
+            detailContent.replaceChildren();
+            const results = resultsData.items || [];
+            for (const step of stepsData.items || []) {
+              const section = document.createElement('section'); section.className = 'task-evidence-step';
+              const heading = document.createElement('strong');
+              let stepDetails = null;
+              try { stepDetails = JSON.parse(step.instruction); } catch { /* Legacy plain-text step. */ }
+              heading.textContent = 'Шаг ' + (step.position + 1) + ' · ' +
+                (({pending:'Ожидает',running:'Выполняется',completed:'Завершён',blocked:'Требует проверки'})[step.status] || step.status);
+              const instruction = document.createElement('p');
+              instruction.textContent = stepDetails?.instruction || step.instruction;
+              section.append(heading, instruction);
+              const result = results.find(entry => entry.result.step_position === step.position);
+              if (result) {
+                const summary = document.createElement('p');
+                summary.textContent = result.result.agent_id + ': ' + result.result.summary;
+                section.append(summary);
+              }
+              const evidence = (evidenceData.items || []).filter(entry => entry.evidence.step_position === step.position);
+              if (evidence.length) {
+                const evidenceTitle = document.createElement('strong'); evidenceTitle.textContent = 'Источники и доказательства';
+                const list = document.createElement('ul');
+                for (const entry of evidence) {
+                  const row = document.createElement('li'), ref = entry.evidence;
+                  if (ref.kind === 'url' && /^https?:\/\//i.test(ref.uri)) {
+                    const link = document.createElement('a'); link.href = ref.uri;
+                    link.target = '_blank'; link.rel = 'noopener noreferrer';
+                    link.textContent = ref.title || ref.uri; row.append(link);
+                  } else row.textContent = ref.title || ref.uri;
+                  if (ref.content_hash) {
+                    const hash = document.createElement('small'); hash.textContent = ' · SHA-256 ' + ref.content_hash.slice(0, 12);
+                    row.append(hash);
+                  }
+                  list.append(row);
+                }
+                section.append(evidenceTitle, list);
+              }
+              const artifacts = (artifactsData.items || []).filter(entry => entry.artifact.step_position === step.position);
+              if (artifacts.length) {
+                const artifactTitle = document.createElement('strong'); artifactTitle.textContent = 'Артефакты';
+                const list = document.createElement('ul');
+                for (const entry of artifacts) {
+                  const row = document.createElement('li'), link = document.createElement('a');
+                  link.href = base + '/artifacts/' + entry.id;
+                  link.textContent = 'Скачать результат (' + entry.artifact.size_bytes + ' байт)';
+                  row.append(link); list.append(row);
+                }
+                section.append(artifactTitle, list);
+              }
+              detailContent.append(section);
+            }
+            if (!stepsData.items?.length) {
+              const empty = document.createElement('p'); empty.textContent = 'Для этой задачи пока нет сохранённых шагов.';
+              detailContent.append(empty);
+            }
+            detailPanel.dataset.loaded = 'true';
+          } catch (error) {
+            detailContent.replaceChildren();
+            const message = document.createElement('p'); message.className = 'panel-error';
+            message.textContent = 'Не удалось загрузить доказательства: ' + error.message;
+            detailContent.append(message);
+          }
+        });
+        actions.append(status, remove); card.append(title, description, source, actions, detailPanel); $('task-items').append(card);
       }
     } catch (error) { $('task-error').textContent = error.message; }
   }
