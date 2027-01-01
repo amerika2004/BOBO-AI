@@ -238,7 +238,8 @@ def _direct_project_check_request(
         if "ruff" in normalized or "линтер" in normalized:
             requested_checks = ["ruff"]
         elif any(term in normalized for term in (
-            "unittest", "unit test", "unit-test", "юнит-тест", "юнит тест",
+            "unittest", "unit test", "unit-test", "unit-тест", "unit тест",
+            "юнит-тест", "юнит тест",
         )):
             requested_checks = ["unittest"]
         elif "pytest" in normalized:
