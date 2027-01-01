@@ -44,6 +44,38 @@ class ResourceManagerTests(unittest.TestCase):
                     self.fail("A second inference must not enter the active slot")
         self.assertEqual(manager.status()["inference_waiting"], 0)
 
+    def test_higher_priority_inference_runs_before_lower_priority_waiter(self):
+        manager = ResourceManager()
+        order = []
+        low_started = threading.Event()
+        high_started = threading.Event()
+
+        def worker(priority, marker, started):
+            started.set()
+            with manager.inference_slot(priority=priority, timeout=2):
+                order.append(marker)
+
+        with manager.inference_slot(priority=100):
+            low = threading.Thread(target=worker, args=(80, "background", low_started))
+            low.start()
+            self.assertTrue(low_started.wait(1))
+            deadline = time.monotonic() + 1
+            while manager.status()["inference_waiting"] != 1 and time.monotonic() < deadline:
+                time.sleep(0.005)
+
+            high = threading.Thread(target=worker, args=(10, "interactive", high_started))
+            high.start()
+            self.assertTrue(high_started.wait(1))
+            deadline = time.monotonic() + 1
+            while manager.status()["inference_waiting"] != 2 and time.monotonic() < deadline:
+                time.sleep(0.005)
+
+        low.join(timeout=2)
+        high.join(timeout=2)
+        self.assertFalse(low.is_alive())
+        self.assertFalse(high.is_alive())
+        self.assertEqual(order, ["interactive", "background"])
+
     def test_snapshot_reports_best_effort_resource_fields(self):
         manager = ResourceManager()
         snapshot = manager.snapshot()
