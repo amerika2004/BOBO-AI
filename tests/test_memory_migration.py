@@ -1,12 +1,15 @@
 """Tests for the read-only legacy memory migration inventory."""
 from __future__ import annotations
 
+import io
+import json
 import sqlite3
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
 
-from jarvis.memory.migration import MemoryMigrationError, inspect_legacy_database
+from jarvis.memory.migration import MemoryMigrationError, inspect_legacy_database, main
 
 
 class MemoryMigrationDryRunTests(unittest.TestCase):
@@ -94,6 +97,16 @@ class MemoryMigrationDryRunTests(unittest.TestCase):
                 "owner attribution is unavailable" in warning for warning in report.warnings
             ))
             self.assertEqual(report.total_rows, 5)
+
+    def test_cli_emits_read_only_json_report(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "legacy.sqlite3"
+            sqlite3.connect(path).close()
+            output = io.StringIO()
+            with redirect_stdout(output):
+                result = main([str(path)])
+            self.assertEqual(result, 0)
+            self.assertEqual(json.loads(output.getvalue())["writes_performed"], 0)
 
     def test_missing_database_is_rejected(self):
         with tempfile.TemporaryDirectory() as directory:
