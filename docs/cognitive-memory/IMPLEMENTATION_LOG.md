@@ -398,3 +398,11 @@
 - The endpoint returns active promoted candidates only and includes retrieval reason, score, matched terms, BM25 rank/score and graph provenance.
 - Learning view now has a retrieval query control and renders the trace using DOM textContent (no HTML injection); Enter and button submission are supported.
 - Added documentation/test-plan criteria. Full project selector, Knowledge Graph visualization and richer observability panels remain open.
+
+
+## 2027-01-02 — RET-007 — Explainable retrieval score components
+
+- Each sparse result now exposes title/body term-hit counts, lexical score, confidence multiplier and BM25 rank bonus alongside total score.
+- Graph-expanded neighbours expose their seed score and graph weight separately, with the source candidate/relation already present.
+- Retrieval Debugger renders the score breakdown using textContent; no client-side HTML interpolation.
+- Added regression assertion for score-component trace and updated the test plan.
