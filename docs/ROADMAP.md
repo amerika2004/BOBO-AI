@@ -15,7 +15,7 @@
 - Streaming checkpoint-и: tool events сохраняются в SQLite до отправки события клиенту.
 - Ограничение размера снимка и событий.
 - Сохраняемые шаги планировщика записываются с `schema_version: 1`; чтение legacy-строк сохранено.
-- Локально на 283ca92: Ruff и 190 unit-тестов прошли; новые изменения versioned plan ожидают проверки.
+- Локально на 283ca92: Ruff и 190 unit-тестов прошли. Изменения versioned plan прошли GitHub Actions run #142: Ruff, Python unit tests и PowerShell parsing.
 
 Осталось:
 1. Полные версионированные контракты TaskPlan и AgentResult; текущий schema v1 пока оборачивает только сохраняемый payload отдельного шага.
