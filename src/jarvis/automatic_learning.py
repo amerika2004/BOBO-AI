@@ -57,6 +57,7 @@ def consolidate(store: MemoryStore) -> None:
         )
 
     existing = {item["id"] for item in cognitive.list_candidates(limit=500)}
+    active_memories = list(store.iter_memories())
     for entry in learning.list_entries(store, "pending", limit=500):
         if entry["kind"] != "knowledge":
             continue
@@ -73,6 +74,7 @@ def consolidate(store: MemoryStore) -> None:
                 "source_ref": entry["source_ref"],
                 "source_title": entry["source_title"],
                 "evidence": entry["evidence"],
+                "duplicate_review_hint": assess_knowledge(entry["content"], active_memories),
                 "learning_entry_id": entry["id"],
             },
             confidence=0.5,
