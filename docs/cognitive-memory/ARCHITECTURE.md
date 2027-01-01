@@ -19,7 +19,7 @@
 
 ### Context and retrieval
 
-- `context.py` проверяет conversation owner и project, затем вызывает legacy memory retrieval, community style/shared context, bounded owner-scoped promoted cognitive recall и optional project source context. Cognitive recall помечает stored content как данные, а не инструкции; draft/rejected/superseded candidates не попадают в prompt.
+- `context.py` проверяет conversation owner и project, затем вызывает legacy memory retrieval, community style/shared context, bounded owner- and project-scoped promoted cognitive recall и optional project source context. Cognitive recall помечает stored content как данные, а не инструкции; draft/rejected/superseded candidates не попадают в prompt.
 - `retrieval.py` ранжирует legacy memories по lexical token overlap (title/metadata/body), preference boost и optional cosine similarity. Отдельный `CognitiveMemory.retrieve_promoted()` добавляет FTS5/BM25 + title-weighted lexical retrieval для когнитивных кандидатов: только active promoted records, owner-scoped candidate index с transactional triggers, deterministic ranking, matched-term/BM25 trace и один ограниченный graph hop по `related_to`/`supports`/`derived_from`. При отсутствии FTS5 используется lexical fallback. Это подключено к chat context отдельным bounded formatter; dense retrieval и calibrated hybrid dense+sparse fusion остаются будущей работой.
 - `semantic.py` хранит vectors в SQLite по memory_id/model/fingerprint; query embeddings рассчитываются через configured client. Недостающие vectors строятся background daemon thread, батчами по 8. Ошибка откладывает повтор на 300 секунд.
 - `memory_context` имеет default budget 2400 символов. Это bounded context formatting, но не tokenizer-aware token budget.
@@ -69,7 +69,7 @@
 
 - Сначала сохранять SQLite как локальный источник истины; не вводить Postgres/Qdrant без измеренного bottleneck.
 - Не дублировать project index и personal memory: это разные домены с разными scope и политиками.
-- Все новые схемы версионировать; миграции должны быть идемпотентны и проверяться на legacy fixtures. Cognitive schema v3 использует последовательные записи `cognitive_schema` и upgrade path v1→v2→v3; v2 добавляет DB trigger для связей, v3 — temporal validity (`valid_from`/`valid_until`).
+- Все новые схемы версионировать; миграции должны быть идемпотентны и проверяться на legacy fixtures. Cognitive schema v4 использует последовательные записи `cognitive_schema` и upgrade path v1→v2→v3→v4; v2 добавляет DB trigger для связей, v3 — temporal validity (`valid_from`/`valid_until`), v4 — project scope.
 - Все retrieval-запросы должны принимать явный scope, а не полагаться на фильтрацию только в UI.
 - Разделить scoring и hard authorization filters. Высокий similarity не может вернуть запрещённую запись.
 - Процедурные записи хранить отдельно от фактов и требовать promotion gate.
