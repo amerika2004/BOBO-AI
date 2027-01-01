@@ -490,16 +490,19 @@ def make_handler(
 
                 quality_model = model_router.coding.settings.model
                 fast_model = model_router.primary.settings.model
+                reviewer_model = model_router.provider("reviewer").settings.model
                 try:
                     installed_models = {name.removesuffix(":latest") for name in ollama.list_models()}
                     quality_installed = quality_model.removesuffix(":latest") in installed_models
                     fast_installed = fast_model.removesuffix(":latest") in installed_models
+                    reviewer_installed = reviewer_model.removesuffix(":latest") in installed_models
                 except OllamaError:
-                    quality_installed = fast_installed = None
+                    quality_installed = fast_installed = reviewer_installed = None
                 self._send_json(200, {
                     "model": quality_model, "installed": quality_installed,
                     "fast_model": fast_model, "fast_installed": fast_installed,
                     "quality_model": quality_model, "quality_installed": quality_installed,
+                    "reviewer_model": reviewer_model, "reviewer_installed": reviewer_installed,
                     "default_mode": "auto",
                     "docs_ready": (coding.coding_docs.ROOT / "index.sqlite3").exists(),
                     "plugins": coding.catalog(),
