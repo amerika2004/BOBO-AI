@@ -10,7 +10,7 @@
 | Документационная структура и ТЗ | **ГОТОВО** | Пакет документации создан и связан из `docs/README.md` |
 | Этап 0: baseline-аудит памяти | **В ПРОЦЕССЕ** | Core, project index, часть UI, API routes и расширенный набор тестов просмотрены; полный lifecycle/security audit продолжается |
 | Этап 1: Memory Foundation | **В ПРОЦЕССЕ** | Episodes/candidates/links, owner scope, audit chain, promotion evidence; worker, owner-scoped read/reject API и базовая UI-панель с отклонением draft подключены |
-| Этап 2: Retrieval & Governance | **В ПРОЦЕССЕ** | Добавлен изолированный sparse retrieval promoted candidates с one-hop graph expansion и trace; нет dense fusion, temporal validity, chat integration и полного governance |
+| Этап 2: Retrieval & Governance | **В ПРОЦЕССЕ** | Добавлен изолированный sparse retrieval promoted candidates с one-hop graph expansion, trace и temporal validity; нет dense fusion, chat integration и полного governance |
 | Этап 3: Consolidation & Scaffold Learning | **В ПРОЦЕССЕ** | Фоновый worker переведён на capture/staging-only: автопринятие отключено; реальный replay/evaluator pipeline ещё не реализован |
 | Этап 4: Operations UI | **НЕ ГОТОВО** | Есть базовые Memory и Learning views; расширенные cognitive/observability panels отсутствуют в просмотренной разметке |
 | Этап 5: Sleep / Parameter Learning | **НЕ ГОТОВО** | Периодический consolidation worker есть; parameter-level learning не обнаружено |
