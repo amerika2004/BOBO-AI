@@ -269,7 +269,10 @@ class TaskArtifact:
         position = payload.get("step_position")
         if position is not None and (type(position) is not int or position < 0):
             raise ValueError("step_position must be a nonnegative integer")
-        return cls(
+        media_type = _text(
+            payload.get("media_type", "application/octet-stream"), "media_type", maximum=120
+        )
+        if not re.fullmatch(r"[A-Za-z0-9!#        return cls(
             task_id=_text(payload["task_id"], "task_id", maximum=128),
             agent_id=_text(payload["agent_id"], "agent_id", maximum=128),
             kind=kind,
@@ -277,6 +280,28 @@ class TaskArtifact:
             content_hash=digest,
             size_bytes=size,
             media_type=_text(payload.get("media_type", "application/octet-stream"), "media_type", maximum=120),
+            step_position=position,
+            schema_version=version,
+        )^_.+-]+/[A-Za-z0-9!#        return cls(
+            task_id=_text(payload["task_id"], "task_id", maximum=128),
+            agent_id=_text(payload["agent_id"], "agent_id", maximum=128),
+            kind=kind,
+            uri=_text(payload["uri"], "uri", maximum=2000),
+            content_hash=digest,
+            size_bytes=size,
+            media_type=_text(payload.get("media_type", "application/octet-stream"), "media_type", maximum=120),
+            step_position=position,
+            schema_version=version,
+        )^_.+-]+", media_type):
+            raise ValueError("media_type must be a safe MIME type without parameters")
+        return cls(
+            task_id=_text(payload["task_id"], "task_id", maximum=128),
+            agent_id=_text(payload["agent_id"], "agent_id", maximum=128),
+            kind=kind,
+            uri=_text(payload["uri"], "uri", maximum=2000),
+            content_hash=digest,
+            size_bytes=size,
+            media_type=media_type,
             step_position=position,
             schema_version=version,
         )
