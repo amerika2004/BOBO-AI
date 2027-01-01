@@ -12,7 +12,7 @@ import sqlite3
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Callable, Sequence
+from collections.abc import Callable, Sequence
 
 
 @dataclass(frozen=True, slots=True)
@@ -91,9 +91,10 @@ class ReplayEvaluationPipeline:
         candidate_text: str,
         cases: Sequence[ReplayCase],
         *,
-        replay: Callable[[str], str],
+        replay: Callable[[str, str], str],
         regression: Callable[[], bool],
         independent_review: Callable[[str, tuple[dict[str, object], ...]], bool],
+        reviewer_id: str,
     ) -> EvaluationResult:
         if not isinstance(candidate_id, str) or not candidate_id.strip():
             raise ValueError("candidate_id is required")
@@ -108,10 +109,15 @@ class ReplayEvaluationPipeline:
         if len(set(ids)) != len(ids):
             raise ValueError("replay case IDs must be unique")
 
+        if not isinstance(reviewer_id, str) or not reviewer_id.strip():
+            raise ValueError("reviewer_id is required")
+        if reviewer_id.strip() == self.evaluator_version:
+            raise ValueError("independent reviewer must have a distinct identity")
+
         candidate_hash = _digest(candidate_text)
         outcomes = []
         for case in cases:
-            actual = replay(case.input_text)
+            actual = replay(candidate_text, case.input_text)
             passed = isinstance(actual, str) and actual == case.expected_output
             outcomes.append({
                 "case_id": case.case_id,
@@ -128,6 +134,7 @@ class ReplayEvaluationPipeline:
             "candidate_id": candidate_id,
             "candidate_hash": candidate_hash,
             "evaluator_version": self.evaluator_version,
+            "reviewer_id": reviewer_id.strip(),
             "replay_passed": replay_passed,
             "regression_passed": regression_passed,
             "independent_review_passed": review_passed,
@@ -175,4 +182,11 @@ class ReplayEvaluationPipeline:
             and payload.get("candidate_id") == candidate_id
             and payload.get("candidate_hash") == _digest(candidate_text)
             and payload.get("evaluator_version") == row["evaluator_version"]
+            and payload.get("replay_passed") is bool(row["replay_passed"])
+            and payload.get("regression_passed") is bool(row["regression_passed"])
+            and payload.get("independent_review_passed")
+            is bool(row["independent_review_passed"])
+            and isinstance(payload.get("reviewer_id"), str)
+            and bool(payload["reviewer_id"].strip())
+            and payload["reviewer_id"] != row["evaluator_version"]
         )
