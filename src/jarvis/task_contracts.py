@@ -48,8 +48,33 @@ class TaskStep:
             raise ValueError("Invalid task step instruction") from exc
         return cls(kind=kind, instruction=instruction)
 
+    @classmethod
+    def from_json(cls, value):
+        try:
+            payload = json.loads(value)
+        except (TypeError, json.JSONDecodeError) as exc:
+            raise ValueError("Invalid task step JSON") from exc
+        if isinstance(payload, dict) and "schema_version" in payload:
+            if set(payload) != {"schema_version", "step"}:
+                raise ValueError("Invalid versioned task step")
+            version = payload["schema_version"]
+            if type(version) is not int or version != CONTRACT_SCHEMA_VERSION:
+                raise ValueError("Unsupported plan schema version")
+            payload = payload["step"]
+        return cls.from_dict(payload)
+
     def to_dict(self):
         return {"kind": self.kind, "instruction": self.instruction}
+
+    def to_json(self):
+        return json.dumps(
+            {
+                "schema_version": CONTRACT_SCHEMA_VERSION,
+                "step": self.to_dict(),
+            },
+            ensure_ascii=False,
+            sort_keys=True,
+        )
 
 
 @dataclass(frozen=True, slots=True)

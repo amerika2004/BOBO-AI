@@ -38,6 +38,9 @@ class PlanningTests(unittest.TestCase):
                 {"kind": "write", "instruction": "Draft"},
             )
             self.assertIn('"schema_version": 1', stored)
+            plan = task_execution.get_plan(store, task.id)
+            self.assertEqual(plan.goal, "Create a draft")
+            self.assertEqual(plan.steps[0].instruction, "Draft")
 
     def test_legacy_plan_step_remains_readable(self):
         legacy = '{"kind": "analyze", "instruction": "Compare"}'

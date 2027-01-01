@@ -6,9 +6,9 @@ import re
 from dataclasses import asdict
 
 from jarvis import intent, learning, research_analysis, task_execution
-from jarvis.task_contracts import TaskPlan, TaskStep
+from jarvis.task_contracts import CONTRACT_SCHEMA_VERSION, TaskPlan, TaskStep
 
-PLAN_SCHEMA_VERSION = 1
+PLAN_SCHEMA_VERSION = CONTRACT_SCHEMA_VERSION
 _KINDS = {"research", "analyze", "write"}
 
 
@@ -55,29 +55,12 @@ def validate_plan(plan):
 
 def serialize_step(step):
     """Persist a plan step in a versioned envelope."""
-    validated = TaskStep.from_dict(step)
-    return json.dumps(
-        {"schema_version": PLAN_SCHEMA_VERSION, "step": validated.to_dict()},
-        ensure_ascii=False,
-    )
+    return TaskStep.from_dict(step).to_json()
 
 
 def deserialize_step(value):
     """Read a versioned step while retaining compatibility with legacy rows."""
-    try:
-        payload = json.loads(value)
-    except (TypeError, json.JSONDecodeError) as exc:
-        raise ValueError("Invalid stored plan step") from exc
-    if isinstance(payload, dict) and "schema_version" in payload:
-        if set(payload) != {"schema_version", "step"}:
-            raise ValueError("Invalid versioned plan step")
-        if (
-            type(payload["schema_version"]) is not int
-            or payload["schema_version"] != PLAN_SCHEMA_VERSION
-        ):
-            raise ValueError("Unsupported plan schema version")
-        payload = payload["step"]
-    return TaskStep.from_dict(payload).to_dict()
+    return TaskStep.from_json(value).to_dict()
 
 
 def create_plan(store, client, goal):
@@ -108,11 +91,7 @@ def create_plan(store, client, goal):
         }
     )
     task = store.create_task(goal[:120], goal)
-    task_execution.set_steps(
-        store,
-        task.id,
-        [serialize_step(step.to_dict()) for step in task_plan.steps],
-    )
+    task_execution.set_plan(store, task.id, task_plan)
     return task
 
 

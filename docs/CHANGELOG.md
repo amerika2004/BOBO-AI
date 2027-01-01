@@ -1,3 +1,7 @@
+## 2027-01-01 — durable TaskPlan persistence
+
+- `feat(tasks): сохранять полный TaskPlan в SQLite` — добавлены `task_plans`, `set_plan` и `get_plan`. Полный schema v1 envelope и упорядоченные pending steps записываются одной транзакцией; повторная запись запрещена; чтение повторно валидирует payload и версию. Legacy step-only задачи продолжают читаться. Изменение ожидает CI.
+
 ## 2027-01-01 — типизированные контракты задач и агентов
 
 - `feat(tasks): добавить версионированные контракты` — добавлены immutable TaskStep, TaskPlan и AgentResult schema v1 со строгой проверкой структуры, типов, статусов и ограничений размера; добавлен JSON round-trip. Планировщик проверяет TaskPlan до создания задачи и сохранения шагов. Совместимость с legacy SQLite step rows сохранена. Полное хранение TaskPlan и реальный AgentResult handoff пока не подключены. GitHub Actions run #162: Ruff, 203 unit-теста и PowerShell parsing — успешно; локальная проверка на ПК пользователя ещё не выполнялась.

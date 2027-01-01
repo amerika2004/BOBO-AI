@@ -125,3 +125,8 @@ HTTP-исследователь выполняет поиск DuckDuckGo и чт
 - `AgentResult`: task_id, agent_id, status, summary и ограниченные коллекции evidence/artifacts/tests/risks.
 
 Каждый контракт предоставляет `from_dict` / `to_dict`; TaskPlan и AgentResult также поддерживают JSON round-trip. Никакие новые зависимости не добавлены. Planning валидирует полный план до создания task record, но существующее SQLite-хранилище пока сохраняет отдельные versioned step envelopes для совместимости. AgentResult пока не подключён к фактическому agent handoff.
+
+
+### Durable TaskPlan storage
+
+SQLite теперь использует таблицу `task_plans(task_id PRIMARY KEY, schema_version, payload)` рядом с `task_steps`. `task_execution.set_plan` повторно валидирует TaskPlan и атомарно вставляет полный JSON envelope и соответствующие упорядоченные шаги со статусом pending в одной транзакции. Повторное назначение плана или шагов отклоняется. `get_plan` валидирует payload и сверяет версию из JSON с колонкой таблицы. Legacy-задачи с task_steps, но без task_plans, остаются совместимыми: `get_plan` возвращает None. AgentResult пока не сохраняется и не участвует в handoff.

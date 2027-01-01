@@ -1,4 +1,5 @@
 import json
+import sqlite3
 import tempfile
 import unittest
 from concurrent.futures import ThreadPoolExecutor
@@ -8,6 +9,7 @@ from unittest.mock import patch
 
 from jarvis import task_execution as execution
 from jarvis.memory import MemoryStore
+from jarvis.task_contracts import TaskPlan, TaskStep
 
 
 class TaskExecutionTests(unittest.TestCase):
@@ -20,6 +22,85 @@ class TaskExecutionTests(unittest.TestCase):
 
     def tearDown(self):
         self.temp.cleanup()
+
+    def test_set_plan_persists_envelope_and_ordered_steps(self):
+        task = self.store.create_task("Persist a plan")
+        plan = TaskPlan.from_dict({
+            "schema_version": 1,
+            "goal": "Prepare a release",
+            "steps": [
+                {"kind": "analyze", "instruction": "Review changes"},
+                {"kind": "write", "instruction": "Write release notes"},
+            ],
+        })
+
+        persisted = execution.set_plan(self.store, task.id, plan)
+        self.assertEqual(persisted, plan)
+        self.assertEqual(execution.get_plan(self.store, task.id), plan)
+        steps = execution.get_steps(self.store, task.id)
+        self.assertEqual([step["position"] for step in steps], [0, 1])
+        self.assertEqual(
+            [TaskStep.from_json(step["instruction"]).kind for step in steps],
+            ["analyze", "write"],
+        )
+
+        reopened = MemoryStore(self.path, owner_id="one")
+        self.assertEqual(execution.get_plan(reopened, task.id), plan)
+
+    def test_set_plan_rolls_back_envelope_when_step_insert_fails(self):
+        task = self.store.create_task("Atomic plan")
+        with self.store._session() as db:
+            db.execute(
+                "CREATE TRIGGER reject_task_step BEFORE INSERT ON task_steps "
+                "WHEN NEW.instruction LIKE '%REJECT%' "
+                "BEGIN SELECT RAISE(ABORT, 'simulated step insert failure'); END"
+            )
+        plan = TaskPlan.from_dict({
+            "schema_version": 1,
+            "goal": "Prepare a release",
+            "steps": [{"kind": "write", "instruction": "REJECT this step"}],
+        })
+
+        with self.assertRaises(sqlite3.IntegrityError):
+            execution.set_plan(self.store, task.id, plan)
+        self.assertIsNone(execution.get_plan(self.store, task.id))
+        self.assertEqual(execution.get_steps(self.store, task.id), [])
+
+    def test_get_plan_rejects_mismatched_storage_version(self):
+        task = self.store.create_task("Version mismatch")
+        plan = TaskPlan.from_dict({
+            "schema_version": 1,
+            "goal": "Prepare a release",
+            "steps": [{"kind": "write", "instruction": "Draft"}],
+        })
+        execution.set_plan(self.store, task.id, plan)
+        with self.store._session() as db:
+            db.execute(
+                "UPDATE task_plans SET schema_version=2 WHERE task_id=?",
+                (task.id,),
+            )
+        with self.assertRaisesRegex(ValueError, "does not match its envelope"):
+            execution.get_plan(self.store, task.id)
+
+    def test_legacy_step_only_task_has_no_plan_envelope(self):
+        self.assertIsNone(execution.get_plan(self.store, self.task.id))
+
+    def test_set_plan_rejects_existing_steps_without_partial_plan(self):
+        task = self.store.create_task("Legacy task")
+        execution.set_steps(self.store, task.id, ["legacy instruction"])
+        plan = TaskPlan.from_dict({
+            "schema_version": 1,
+            "goal": "Prepare a release",
+            "steps": [{"kind": "write", "instruction": "Draft"}],
+        })
+
+        with self.assertRaisesRegex(ValueError, "already has a plan or steps"):
+            execution.set_plan(self.store, task.id, plan)
+        self.assertIsNone(execution.get_plan(self.store, task.id))
+        self.assertEqual(
+            execution.get_steps(self.store, task.id)[0]["instruction"],
+            "legacy instruction",
+        )
 
     def test_resume_skips_completed_steps(self):
         calls = []

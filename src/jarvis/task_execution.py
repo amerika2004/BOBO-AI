@@ -3,6 +3,8 @@
 import json
 import uuid
 
+from jarvis.task_contracts import TaskPlan
+
 _PROCESS_INSTANCE = uuid.uuid4().hex
 
 
@@ -10,6 +12,9 @@ def _initialize(db):
     db.execute("""CREATE TABLE IF NOT EXISTS task_steps (
         task_id TEXT NOT NULL, position INTEGER NOT NULL, instruction TEXT NOT NULL,
         status TEXT NOT NULL, result TEXT, PRIMARY KEY(task_id, position))""")
+    db.execute("""CREATE TABLE IF NOT EXISTS task_plans (
+        task_id TEXT PRIMARY KEY NOT NULL, schema_version INTEGER NOT NULL,
+        payload TEXT NOT NULL)""")
 
 
 def set_steps(store, task_id, instructions):
@@ -21,10 +26,59 @@ def set_steps(store, task_id, instructions):
         raise ValueError("Steps must be nonempty strings")
     with store._session() as db:
         _initialize(db)
-        if db.execute("SELECT 1 FROM task_steps WHERE task_id=?", (task_id,)).fetchone():
-            raise ValueError("Task already has steps")
+        if (
+            db.execute("SELECT 1 FROM task_plans WHERE task_id=?", (task_id,)).fetchone()
+            or db.execute("SELECT 1 FROM task_steps WHERE task_id=?", (task_id,)).fetchone()
+        ):
+            raise ValueError("Task already has a plan or steps")
         db.executemany("INSERT INTO task_steps VALUES (?, ?, ?, 'pending', NULL)",
                        [(task_id, i, step.strip()) for i, step in enumerate(instructions)])
+
+
+def set_plan(store, task_id, plan):
+    """Atomically persist a validated plan envelope and its ordered pending steps."""
+    if store.get_task(task_id) is None:
+        raise ValueError("Task not found")
+    if not isinstance(plan, TaskPlan):
+        raise TypeError("plan must be a TaskPlan")
+    validated = TaskPlan.from_dict(plan.to_dict())
+    payload = validated.to_json()
+    instructions = [step.to_json() for step in validated.steps]
+    with store._session() as db:
+        _initialize(db)
+        if (
+            db.execute("SELECT 1 FROM task_plans WHERE task_id=?", (task_id,)).fetchone()
+            or db.execute("SELECT 1 FROM task_steps WHERE task_id=?", (task_id,)).fetchone()
+        ):
+            raise ValueError("Task already has a plan or steps")
+        db.execute(
+            "INSERT INTO task_plans(task_id, schema_version, payload) VALUES (?, ?, ?)",
+            (task_id, validated.schema_version, payload),
+        )
+        db.executemany(
+            "INSERT INTO task_steps VALUES (?, ?, ?, 'pending', NULL)",
+            [(task_id, position, instruction)
+             for position, instruction in enumerate(instructions)],
+        )
+    return validated
+
+
+def get_plan(store, task_id):
+    """Load and verify a persisted plan; return None for legacy step-only tasks."""
+    if store.get_task(task_id) is None:
+        raise ValueError("Task not found")
+    with store._session() as db:
+        _initialize(db)
+        row = db.execute(
+            "SELECT schema_version, payload FROM task_plans WHERE task_id=?",
+            (task_id,),
+        ).fetchone()
+    if row is None:
+        return None
+    plan = TaskPlan.from_json(row["payload"])
+    if row["schema_version"] != plan.schema_version:
+        raise ValueError("Stored task plan version does not match its envelope")
+    return plan
 
 
 def get_steps(store, task_id):

@@ -52,6 +52,22 @@ class TaskContractTests(unittest.TestCase):
                 "steps": [{"kind": "write", "instruction": "Draft"}],
             })
 
+    def test_task_step_json_round_trip_and_legacy_read(self):
+        step = TaskStep.from_dict({"kind": "write", "instruction": "Draft"})
+        self.assertEqual(TaskStep.from_json(step.to_json()), step)
+        self.assertEqual(
+            TaskStep.from_json('{"kind": "write", "instruction": "Draft"}'),
+            step,
+        )
+
+    def test_task_step_rejects_unsupported_schema_version(self):
+        stored = (
+            '{"schema_version": 99, '
+            '"step": {"kind": "write", "instruction": "Draft"}}'
+        )
+        with self.assertRaisesRegex(ValueError, "Unsupported plan schema version"):
+            TaskStep.from_json(stored)
+
     def test_task_step_rejects_extra_fields(self):
         with self.assertRaisesRegex(ValueError, "Invalid task step structure"):
             TaskStep.from_dict({
