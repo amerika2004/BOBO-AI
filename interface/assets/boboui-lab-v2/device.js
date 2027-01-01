@@ -24,7 +24,8 @@
     gpu_memory_total_mb:'Всего VRAM, МБ',gpu_memory_used_mb:'Занято VRAM, МБ',
     gpu_utilization_percent:'Загрузка GPU, %',inference_active:'Выполняется генерация',
     inference_waiting:'Ожидают генерации',inference_active_seconds:'Время текущей генерации, с',
-    max_concurrent_inference:'Лимит параллельных генераций',sampled_at:'Время измерения'};
+    max_concurrent_inference:'Лимит параллельных генераций',inference_priority:'Приоритет текущей генерации',
+    sampled_at:'Время измерения'};
   async function browserInfo() {
     const data = {Платформа:navigator.platform, Язык:navigator.language,
       'Логические процессоры':navigator.hardwareConcurrency || 'Недоступно',
@@ -43,6 +44,7 @@
       'memory_total_bytes','memory_available_bytes'].includes(key) && Number.isFinite(+value))
       return (Number(value) / 1073741824).toFixed(2) + ' ГиБ';
     if (key === 'CurrentTemperature' && Number.isFinite(+value)) return (+value/10-273.15).toFixed(1) + ' °C';
+    if (key === 'inference_priority') return Number(value) <= 10 ? 'Интерактивная задача' : 'Фоновая задача';
     return typeof value === 'object' ? JSON.stringify(value) : String(value);
   }
   const cards = new Map();
