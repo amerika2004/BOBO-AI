@@ -463,6 +463,10 @@ class TaskExecutionTests(unittest.TestCase):
         self.assertEqual(execution.recover_expired_leases(self.store, now=200), [])
         with self.assertRaisesRegex(ValueError, "not eligible"):
             execution.claim_task(self.store, task.id, "new-worker", now=200)
+        execution.resolve_step(self.store, task.id, 0, completed=False)
+        self.assertEqual(self.store.get_task(task.id).status, "pending")
+        renewed = execution.claim_task(self.store, task.id, "new-worker", now=200)
+        self.assertEqual(renewed["agent_id"], "new-worker")
         self.assertIsNotNone(lease)
 
     def test_expired_lease_is_recovered_before_a_new_claim(self):
