@@ -150,3 +150,15 @@ TaskStep расширен полем depends_on: массив уникальны
 AgentResult получает необязательный step_position, который связывает его с конкретным шагом без изменения существующих записей. AgentContext — отдельный строгий контракт schema v1: task_id, goal, step_position, TaskStep и результаты зависимостей. Валидация требует, чтобы каждый dependency result относился к той же задаче, имел статус success, уникальную позицию и точно соответствовал объявленному depends_on; отсутствующий или посторонний результат отклоняется.
 
 planning.execute_plan перед запуском шага строит AgentContext из завершённых шагов и сохранённых AgentResult. Для analyze/write в модель передаётся JSON AgentContext вместо неразборчивого списка всех предыдущих результатов. Для research dependency context добавляется к запросу исследования. Таким образом, независимые шаги не загрязняют контекст друг друга. Исполнитель пока сохраняет последовательный порядок; параллельный scheduler и lease/heartbeat не реализованы.
+
+### Task Lease, Heartbeat и fencing
+
+ task_leases — дополнительная таблица в существующей SQLite базе, а не отдельный scheduler/store. На один task_id допускается одна lease. Захват начинается с BEGIN IMMEDIATE, проверяет owner-scoped task status и вставляет случайный lease_token; уникальный task_id и SQLite write lock сериализуют конкурирующие claims. Активная аренда не перехватывается.
+
+Heartbeat продлевает только lease, у которой одновременно совпадают task_id, owner_id, agent_id и fencing token, а expires_at ещё больше текущего времени. Истёкшую lease нельзя продлить. Все lease времена представлены Unix seconds, что позволяет детерминированно тестировать граничные условия.
+
+При исполнении плана run_next может принимать agent_id/lease_token. Он проверяет активную lease перед переводом pending step в running и повторно внутри транзакции, которая сохраняет AgentResult и переводит шаг в completed. Устаревший исполнитель не может зафиксировать успешное завершение после потери lease. planning.execute_plan завершает задачу через token-checked release; autonomous complete_goal сам захватывает lease. HTTP endpoint запуска плана требует credentials из claim.
+
+Expired lease переводит running task и все running steps в blocked и удаляет lease в одной транзакции. Recovery намеренно не возвращает шаги в pending: внешнее действие могло произойти до аварии, поэтому повтор допустим только после проверки и явного resolve. Повторный claim обнаруживает истёкшую lease и выполняет такое же блокирующее восстановление, а не передаёт задачу новому агенту вслепую. API показывает lease metadata без fencing token; token выдаётся только при успешном claim/heartbeat.
+
+Совместимость: низкоуровневый run_next и execute_plan сохраняют legacy режим без lease для существующих внутренних callers; защищённые API и complete_goal используют lease. Это не означает, что все старые внутренние callers автоматически fenced. Heartbeat является явным API-вызовом агента; отдельный фоновый heartbeat thread не создаётся.
