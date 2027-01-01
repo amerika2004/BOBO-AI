@@ -2,6 +2,31 @@
 
 Журнал фиксирует реальные действия в репозитории. Новые записи добавляются сверху. Не записывать план как выполненное действие.
 
+## 2027-01-02 — AUDIT-002 — Project index, UI, API и расширенные тесты
+
+**Статус:** В ПРОЦЕССЕ (дополнительный проход завершён; stage 0 ещё открыт).
+
+**Изучено дополнительно:**
+- `memory/project_index.py`, `project_semantic.py`;
+- `interface/index.html` — разметка Memory/Learning и project index;
+- API route inventory в `src/jarvis/api.py`;
+- `test_memory.py`, `test_memory_advanced.py`, `test_memory_history.py`, `test_automatic_learning.py`, `test_project_context.py`, `test_project_index_refresh.py`, `test_project_semantic.py`, `test_api_security.py`.
+
+**Новые подтверждённые факты:**
+- Project source index — отдельная SQLite база с files/chunks/hash и отдельным chunk vector cache; lexical + semantic результаты объединяются RRF.
+- Project refresh удаляет stale chunks и files; отдельный async refresh path запускает daemon thread.
+- UI сейчас содержит базовые Memory/Learning views, фильтры и project index refresh, но не полноценные cognitive/observability dashboards из ТЗ.
+- API route inventory охватывает memory CRUD/page/archive, suggestions/review, learning collect/review, project index и task lifecycle.
+- `test_automatic_learning.py` содержит `test_consolidates_once_without_manual_review`, то есть авто-принятие не просто случайное поведение worker, а закреплённый текущим тестом контракт.
+- `suggestions.review_suggestion` использует отдельные DB sessions для чтения pending row, записи memory и обновления status. Есть окно гонки при параллельном accept; требуется атомарная транзакция и regression test.
+- Existing tests cover базовые owner isolation, archive, semantic cache invalidation, project index refresh и learning provenance, но не доказывают long-horizon recall, causal graph, replay gate, TTL/supersession или end-to-end forget propagation.
+
+**Проверки:** только чтение исходников и тестов через GitHub. Локальные Ruff/unit tests/CI не запускались; результаты не заявляются.
+
+**Изменённые файлы:** `docs/cognitive-memory/STATUS.md`, `ARCHITECTURE.md`, этот журнал. Production code не менялся.
+
+**Следующий шаг:** закончить полный API auth/scope и community/context audit, изучить schema migration and deletion paths, затем подготовить gap matrix и локальный baseline checklist.
+
 ## 2027-01-02 — AUDIT-001 — Первичный code-level audit memory core
 
 **Статус:** В ПРОЦЕССЕ (первый проход по core завершён; stage 0 не закрыт).
@@ -17,7 +42,7 @@
 - Context budget — символы, default 2400; context builder добавляет community/style и project source context.
 - Learning candidates из web/task имеют provenance/evidence/observed_at и доступны для review.
 - Критичный gap: API startup автоматически запускает `automatic_learning.start()` с периодом 60 секунд. Consolidator автоматически принимает определённые web/task candidates и dialogue suggestions без независимого replay/regression validation. Это противоречит требованию promotion gate.
-- Semantic vector table имеет FK cascade при hard delete; archived records исключаются из обычного retrieval. Обновлённые записи переиндексируются через fingerprint mismatch.
+- Semantic vector table имеет FK cascade при hard delete memory rows; archived records исключаются из обычного retrieval. Обновлённые записи переиндексируются через fingerprint mismatch.
 
 **Проверки:** исходники и тестовые файлы прочитаны через GitHub. Локальные Ruff/unit tests/CI в этом шаге не запускались. Поэтому никакого PASS по тестам не заявляется.
 
