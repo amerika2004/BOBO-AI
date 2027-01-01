@@ -310,3 +310,5 @@
 - Promotion больше не принимает caller-supplied PromotionEvidence booleans. Теперь он требует persisted artifact ID, проверяет artifact digest, owner/candidate binding, все три pass flags и canonical snapshot полного candidate в транзакции; изменение validity/title/provenance/content/confidence/kind аннулирует ранее созданный artifact.
 - Добавлен DB trigger, запрещающий UPDATE evaluation artifacts; тест подтверждает отказ изменения и сохранность валидности исходного artifact.
 - Переписаны cognitive memory tests: lifecycle/retrieval scenarios теперь получают artifacts через replay pipeline; добавлен regression test на mutation между evaluation и promotion.
+
+- Evaluation artifacts now carry a bounded TTL (default one hour, maximum seven days); verification rejects expired artifacts. Legacy artifact rows without the new expiry column are migrated fail-closed by setting expiry to their original creation time.
