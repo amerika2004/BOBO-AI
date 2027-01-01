@@ -73,22 +73,28 @@ class OllamaCandidateReviewer:
             decision = reviewer.structured_chat(
                 messages, _REVIEW_SCHEMA, response_tokens=512, _resource_priority=20
             )
-        except (RuntimeError, ValueError, OSError, TimeoutError):
+        except (RuntimeError, ValueError, OSError, TimeoutError, KeyError, AttributeError):
             return False
         if not isinstance(decision, dict):
             return False
         rationale = decision.get("rationale")
         risks = decision.get("risks")
         if (
-            not isinstance(decision.get("approved"), bool)
+            set(decision) != {"approved", "rationale", "risks"}
+            or not isinstance(decision.get("approved"), bool)
             or not isinstance(rationale, str)
             or not rationale.strip()
+            or len(rationale) > 4000
             or not isinstance(risks, list)
-            or not all(isinstance(risk, str) for risk in risks)
+            or len(risks) > 32
+            or not all(
+                isinstance(risk, str) and risk.strip() and len(risk) <= 1000
+                for risk in risks
+            )
         ):
             return False
         return {
             "approved": decision["approved"],
             "rationale": rationale.strip(),
-            "risks": [risk.strip() for risk in risks if risk.strip()],
+            "risks": [risk.strip() for risk in risks],
         }
