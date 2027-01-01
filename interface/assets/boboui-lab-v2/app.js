@@ -262,7 +262,8 @@
       }
       if (!action?.confirmation_required) continue;
       const card = document.createElement('section'); card.className = 'pending-card';
-      const heading = document.createElement('strong'); heading.textContent = 'Подготовлено изменение файла';
+      const creating = action.operation === 'create';
+      const heading = document.createElement('strong'); heading.textContent = creating ? 'Подготовлено создание файла' : 'Подготовлено изменение файла';
       const path = document.createElement('div'); path.textContent = action.path;
       const preview = document.createElement('pre'); preview.className = 'pending-preview'; preview.textContent = 'Загружаю подготовленный текст…';
       const controls = document.createElement('div'); controls.className = 'item-actions';
@@ -274,7 +275,7 @@
         confirmButton.disabled = cancelButton.disabled = true;
         try {
           await api('/tools/files/confirm-edit', 'POST', {token:action.token, confirmed:true});
-          action.confirmation_required = false; action.confirmed = true; outcome.textContent = 'Файл изменён.'; persist(); render();
+          action.confirmation_required = false; action.confirmed = true; outcome.textContent = creating ? 'Файл создан.' : 'Файл изменён.'; persist(); render();
         } catch (error) { confirmButton.disabled = cancelButton.disabled = false; outcome.textContent = `Не получилось: ${error.message}`; }
       };
       cancelButton.onclick = async () => {
