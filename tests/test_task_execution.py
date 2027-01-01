@@ -341,6 +341,40 @@ class TaskExecutionTests(unittest.TestCase):
         self.assertIn(first.id, context)
         self.assertIn("не повторяй побочные действия вслепую", context)
 
+    def test_engineering_task_from_another_process_keeps_active_lease(self):
+        with patch.object(execution, "_PROCESS_INSTANCE", "process-one"):
+            first, _ = execution.begin_engineering_task(
+                self.store, "shared-conversation", "First active coding task"
+            )
+        with patch.object(execution, "_PROCESS_INSTANCE", "process-two"):
+            second, recovered = execution.begin_engineering_task(
+                self.store, "shared-conversation", "Second coding task"
+            )
+        self.assertEqual(recovered, [])
+        self.assertEqual(self.store.get_task(first.id).status, "running")
+        self.assertIsNotNone(execution.get_task_lease(self.store, first.id))
+        self.assertEqual(self.store.get_task(second.id).status, "running")
+
+    def test_engineering_finish_rejects_expired_lease_without_completing(self):
+        task, _ = execution.begin_engineering_task(
+            self.store, "expired-engineering", "Long coding task"
+        )
+        lease = execution.get_task_lease(self.store, task.id)
+        with self.store._session() as db:
+            db.execute(
+                "UPDATE task_leases SET expires_at=0 WHERE task_id=?",
+                (task.id,),
+            )
+        with self.assertRaisesRegex(ValueError, "expired"):
+            execution.finish_engineering_task(
+                self.store, task.id, "Should not commit", [],
+                agent_id=lease["agent_id"], lease_token=lease["lease_token"],
+            )
+        self.assertEqual(self.store.get_task(task.id).status, "running")
+        self.assertEqual(execution.get_steps(self.store, task.id)[0]["status"], "running")
+        execution.recover_expired_leases(self.store, now=1)
+        self.assertEqual(self.store.get_task(task.id).status, "blocked")
+
     def test_streaming_progress_is_checkpointed_before_task_completion(self):
         task, _ = execution.begin_engineering_task(
             self.store, "conversation-one", "Выполнить несколько инструментов"
