@@ -1,5 +1,13 @@
 (() => {
   const $ = id => document.getElementById(id);
+  const t = key => window.boboLanguage?.t(key) || key;
+  $('profile-name').textContent = t('local_profile');
+  $('account-label').textContent = t('account');
+  $('model-name').textContent = t('checking_connection');
+  $('project-index-status').textContent = t('project_index_desc');
+  $('system-output').textContent = t('refresh_status_prompt');
+  $('audit-output').textContent = t('audit_empty');
+  $('voice-device-note').textContent = t('voice_device_note');
   const messagesEl = $('messages'), threadsEl = $('threads'), input = $('input');
   const storageKey = 'jarvis.chat.threads.v1';
   const projectInput = $('chat-project');
@@ -610,13 +618,7 @@
   async function loadTaskMonitor() {
     const request = ++taskMonitorRequest;
     const statusNode = $('task-monitor-status'), itemsNode = $('task-monitor-items');
-    const t = key => window.boboLanguage?.t(key) || key;
-  $('profile-name').textContent = t('local_profile');
-  $('account-label').textContent = t('account');
-  $('model-name').textContent = t('checking_connection');
-  $('project-index-status').textContent = t('project_index_desc');
-  $('system-output').textContent = t('refresh_status_prompt');
-  $('audit-output').textContent = t('audit_empty');
+
     statusNode.textContent = t('task_monitor_loading');
     try {
       const data = await api('/tasks?limit=100');
