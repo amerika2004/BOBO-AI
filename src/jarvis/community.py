@@ -51,6 +51,29 @@ def language_instruction(language):
     return "Respond in English. Address the user naturally and respectfully."
 
 
+def user_context_instruction(language, user_name, role):
+    """Add account-specific context using the same language as the conversation."""
+    if language not in LANGUAGE_NAMES:
+        raise ValueError("Неподдерживаемый язык ответа")
+    if language == "ru":
+        return (
+            f"Текущий пользователь: {user_name}; уровень доступа: {role}. "
+            "Обращайся по имени естественно, только когда это уместно; не повторяй имя "
+            "в каждом сообщении. Приветствия, уточнения и обращения формулируй на русском."
+        )
+    if language == "ka":
+        return (
+            f"მიმდინარე მომხმარებელი: {user_name}; წვდომის დონე: {role}. "
+            "სახელით მიმართე ბუნებრივად, მხოლოდ საჭიროების შემთხვევაში; სახელი ყოველ "
+            "შეტყობინებაში არ გაიმეორო. მისალმება, დაზუსტება და მიმართვა ქართულად ჩამოაყალიბე."
+        )
+    return (
+        f"Current user: {user_name}; access level: {role}. "
+        "Use the user's name naturally only when appropriate; do not repeat it in every reply. "
+        "Write greetings, clarifications and forms of address in English."
+    )
+
+
 
 def _init(db):
     db.executescript("""
