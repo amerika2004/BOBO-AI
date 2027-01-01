@@ -176,16 +176,36 @@ class CognitiveMemory:
             raise CognitiveMemoryError("payload and provenance must be objects")
         now = self._now()
         with self._session() as db:
-            db.execute(
-                "INSERT INTO cognitive_episodes(id,owner_id,session_id,task_id,event_type,"
+            cursor = db.execute(
+                "INSERT OR IGNORE INTO cognitive_episodes(id,owner_id,session_id,task_id,event_type,"
                 "occurred_at,payload_json,outcome,provenance_json,trust,created_at) "
                 "VALUES (?,?,?,?,?,?,?,?,?,?,?)",
                 (episode_id, self.owner_id, session_id, task_id, event_type,
                  occurred_at, self._json(payload), outcome, self._json(provenance), trust, now),
             )
-            self._audit(db, "episode.recorded", episode_id,
-                        {"event_type": event_type, "trust": trust}, now)
+            if cursor.rowcount:
+                self._audit(db, "episode.recorded", episode_id,
+                            {"event_type": event_type, "trust": trust}, now)
+            else:
+                row = db.execute(
+                    "SELECT owner_id,event_type,payload_json,provenance_json FROM cognitive_episodes WHERE id=?",
+                    (episode_id,),
+                ).fetchone()
+                if row is None or row["owner_id"] != self.owner_id:
+                    raise CognitiveMemoryError("episode id belongs to another owner")
         return episode_id
+
+    def list_episodes(self, *, limit: int = 100) -> list[dict[str, Any]]:
+        if not 1 <= limit <= 500:
+            raise CognitiveMemoryError("limit must be between 1 and 500")
+        with self._session() as db:
+            rows = db.execute(
+                "SELECT id,session_id,task_id,event_type,occurred_at,payload_json,"
+                "outcome,provenance_json,trust,created_at FROM cognitive_episodes "
+                "WHERE owner_id=? ORDER BY occurred_at DESC, id DESC LIMIT ?",
+                (self.owner_id, limit),
+            ).fetchall()
+        return [dict(row) for row in rows]
 
     def create_candidate(self, candidate_id: str, *, kind: str, title: str,
                          content: str, provenance: dict[str, Any],
