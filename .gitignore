@@ -1,52 +1,51 @@
+# Python environments and generated artifacts
 .venv/
 __pycache__/
 *.py[cod]
 *.egg-info/
-dist/
 build/
+dist/
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
+.tox/
+.coverage
+htmlcov/
+
+# Local configuration and secrets
 .env
 .env.*
 !.env.example
 config/lan.json
-data/**
+
+# Runtime data, logs, and databases
+data/*
 !data/.gitkeep
-logs/**
+logs/*
 !logs/.gitkeep
 *.log
+*.sqlite
 *.sqlite3
 *.db
 
-
-# Local backups and runtime artifacts
-backups/
-runtime/
+# Local backups and temporary files
+/backups/
 *.bak
 *.backup
 *.tmp
+*~
 
-# Local models and binary assets
-models/
+# Downloaded models and binary assets
+/models/
 *.onnx
 *.pt
 *.pth
 *.wav
 *.zip
 
-# Local databases and logs
-*.sqlite
-*.sqlite3
-*.db
-*.log
+# Optional nested source checkout
+/boboui-source/
 
-# Nested repository and backup files
-boboui-source/
-*backup*
-*.bak
-*.backup*
-*.tmp
-
-# Local credentials
-config/lan.json
+# Operating-system metadata
+.DS_Store
+Thumbs.db
