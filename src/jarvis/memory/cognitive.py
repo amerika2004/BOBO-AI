@@ -435,7 +435,10 @@ class CognitiveMemory:
                  normalized_from, normalized_until),
             )
             if cursor.rowcount:
-                self._audit(db, "candidate.created", candidate_id, {"kind": kind}, now)
+                self._audit(
+                    db, "candidate.created", candidate_id,
+                    {"kind": kind, "project": normalized_project}, now,
+                )
             else:
                 row = db.execute(
                     "SELECT owner_id,kind,title,content,project,provenance_json,confidence,"
