@@ -31,6 +31,9 @@
 
 ### Retrieval
 - sparse, dense and graph candidate generation;
+- promoted-only cognitive retrieval; owner isolation; draft/rejected/superseded exclusion;
+- one-hop graph expansion boundedness and relation allowlist;
+- retrieval trace includes score, matched terms, reason and graph provenance;
 - scope isolation before scoring;
 - temporal validity and stale-fact exclusion;
 - score normalization and deterministic tie-breaking;
