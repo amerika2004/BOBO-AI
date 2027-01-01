@@ -476,12 +476,14 @@ class TaskExecutionTests(unittest.TestCase):
     def test_stale_lease_cannot_run_or_complete_a_step(self):
         task = self.store.create_task("Fenced execution")
         lease = execution.claim_task(self.store, task.id, "worker", lease_seconds=1, now=100)
-        with patch.object(execution.time, "time", return_value=102):
-            with self.assertRaisesRegex(ValueError, "expired"):
-                execution.run_next(
-                    self.store, task.id, lambda step: "done", lambda *_: True,
-                    agent_id="worker", lease_token=lease["lease_token"],
-                )
+        with (
+            patch.object(execution.time, "time", return_value=102),
+            self.assertRaisesRegex(ValueError, "expired"),
+        ):
+            execution.run_next(
+                self.store, task.id, lambda step: "done", lambda *_: True,
+                agent_id="worker", lease_token=lease["lease_token"],
+            )
         self.assertEqual(execution.get_steps(self.store, task.id)[0]["status"], "pending")
 
     def test_lease_expiring_during_execution_prevents_stale_completion(self):
@@ -491,12 +493,14 @@ class TaskExecutionTests(unittest.TestCase):
         def execute(step):
             clock[0] = 111
             return "side effect may have happened"
-        with patch.object(execution.time, "time", side_effect=lambda: clock[0]):
-            with self.assertRaisesRegex(ValueError, "expired"):
-                execution.run_next(
-                    self.store, task.id, execute, lambda *_: True,
-                    agent_id="worker", lease_token=lease["lease_token"],
-                )
+        with (
+            patch.object(execution.time, "time", side_effect=lambda: clock[0]),
+            self.assertRaisesRegex(ValueError, "expired"),
+        ):
+            execution.run_next(
+                self.store, task.id, execute, lambda *_: True,
+                agent_id="worker", lease_token=lease["lease_token"],
+            )
         self.assertEqual(execution.get_steps(self.store, task.id)[0]["status"], "blocked")
         self.assertEqual(self.store.get_task(task.id).status, "pending")
         self.assertEqual(
