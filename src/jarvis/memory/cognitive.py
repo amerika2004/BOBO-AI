@@ -491,8 +491,11 @@ class CognitiveMemory:
                 "id,owner_id,session_id,task_id,event_type,"
                 "occurred_at,payload_json,outcome,provenance_json,trust,created_at) "
                 "VALUES (?,?,?,?,?,?,?,?,?,?,?)",
-                (episode_id, self.owner_id, session_id, task_id, event_type,
-                 normalized_occurred_at, self._json(payload), outcome, self._json(provenance), trust, now),
+                (
+                    episode_id, self.owner_id, session_id, task_id, event_type,
+                    normalized_occurred_at, self._json(payload), outcome,
+                    self._json(provenance), trust, now,
+                ),
             )
             if cursor.rowcount:
                 self._audit(db, "episode.recorded", episode_id,
@@ -620,7 +623,8 @@ class CognitiveMemory:
                     dependencies += 1
             if dependencies:
                 raise CognitiveMemoryError(
-                    f"episode is referenced by {dependencies} records; forget dependent records first"
+                    f"episode is referenced by {dependencies} records; "
+                    "forget dependent records first"
                 )
             for fingerprint in tombstones:
                 db.execute(
@@ -753,7 +757,8 @@ class CognitiveMemory:
         now = self._now()
         with self._session() as db:
             cursor = db.execute(
-                "INSERT OR IGNORE INTO cognitive_candidates(id,owner_id,kind,title,content,project,state,"
+                "INSERT OR IGNORE INTO cognitive_candidates("
+                "id,owner_id,kind,title,content,project,state,"
                 "provenance_json,confidence,created_at,updated_at,valid_from,valid_until) "
                 "VALUES (?,?,?,?,?,?,'draft',?,?,?,?,?,?)",
                 (candidate_id, self.owner_id, kind, title.strip(), content.strip(),
