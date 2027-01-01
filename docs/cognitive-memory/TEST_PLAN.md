@@ -74,6 +74,7 @@
 
 ### UI and observability
 - real data only; no fabricated score or event;
+- retrieval debugger trace matches API results and renders untrusted content with textContent;
 - pagination/filter correctness;
 - operator action authorization and audit;
 - retrieval trace reproducibility;
