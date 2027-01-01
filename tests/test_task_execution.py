@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 from jarvis import task_execution as execution
 from jarvis.memory import MemoryStore
-from jarvis.task_contracts import AgentResult, TaskPlan, TaskStep
+from jarvis.task_contracts import AgentResult, TaskArtifact, TaskEvidence, TaskPlan, TaskStep
 
 
 class TaskExecutionTests(unittest.TestCase):
@@ -130,6 +130,98 @@ class TaskExecutionTests(unittest.TestCase):
             execution.get_agent_results(reopened, task.id)[0]["result"],
             result,
         )
+
+    def test_task_evidence_is_idempotent_persistent_and_owner_scoped(self):
+        evidence = TaskEvidence.from_dict({
+            "schema_version": 1,
+            "task_id": self.task.id,
+            "agent_id": "researcher",
+            "kind": "url",
+            "uri": "https://example.com/reference",
+            "title": "Reference",
+            "content_hash": "a" * 64,
+            "step_position": 0,
+        })
+        first = execution.record_task_evidence(self.store, evidence)
+        repeated = execution.record_task_evidence(self.store, evidence)
+        self.assertEqual(first["id"], repeated["id"])
+        self.assertEqual(len(execution.get_task_evidence(self.store, self.task.id)), 1)
+        reopened = MemoryStore(self.path, owner_id="one")
+        self.assertEqual(execution.get_task_evidence(reopened, self.task.id)[0]["evidence"], evidence)
+        other = MemoryStore(self.path, owner_id="two")
+        with self.assertRaisesRegex(ValueError, "Task not found"):
+            execution.get_task_evidence(other, self.task.id)
+
+    def test_task_evidence_detects_payload_hash_corruption(self):
+        evidence = TaskEvidence.from_dict({
+            "schema_version": 1,
+            "task_id": self.task.id,
+            "agent_id": "researcher",
+            "kind": "note",
+            "uri": "research-note:1",
+        })
+        execution.record_task_evidence(self.store, evidence)
+        with self.store._session() as db:
+            db.execute("UPDATE task_evidence SET payload_hash='invalid' WHERE task_id=?", (self.task.id,))
+        with self.assertRaisesRegex(ValueError, "evidence payload hash does not match"):
+            execution.get_task_evidence(self.store, self.task.id)
+
+    def test_task_artifact_is_content_addressed_and_integrity_checked(self):
+        artifact = execution.prepare_task_artifact(
+            self.store, self.task.id, "writer", 0, "# Verified output",
+        )
+        first = execution.record_task_artifact(self.store, artifact)
+        repeated = execution.record_task_artifact(self.store, artifact)
+        self.assertEqual(first["id"], repeated["id"])
+        self.assertEqual(artifact.size_bytes, len("# Verified output".encode("utf-8")))
+        self.assertEqual(len(execution.get_task_artifacts(self.store, self.task.id)), 1)
+        reopened = MemoryStore(self.path, owner_id="one")
+        self.assertEqual(execution.get_task_artifacts(reopened, self.task.id)[0]["artifact"], artifact)
+        from urllib.request import url2pathname
+        from urllib.parse import urlsplit
+        artifact_path = Path(url2pathname(urlsplit(artifact.uri).path))
+        artifact_path.write_text("tampered", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "failed integrity verification"):
+            execution.get_task_artifacts(self.store, self.task.id)
+
+    def test_task_artifact_storage_is_owner_scoped(self):
+        other = MemoryStore(self.path, owner_id="two")
+        other_task = other.create_task("Private artifact")
+        artifact = execution.prepare_task_artifact(other, other_task.id, "writer", 0, "Private")
+        with self.assertRaisesRegex(ValueError, "Task not found"):
+            execution.record_task_artifact(self.store, artifact)
+
+    def test_run_next_commits_agent_result_evidence_and_artifact_together(self):
+        task = self.store.create_task("Atomic provenance")
+        execution.set_steps(self.store, task.id, ["write a summary"])
+        result = AgentResult.from_dict({
+            "schema_version": 1, "task_id": task.id, "agent_id": "writer",
+            "status": "success", "summary": "Summary complete",
+        })
+        evidence = TaskEvidence.from_dict({
+            "schema_version": 1, "task_id": task.id, "agent_id": "writer",
+            "kind": "note", "uri": "test://acceptance", "step_position": 0,
+        })
+        artifact = execution.prepare_task_artifact(self.store, task.id, "writer", 0, "Summary")
+        with self.store._session() as db:
+            db.execute(
+                "CREATE TRIGGER reject_task_artifact BEFORE INSERT ON task_artifacts "
+                "BEGIN SELECT RAISE(ABORT, 'simulated artifact persistence failure'); END"
+            )
+        with self.assertRaises(sqlite3.IntegrityError):
+            execution.run_next(
+                self.store, task.id,
+                lambda instruction: {"text": "Summary"},
+                lambda instruction, output: True,
+                agent_result_factory=lambda instruction, output: result,
+                evidence_factory=lambda instruction, output: [evidence],
+                artifact_factory=lambda instruction, output: [artifact],
+            )
+        self.assertEqual(execution.get_steps(self.store, task.id)[0]["status"], "blocked")
+        self.assertEqual(execution.get_agent_results(self.store, task.id), [])
+        self.assertEqual(execution.get_task_evidence(self.store, task.id), [])
+        with self.store._session() as db:
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM task_artifacts").fetchone()[0], 0)
 
     def test_agent_result_history_can_be_filtered_by_agent(self):
         task = self.store.create_task("Multiple agents")
