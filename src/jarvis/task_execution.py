@@ -419,7 +419,11 @@ def discard_unreferenced_task_artifact(store, artifact):
         candidate = Path(url2pathname(unquote(parsed.path)))
         if candidate.is_symlink():
             return False
-        root = (Path(store.path).expanduser().resolve().parent / "task_artifacts").resolve()
+        parent = Path(store.path).expanduser().resolve().parent
+        root_candidate = parent / "task_artifacts"
+        if root_candidate.is_symlink():
+            return False
+        root = root_candidate.resolve()
         target = candidate.resolve()
         target.relative_to(root)
         if not target.is_file():
