@@ -1,6 +1,8 @@
 """Tests for content-bound cognitive replay evaluation artifacts."""
 from __future__ import annotations
 
+import hashlib
+import json
 import sqlite3
 import tempfile
 from datetime import UTC, datetime, timedelta
@@ -124,17 +126,16 @@ class ReplayEvaluationTests(unittest.TestCase):
     def test_legacy_artifacts_without_expiry_are_migrated_fail_closed(self):
         database = Path(self.temp.name) / "legacy.sqlite3"
         candidate_text = "legacy candidate"
-        candidate_hash = __import__("hashlib").sha256(
+        candidate_hash = hashlib.sha256(
             candidate_text.encode("utf-8")
         ).hexdigest()
-        payload = (
-            '{"candidate_hash":"' + candidate_hash
-            + '","candidate_id":"legacy","evaluator_version":"runner-v1",'
-            + '"owner_id":"alice"}'
-        )
-        artifact_hash = __import__("hashlib").sha256(
-            payload.encode("utf-8")
-        ).hexdigest()
+        payload = json.dumps({
+            "candidate_hash": candidate_hash,
+            "candidate_id": "legacy",
+            "evaluator_version": "runner-v1",
+            "owner_id": "alice",
+        }, sort_keys=True, separators=(",", ":"))
+        artifact_hash = hashlib.sha256(payload.encode("utf-8")).hexdigest()
         with sqlite3.connect(database) as db:
             db.execute("""
                 CREATE TABLE cognitive_evaluations (
