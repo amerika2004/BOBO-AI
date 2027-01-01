@@ -243,6 +243,51 @@ class TaskExecutionTests(unittest.TestCase):
         artifact_path = Path(url2pathname(urlsplit(artifact.uri).path))
         self.assertFalse(artifact_path.exists())
 
+    def test_engineering_finish_persists_test_report_and_git_diff_artifacts(self):
+        task, _ = execution.begin_engineering_task(
+            self.store, "conversation-artifacts", "Implement a small feature", project="BoboAI",
+        )
+        lease = execution.get_task_lease(self.store, task.id)
+        events = [
+            {
+                "tool": "run_project_check",
+                "status": "completed",
+                "result": {
+                    "check": "ruff", "status": "failed",
+                    "command": "python -m ruff check src tests",
+                    "path": "D:/myLLM", "return_code": 1, "duration_ms": 321,
+                    "timeout_seconds": 180, "stdout": "Found 1 error",
+                    "stderr": "F401 unused import",
+                },
+            },
+            {
+                "tool": "git_diff",
+                "status": "completed",
+                "result": {
+                    "repository": "D:/myLLM",
+                    "diff": "diff --git a/example.py b/example.py\n+value = 1\n",
+                    "truncated": False,
+                },
+            },
+        ]
+        execution.finish_engineering_task(
+            self.store, task.id, "Checks found one issue.", events,
+            agent_id=lease["agent_id"], lease_token=lease["lease_token"],
+        )
+        artifacts = execution.get_task_artifacts(self.store, task.id)
+        self.assertEqual({item["artifact"].kind for item in artifacts}, {"test_report", "diff"})
+        contents = []
+        for item in artifacts:
+            path = Path(url2pathname(urlsplit(item["artifact"].uri).path))
+            contents.append(path.read_text(encoding="utf-8"))
+        report = next(content for content in contents if "Project check" in content)
+        diff = next(content for content in contents if "Git diff" in content)
+        self.assertIn("python -m ruff check src tests", report)
+        self.assertIn("321 ms", report)
+        self.assertIn("Found 1 error", report)
+        self.assertIn("+value = 1", diff)
+        self.assertIsNone(execution.get_task_lease(self.store, task.id))
+
     def test_agent_result_history_can_be_filtered_by_agent(self):
         task = self.store.create_task("Multiple agents")
         for agent_id in ("researcher", "reviewer"):
