@@ -26,6 +26,11 @@ class AutomaticLearningTests(unittest.TestCase):
                 retrieved_at="2026-01-01",
             )
             learning.propose_page_candidates(store, page)
+            conversation = store.create_conversation()
+            store.log_tool_action(
+                "search", "completed", ["query"], "sensitive result summary",
+                conversation_id=conversation,
+            )
             task = store.create_task("Example task", description="Check a completed workflow")
             task_execution.set_steps(store, task.id, ["Inspect inputs", "Verify output"])
             with store._session() as db:
@@ -43,7 +48,14 @@ class AutomaticLearningTests(unittest.TestCase):
             episodes = cognitive.list_episodes()
             self.assertEqual(len(candidates), 1)
             self.assertEqual(candidates[0]["state"], "draft")
-            self.assertEqual(len(episodes), 3)
+            self.assertEqual(len(episodes), 4)
+            tool_episode = next(
+                item for item in episodes if item["event_type"] == "tool.completed"
+            )
+            tool_payload = json.loads(tool_episode["payload_json"])
+            self.assertEqual(tool_payload["tool_name"], "search")
+            self.assertIn("summary_hash", tool_payload)
+            self.assertNotIn("sensitive result summary", tool_episode["payload_json"])
             task_episode = next(
                 item for item in episodes if item["event_type"] == "task.completed"
             )
