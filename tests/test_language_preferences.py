@@ -3,6 +3,7 @@ import unittest
 from pathlib import Path
 
 from jarvis import community
+from jarvis.api import conversation_messages
 from jarvis.memory import MemoryStore
 
 
@@ -44,6 +45,13 @@ class LanguagePreferenceTests(unittest.TestCase):
         self.assertIn("русском", community.language_instruction("ru"))
         self.assertIn("English", community.language_instruction("en"))
         self.assertIn("ქართულ", community.language_instruction("ka"))
+
+    def test_chat_system_prompt_uses_profile_language(self):
+        messages = conversation_messages({"message": "Hello"}, response_language="en")
+        self.assertIn("Respond in English", messages[0]["content"])
+        self.assertNotIn("Отвечай на русском языке", messages[0]["content"])
+        georgian = conversation_messages({"message": "გამარჯობა"}, response_language="ka")
+        self.assertIn("ქართულ ენაზე", georgian[0]["content"])
 
 
 if __name__ == "__main__":
