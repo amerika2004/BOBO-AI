@@ -249,14 +249,32 @@ class CognitiveMemory:
             raise CognitiveMemoryError("confidence must be a finite number between 0 and 1")
         now = self._now()
         with self._session() as db:
-            db.execute(
-                "INSERT INTO cognitive_candidates(id,owner_id,kind,title,content,state,"
+            cursor = db.execute(
+                "INSERT OR IGNORE INTO cognitive_candidates(id,owner_id,kind,title,content,state,"
                 "provenance_json,confidence,created_at,updated_at) "
                 "VALUES (?,?,?,?,?,'draft',?,?,?,?)",
                 (candidate_id, self.owner_id, kind, title.strip(), content.strip(),
                  self._json(provenance), confidence, now, now),
             )
-            self._audit(db, "candidate.created", candidate_id, {"kind": kind}, now)
+            if cursor.rowcount:
+                self._audit(db, "candidate.created", candidate_id, {"kind": kind}, now)
+            else:
+                row = db.execute(
+                    "SELECT owner_id,kind,title,content,provenance_json,confidence "
+                    "FROM cognitive_candidates WHERE id=?",
+                    (candidate_id,),
+                ).fetchone()
+                expected = (
+                    self.owner_id, kind, title.strip(), content.strip(),
+                    self._json(provenance), confidence,
+                )
+                actual = tuple(row[key] for key in (
+                    "owner_id", "kind", "title", "content", "provenance_json", "confidence",
+                )) if row is not None else None
+                if actual != expected:
+                    raise CognitiveMemoryError(
+                        "candidate id already exists with different ownership or content"
+                    )
         return candidate_id
 
     def promote_candidate(self, candidate_id: str,
