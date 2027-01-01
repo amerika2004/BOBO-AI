@@ -24,6 +24,46 @@ class PlanningTests(unittest.TestCase):
                              ["completed", "completed"])
             self.assertIn("Comparison", client.chat.call_args.args[0][1]["content"])
 
+    def test_plan_steps_are_persisted_with_schema_version(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = MemoryStore(Path(directory) / "tasks.sqlite3", owner_id="one")
+            client = Mock()
+            client.structured_chat.return_value = {
+                "steps": [{"kind": "write", "instruction": "Draft"}]
+            }
+            task = planning.create_plan(store, client, "Create a draft")
+            stored = task_execution.get_steps(store, task.id)[0]["instruction"]
+            self.assertEqual(
+                planning.deserialize_step(stored),
+                {"kind": "write", "instruction": "Draft"},
+            )
+            self.assertIn('"schema_version": 1', stored)
+
+    def test_legacy_plan_step_remains_readable(self):
+        legacy = '{"kind": "analyze", "instruction": "Compare"}'
+        self.assertEqual(
+            planning.deserialize_step(legacy),
+            {"kind": "analyze", "instruction": "Compare"},
+        )
+
+    def test_rejects_unsupported_plan_schema_version(self):
+        stored = '{"schema_version": 99, "step": {"kind": "write", "instruction": "Draft"}}'
+        with self.assertRaisesRegex(ValueError, "Unsupported plan schema version"):
+            planning.deserialize_step(stored)
+
+    def test_malformed_step_types_raise_value_error(self):
+        for plan in (
+            None,
+            {"steps": [{"kind": [], "instruction": "x"}]},
+            {"steps": [{"kind": "write", "instruction": []}]},
+        ):
+            with self.subTest(plan=plan), self.assertRaises(ValueError):
+                planning.validate_plan(plan)
+
+    def test_requested_goal_ignores_non_string_input(self):
+        self.assertIsNone(planning.requested_goal(None)
+        )
+
     def test_rejects_invalid_plan(self):
         with self.assertRaises(ValueError):
             planning.validate_plan({"steps": [{"kind": "unknown", "instruction": "x"}]})
