@@ -52,9 +52,7 @@ class IndependentReviewerTests(unittest.TestCase):
 
     def test_same_model_as_primary_fails_closed(self):
         reviewer = OllamaCandidateReviewer(FakeRouter(reviewer_model="primary-v1"))
-        decision = reviewer("candidate", ({"passed": True},))
-        self.assertEqual(decision["risks"], ["Unsupported generalization"])
-        self.assertFalse(decision["approved"])
+        self.assertFalse(reviewer("candidate", ({"passed": True},)))
         with self.assertRaises(RuntimeError):
             _ = reviewer.reviewer_id
 
@@ -64,13 +62,15 @@ class IndependentReviewerTests(unittest.TestCase):
         )
         self.assertFalse(reviewer("candidate", ({"passed": True},)))
 
-    def test_material_risks_reject_candidate(self):
+    def test_material_risks_are_preserved_for_evaluation_gate(self):
         reviewer = OllamaCandidateReviewer(FakeRouter(decision={
             "approved": True,
             "rationale": "Potential issue remains.",
             "risks": ["Unsupported generalization"],
         }))
-        self.assertFalse(reviewer("candidate", ({"passed": True},)))
+        decision = reviewer("candidate", ({"passed": True},))
+        self.assertTrue(decision["approved"])
+        self.assertEqual(decision["risks"], ["Unsupported generalization"])
 
     def test_blank_or_oversized_risks_fail_closed(self):
         blank = OllamaCandidateReviewer(FakeRouter(decision={
