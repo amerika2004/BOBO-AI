@@ -194,7 +194,7 @@ class CodingTests(unittest.TestCase):
                 "tool": "independent_review", "status": "failed",
                 "result": {
                     "status": "blocked", "decision": "block",
-                    "summary": "Найдена гонка состояний.",
+                    "summary": "Найдена гонка состояний. API_KEY=repair-secret",
                     "findings": [{
                         "severity": "major", "file": "a.py",
                         "reason": "Обновление не атомарно.",
