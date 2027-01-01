@@ -117,3 +117,9 @@ TaskStep, TaskPlan и AgentResult реализованы как immutable datacl
 Добавлены явные зависимости TaskStep и типизированный AgentContext. Каждый агент получает только verified AgentResult из позиций, перечисленных в depends_on; результаты привязаны к позиции исходного шага. Старые планы без dependency metadata сохраняют последовательную семантику. Новая JSON schema требует явного depends_on; пустой массив означает независимый шаг. Проверки запрещают forward/cyclic references и некорректные индексы.
 
 Планирование и выполнение пока остаются последовательными. Следующий этап: claim lease/heartbeat и атомарный захват задач с безопасным recovery; затем — параллельное выполнение независимых шагов с ограничением ресурсов, cancellation и dependency-aware failure propagation. GitHub Actions run #196 подтвердил Ruff, 224 unit-теста (25 optional voice tests skipped из-за отсутствия sounddevice) и PowerShell parsing на Windows/Python 3.12.
+
+### Task Lease / Heartbeat — 2027-01-01
+
+Реализованы SQLite lease records, атомарный claim, heartbeat с fencing token, release, чтение состояния аренды и recovery истёкших lease. Плановое выполнение через complete_goal и защищённый API требует активную lease; run_next проверяет fencing до старта и перед commit результата. Истёкшая задача блокируется для проверки, а не автоматически повторяется. Добавлены восемь unit-тестов конкурентности, владения, heartbeat и recovery.
+
+Осталось перед закрытием этапа: проверить Windows/Python CI, провести API integration tests, проверить все legacy/internal task execution callers на обход lease и закрыть найденные race conditions. Параллельный scheduler пока не входит в этот этап.
