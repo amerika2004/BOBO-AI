@@ -88,7 +88,7 @@ REVIEW_SYSTEM_PROMPT = (
     "{\"decision\":\"approve|block\",\"summary\":\"...\",\"findings\":["
     "{\"severity\":\"blocker|major|minor|info\",\"file\":\"...\","
     "\"line\":null,\"reason\":\"...\",\"suggestion\":\"...\"}]}. "
-    "Use the language of the user's task for summary and findings. "
+    "Use the response_language field in the supplied payload for summary and findings. "
     "Block only when a real correctness, security, data-loss, or serious reliability issue exists."
 )
 
@@ -181,6 +181,7 @@ def review_engineering_task(client_factory, request, reply, tool_events, languag
     from jarvis.task_execution import redact_sensitive_text
 
     payload = {
+        "response_language": language,
         "task": redact_sensitive_text(str(request)[:5000]),
         "author_summary": redact_sensitive_text(str(reply)[:3000]),
         "project_checks": checks[:3],
