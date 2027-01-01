@@ -162,10 +162,14 @@ class CognitiveMemory:
                        occurred_at: str, session_id: str | None = None,
                        task_id: str | None = None, outcome: str | None = None,
                        trust: float = 0.5) -> str:
-        if not episode_id.strip() or not event_type.strip():
-            raise CognitiveMemoryError("episode id and event_type are required")
-        if not 0 <= trust <= 1:
-            raise CognitiveMemoryError("trust must be between 0 and 1")
+        if not isinstance(episode_id, str) or not episode_id.strip():
+            raise CognitiveMemoryError("episode id is required")
+        if not isinstance(event_type, str) or not event_type.strip():
+            raise CognitiveMemoryError("event_type is required")
+        if not isinstance(occurred_at, str) or not occurred_at.strip():
+            raise CognitiveMemoryError("occurred_at is required")
+        if not isinstance(trust, (int, float)) or isinstance(trust, bool) or not math.isfinite(trust) or not 0 <= trust <= 1:
+            raise CognitiveMemoryError("trust must be a finite number between 0 and 1")
         if not isinstance(payload, dict) or not isinstance(provenance, dict):
             raise CognitiveMemoryError("payload and provenance must be objects")
         now = self._now()
@@ -186,10 +190,17 @@ class CognitiveMemory:
                          confidence: float = 0.5) -> str:
         if kind not in CANDIDATE_KINDS:
             raise CognitiveMemoryError("unsupported candidate kind")
-        if not candidate_id.strip() or not title.strip() or not content.strip():
-            raise CognitiveMemoryError("candidate id, title and content are required")
-        if not 0 <= confidence <= 1:
-            raise CognitiveMemoryError("confidence must be between 0 and 1")
+        if not isinstance(candidate_id, str) or not candidate_id.strip():
+            raise CognitiveMemoryError("candidate id is required")
+        if not isinstance(title, str) or not title.strip():
+            raise CognitiveMemoryError("candidate title is required")
+        if not isinstance(content, str) or not content.strip():
+            raise CognitiveMemoryError("candidate content is required")
+        if not isinstance(provenance, dict):
+            raise CognitiveMemoryError("provenance must be an object")
+        if (not isinstance(confidence, (int, float)) or isinstance(confidence, bool)
+                or not math.isfinite(confidence) or not 0 <= confidence <= 1):
+            raise CognitiveMemoryError("confidence must be a finite number between 0 and 1")
         now = self._now()
         with self._session() as db:
             db.execute(
@@ -204,10 +215,18 @@ class CognitiveMemory:
 
     def promote_candidate(self, candidate_id: str,
                           evidence: PromotionEvidence) -> dict[str, str]:
-        if not (evidence.replay_passed and evidence.regression_passed
-                and evidence.independent_review_passed and evidence.evidence_refs
-                and evidence.evaluator.strip()):
-            raise CognitiveMemoryError("promotion requires replay, regression, independent review and evidence")
+        if not isinstance(candidate_id, str) or not candidate_id.strip():
+            raise CognitiveMemoryError("candidate id is required")
+        if not isinstance(evidence, PromotionEvidence):
+            raise CognitiveMemoryError("promotion evidence has an invalid type")
+        refs = evidence.evidence_refs
+        if (not evidence.replay_passed or not evidence.regression_passed
+                or not evidence.independent_review_passed
+                or not isinstance(refs, tuple) or not refs
+                or any(not isinstance(ref, str) or not ref.strip() for ref in refs)
+                or len(set(refs)) != len(refs)
+                or not isinstance(evidence.evaluator, str) or not evidence.evaluator.strip()):
+            raise CognitiveMemoryError("promotion requires replay, regression, independent review and unique evidence references")
         now = self._now()
         validation = {
             "replay_passed": evidence.replay_passed,
@@ -252,7 +271,55 @@ class CognitiveMemory:
             ).fetchall()
         return [dict(row) for row in rows]
 
-    def verify_audit_chain(self) -> bool:
+
+    def link_candidates(self, source_id: str, target_id: str, *,
+                        relation: str = "related_to") -> None:
+        """Create an owner-scoped relationship between two existing candidates."""
+        allowed_relations = {
+            "related_to", "supports", "contradicts", "supersedes", "derived_from",
+        }
+        if not isinstance(source_id, str) or not source_id.strip():
+            raise CognitiveMemoryError("source candidate id is required")
+        if not isinstance(target_id, str) or not target_id.strip():
+            raise CognitiveMemoryError("target candidate id is required")
+        if source_id == target_id:
+            raise CognitiveMemoryError("a candidate cannot link to itself")
+        if relation not in allowed_relations:
+            raise CognitiveMemoryError("unsupported cognitive relationship")
+        now = self._now()
+        with self._session() as db:
+            db.execute("BEGIN IMMEDIATE")
+            rows = db.execute(
+                "SELECT id FROM cognitive_candidates WHERE owner_id=? AND id IN (?,?)",
+                (self.owner_id, source_id, target_id),
+            ).fetchall()
+            if len(rows) != 2:
+                raise CognitiveMemoryError("both candidates must exist for the current owner")
+            db.execute(
+                "INSERT INTO cognitive_links(owner_id,source_id,target_id,relation,created_at) "
+                "VALUES (?,?,?,?,?)",
+                (self.owner_id, source_id, target_id, relation, now),
+            )
+            self._audit(db, "candidate.linked", source_id,
+                        {"target_id": target_id, "relation": relation}, now)
+
+    def list_candidate_links(self, candidate_id: str) -> list[dict[str, str]]:
+        if not isinstance(candidate_id, str) or not candidate_id.strip():
+            raise CognitiveMemoryError("candidate id is required")
+        with self._session() as db:
+            exists = db.execute(
+                "SELECT 1 FROM cognitive_candidates WHERE id=? AND owner_id=?",
+                (candidate_id, self.owner_id),
+            ).fetchone()
+            if exists is None:
+                raise CognitiveMemoryError("candidate not found")
+            rows = db.execute(
+                "SELECT source_id,target_id,relation,created_at FROM cognitive_links "
+                "WHERE owner_id=? AND (source_id=? OR target_id=?) ORDER BY created_at",
+                (self.owner_id, candidate_id, candidate_id),
+            ).fetchall()
+        return [dict(row) for row in rows]
+\n    def verify_audit_chain(self) -> bool:
         with self._session() as db:
             rows = db.execute(
                 "SELECT event,subject_id,details_json,previous_hash,event_hash,created_at "
