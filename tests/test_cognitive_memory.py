@@ -296,6 +296,55 @@ class CognitiveMemoryTests(unittest.TestCase):
                         provenance={"source": "test"}, **field_value,
                     )
 
+    def test_audited_validity_update_changes_active_retrieval(self):
+        evidence = PromotionEvidence(True, True, True, ("replay:validity-update",), "critic-v1")
+        self.memory.create_candidate(
+            "validity-update", kind="semantic_fact", title="Deployment policy",
+            content="Current deployment policy", provenance={"source": "test"},
+        )
+        self.memory.promote_candidate("validity-update", evidence)
+        changed = self.memory.set_candidate_validity(
+            "validity-update", valid_from=None,
+            valid_until="2000-01-01T00:00:00Z",
+            reason="Evidence is no longer current",
+        )
+        self.assertEqual(changed["valid_until"], "2000-01-01T00:00:00.000000+00:00")
+        self.assertEqual(
+            self.memory.retrieve_promoted("deployment policy", graph_expansion=False), []
+        )
+        self.assertTrue(self.memory.verify_audit_chain())
+
+    def test_validity_update_is_owner_scoped_and_rejects_terminal_candidates(self):
+        self.memory.create_candidate(
+            "private-validity", kind="semantic_fact", title="Private",
+            content="Private fact", provenance={"source": "test"},
+        )
+        other = CognitiveMemory(self.path, owner_id="bob")
+        with self.assertRaises(CognitiveMemoryError):
+            other.set_candidate_validity(
+                "private-validity", valid_from=None, valid_until=None,
+                reason="Should not access another owner",
+            )
+        self.memory.reject_candidate("private-validity", "Not verified")
+        with self.assertRaises(CognitiveMemoryError):
+            self.memory.set_candidate_validity(
+                "private-validity", valid_from=None, valid_until=None,
+                reason="Cannot mutate rejected record",
+            )
+
+    def test_validity_update_rejects_invalid_interval(self):
+        self.memory.create_candidate(
+            "invalid-update", kind="semantic_fact", title="Fact",
+            content="Fact content", provenance={"source": "test"},
+        )
+        with self.assertRaises(CognitiveMemoryError):
+            self.memory.set_candidate_validity(
+                "invalid-update",
+                valid_from="2027-01-03T00:00:00Z",
+                valid_until="2027-01-02T00:00:00Z",
+                reason="Invalid interval",
+            )
+
     def test_graph_expansion_respects_neighbour_temporal_validity(self):
         evidence = PromotionEvidence(True, True, True, ("replay:graph-time",), "critic-v1")
         self.memory.create_candidate(
