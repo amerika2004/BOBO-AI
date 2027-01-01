@@ -535,16 +535,21 @@ def begin_engineering_task(store, conversation_id, message, project=None):
     recovered = []
     for task in previous[:3]:
         if task.status == "running":
-            if f"process_instance={_PROCESS_INSTANCE}" in task.description:
+            lease = get_task_lease(store, task.id)
+            if lease is not None and not lease["expired"]:
                 continue
-            with store._session() as db:
-                _initialize(db)
-                db.execute(
-                    "UPDATE task_steps SET status='blocked' "
-                    "WHERE task_id=? AND status='running'",
-                    (task.id,),
-                )
-            store.update_task(task.id, status="blocked")
+            if lease is not None:
+                recover_expired_leases(store, limit=100)
+            else:
+                # Legacy running work has no fencing record; block it before reuse.
+                with store._session() as db:
+                    _initialize(db)
+                    db.execute(
+                        "UPDATE task_steps SET status='blocked' "
+                        "WHERE task_id=? AND status='running'",
+                        (task.id,),
+                    )
+                store.update_task(task.id, status="blocked")
         recovered.append({
             "id": task.id,
             "title": task.title,
@@ -558,6 +563,9 @@ def begin_engineering_task(store, conversation_id, message, project=None):
         project=project,
     )
     set_steps(store, task.id, [message.strip()])
+    claim_task(
+        store, task.id, f"engineering:{_PROCESS_INSTANCE[:12]}", lease_seconds=300
+    )
     with store._session() as db:
         _initialize(db)
         changed = db.execute(
@@ -567,7 +575,6 @@ def begin_engineering_task(store, conversation_id, message, project=None):
         )
         if changed.rowcount != 1:
             raise RuntimeError("Could not start the engineering task")
-    store.update_task(task.id, status="running")
     return task, recovered
 
 
@@ -597,11 +604,26 @@ def _engineering_result(reply, tool_events):
     )
 
 
-def record_engineering_progress(store, task_id, reply, tool_events):
-    """Checkpoint completed tool events while the coding turn is still running."""
+def _validate_engineering_lease(agent_id, lease_token):
+    if (agent_id is None) != (lease_token is None):
+        raise ValueError("agent_id and lease_token must be supplied together")
+    if lease_token is not None and (
+        not isinstance(agent_id, str) or not agent_id.strip()
+        or not isinstance(lease_token, str) or not lease_token
+    ):
+        raise ValueError("A valid agent_id and lease_token are required")
+
+
+def record_engineering_progress(
+    store, task_id, reply, tool_events, *, agent_id=None, lease_token=None
+):
+    """Checkpoint progress only while the caller still owns the engineering lease."""
+    _validate_engineering_lease(agent_id, lease_token)
     result = _engineering_result(reply, tool_events)
     with store._session() as db:
         _initialize(db)
+        if lease_token is not None:
+            _require_active_lease(db, store, task_id, agent_id.strip(), lease_token)
         changed = db.execute(
             "UPDATE task_steps SET result=? "
             "WHERE task_id=? AND position=0 AND status='running'",
@@ -609,15 +631,22 @@ def record_engineering_progress(store, task_id, reply, tool_events):
         )
         if changed.rowcount != 1:
             raise ValueError("Engineering task is not running")
+    if lease_token is not None:
+        heartbeat_task(store, task_id, agent_id, lease_token, lease_seconds=300)
     return get_steps(store, task_id)
 
 
-def finish_engineering_task(store, task_id, reply, tool_events, *, failed=False):
-    """Persist the outcome of a coding turn without storing unbounded tool payloads."""
+def finish_engineering_task(
+    store, task_id, reply, tool_events, *, failed=False, agent_id=None, lease_token=None
+):
+    """Atomically persist the outcome and release the caller's engineering lease."""
+    _validate_engineering_lease(agent_id, lease_token)
     result = _engineering_result(reply, tool_events)
     status = "blocked" if failed else "completed"
     with store._session() as db:
         _initialize(db)
+        if lease_token is not None:
+            _require_active_lease(db, store, task_id, agent_id.strip(), lease_token)
         changed = db.execute(
             "UPDATE task_steps SET status=?, result=? "
             "WHERE task_id=? AND position=0 AND status='running'",
@@ -625,9 +654,24 @@ def finish_engineering_task(store, task_id, reply, tool_events, *, failed=False)
         )
         if changed.rowcount != 1:
             raise ValueError("Engineering task is not running")
-    task = store.update_task(task_id, status=status)
-    if task is None:
-        raise ValueError("Engineering task not found")
+        if lease_token is not None:
+            task_changed = db.execute(
+                "UPDATE tasks SET status=?, updated_at=?, completed_at=? "
+                "WHERE id=? AND owner_id IS ? AND status='running'",
+                (status, store._now(), store._now() if status == "completed" else None,
+                 task_id, store.owner_id),
+            )
+            if task_changed.rowcount != 1:
+                raise ValueError("Engineering task state changed before completion")
+            db.execute(
+                "DELETE FROM task_leases WHERE task_id=? AND owner_id IS ? "
+                "AND agent_id=? AND lease_token=?",
+                (task_id, store.owner_id, agent_id.strip(), lease_token),
+            )
+    if lease_token is None:
+        task = store.update_task(task_id, status=status)
+        if task is None:
+            raise ValueError("Engineering task not found")
     return get_steps(store, task_id)
 
 
