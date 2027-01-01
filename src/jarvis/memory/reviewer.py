@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import json
-from typing import Any
 
 
 _REVIEW_SCHEMA = {
@@ -20,7 +19,7 @@ _REVIEW_SCHEMA = {
 class OllamaCandidateReviewer:
     """Use a separately configured Ollama model as a fail-closed candidate critic."""
 
-    def __init__(self, model_router: Any, *, max_candidate_chars: int = 16000) -> None:
+    def __init__(self, model_router: object, *, max_candidate_chars: int = 16000) -> None:
         if not 256 <= max_candidate_chars <= 64000:
             raise ValueError("max_candidate_chars must be between 256 and 64000")
         self.model_router = model_router
