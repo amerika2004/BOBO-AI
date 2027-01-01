@@ -119,13 +119,54 @@ def execute_plan(store, task_id, client, researcher):
     if not task_execution.get_steps(store, task_id):
         raise ValueError("Task has no planned steps")
 
-    def execute(instruction):
+    def build_context(instruction):
         step = deserialize_step(instruction)
+        steps = task_execution.get_steps(store, task_id)
+        running = [
+            item for item in steps
+            if item["status"] == "running" and item["instruction"] == instruction
+        ]
+        if len(running) != 1:
+            raise RuntimeError("Unable to identify the active plan step")
+        position = running[0]["position"]
+        results = {
+            record["result"].step_position: record["result"]
+            for record in task_execution.get_agent_results(store, task_id)
+            if record["result"].step_position is not None
+        }
+        dependencies = []
+        for dependency_position in step.get("depends_on", []):
+            dependency_step = steps[dependency_position]
+            if dependency_step["status"] != "completed":
+                raise RuntimeError("A declared dependency has not completed")
+            dependency_result = results.get(dependency_position)
+            if dependency_result is None:
+                raise RuntimeError("A declared dependency has no typed AgentResult")
+            dependencies.append(dependency_result)
+        return AgentContext.from_dict(
+            {
+                "schema_version": CONTRACT_SCHEMA_VERSION,
+                "task_id": task_id,
+                "goal": task.description,
+                "step_position": position,
+                "step": step,
+                "dependencies": [result.to_dict() for result in dependencies],
+            }
+        )
+
+    def execute(instruction):
+        context = build_context(instruction)
+        step = context.step.to_dict()
         if step["kind"] == "research":
-            _, pages = researcher.research(step["instruction"], limit=3)
+            query = step["instruction"]
+            if context.dependencies:
+                query += "\\n\\nVerified dependency context:\\n" + json.dumps(
+                    [item.to_dict() for item in context.dependencies], ensure_ascii=False
+                )
+            _, pages = researcher.research(query, limit=3)
             for page in pages:
                 learning.propose_page_candidates(store, page)
-            findings = research_analysis.analyze(client, step["instruction"], pages)
+            findings = research_analysis.analyze(client, query, pages)
             return {
                 "pages": [
                     {"title": page.title, "url": page.url, "content": page.content}
@@ -133,31 +174,20 @@ def execute_plan(store, task_id, client, researcher):
                 ],
                 "findings": [asdict(finding) for finding in findings],
             }
-        previous = [
-            json.loads(item["result"])
-            for item in task_execution.get_steps(store, task_id)
-            if item["status"] == "completed" and item["result"]
-        ]
         return {
             "text": client.chat(
                 [
                     {
                         "role": "system",
                         "content": (
-                            "Выполни указанный этап по предоставленным данным. "
+                            "Выполни указанный этап по предоставленному типизированному контексту. "
+                            "Используй только результаты явно объявленных зависимостей. "
                             "Отмечай источники и неопределённость."
                         ),
                     },
                     {
                         "role": "user",
-                        "content": json.dumps(
-                            {
-                                "goal": task.description,
-                                "step": step,
-                                "previous": previous,
-                            },
-                            ensure_ascii=False,
-                        ),
+                        "content": json.dumps(context.to_dict(), ensure_ascii=False),
                     },
                 ],
                 response_tokens=1024,
