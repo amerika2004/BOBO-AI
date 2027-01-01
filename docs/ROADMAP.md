@@ -1,7 +1,7 @@
 # Дорожная карта BoboAI
 
 Обновлено: 1 января 2027 г.  
-Основание: локальная проверка пользователя на 283ca92 (Ruff + 190 unit-тестов). GitHub Actions run #162 подтвердил typed contracts; durable TaskPlan persistence прошёл GitHub Actions run #169: Ruff, 210 unit-тестов (25 optional voice tests skipped) и PowerShell parsing. Локальный Windows-прогон новой ревизии не заявляется.
+Основание: локальная проверка пользователя на 283ca92 (Ruff + 190 unit-тестов). GitHub Actions run #162 подтвердил typed contracts; durable TaskPlan persistence прошёл GitHub Actions run #169: Ruff, 210 unit-тестов (25 optional voice tests skipped) и PowerShell parsing. AgentResult storage — новый increment, ожидает CI. Локальный Windows-прогон новой ревизии не заявляется.
 
 Статус реализации и доказательства находятся в STATUS.md. Целевая архитектура автономного инженера описана в BOBOAI_AUTONOMOUS_ENGINEERING_BLUEPRINT.md.
 
@@ -17,10 +17,11 @@
 - Сохраняемые шаги планировщика записываются с `schema_version: 1`; чтение legacy-строк сохранено.
 - Добавлены версионированные контракты TaskStep, TaskPlan и AgentResult с проверкой структуры, типов, статусов и ограничений размера.
 - Полный TaskPlan сохраняется в `task_plans`; `set_plan` атомарно записывает envelope и упорядоченные `task_steps`, `get_plan` проверяет версию; legacy step-only задачи поддерживаются.
+- AgentResult schema v1 сохраняется в `agent_results` идемпотентно по SHA-256 payload hash; чтение проверяет hash и metadata, поддерживает фильтр по agent_id.
 - Локально на 283ca92: Ruff и 190 unit-тестов прошли. Изменения versioned plan прошли GitHub Actions run #142; typed task contracts прошли run #162: Ruff, 203 Python unit-теста и PowerShell parsing.
 
 Осталось:
-1. Подключить AgentResult к реальным agent handoff/persistence; добавить зависимости шагов и evidence/artifact references.
+1. Подключить AgentResult storage к реальным agent handoff; добавить зависимости шагов и evidence/artifact lifecycle.
 2. Реальные шаги плана отдельно от исходного пользовательского запроса.
 3. Завершение шага уже защищено условным переходом running → completed; resolve_step допускает ручное разрешение только blocked. Осталось ввести атомарные claim/lease/heartbeat и полный набор transition API.
 4. Evidence и артефакты каждого шага с привязкой к версии файлов.
@@ -99,3 +100,7 @@ TaskStep, TaskPlan и AgentResult реализованы как immutable datacl
 ### Durable TaskPlan persistence — 2027-01-01
 
 Новый `task_execution.set_plan` валидирует TaskPlan и в одной SQLite-транзакции сохраняет JSON envelope в `task_plans` вместе с упорядоченными шагами в `task_steps`. `get_plan` повторно валидирует payload и версию. Старые задачи с шагами без plan envelope продолжают читаться без миграции. GitHub Actions run #169 подтвердил Ruff, 210 unit-тестов (25 optional voice tests skipped) и PowerShell parsing на Windows/Python 3.12.
+
+### Durable AgentResult storage — 2027-01-01
+
+Добавлены record_agent_result и get_agent_results: task ownership проверяется через MemoryStore; повторная идентичная запись идемпотентна по SHA-256; чтение проверяет payload hash, schema version и task/agent metadata. Фактический agent handoff ещё не подключён. Этот increment ожидает CI.
