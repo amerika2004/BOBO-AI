@@ -796,7 +796,14 @@ def run_next(
             if not isinstance(agent_result, AgentResult):
                 raise TypeError("agent_result_factory must return an AgentResult")
             agent_result = AgentResult.from_dict(agent_result.to_dict())
-            if agent_result.task_id != task_id or agent_result.status != "success":
+            if (
+                agent_result.task_id != task_id
+                or agent_result.status != "success"
+                or (
+                    agent_result.step_position is not None
+                    and agent_result.step_position != step["position"]
+                )
+            ):
                 raise ValueError("Agent result does not match the completed task step")
         evidence_records = evidence_factory(step["instruction"], result) if evidence_factory else []
         artifact_records = artifact_factory(step["instruction"], result) if artifact_factory else []
