@@ -374,3 +374,11 @@
 - API добавляет owner-scoped GET `/cognitive-memory/episode-links`. Background consolidation теперь фиксирует отдельные task.step.completed episodes с hash инструкции вместо raw step text/results и связывает шаги в порядке выполнения; последний шаг связывается с task.completed episode.
 - Добавлены тесты на owner isolation, self/unknown links, idempotency, audit integrity и end-to-end capture упорядоченных task steps.
 - Отдельные tool-call episodes, per-step timestamps и причинные links для tool actions остаются следующим этапом; текущая реализация не копирует сырые аргументы/результаты инструментов.
+
+
+## 2027-01-02 — EPI-004 — Tool-action episode capture
+
+- Background consolidation now includes owner-scoped tool_actions, including tool name, completed/failed status, argument-key metadata, conversation/session provenance and outcome.
+- Raw tool arguments and raw summary text are not copied into cognitive episode payloads; only a SHA-256 digest of the summary is retained.
+- Tool-only owners are included in run_cycle owner discovery, so tool events are not skipped when no task/learning row exists.
+- Added regression coverage proving tool summary text is absent from the cognitive episode while the digest and safe metadata are present.
