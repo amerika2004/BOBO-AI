@@ -138,6 +138,14 @@ class CodingTests(unittest.TestCase):
         self.assertIn("src/store.py:42", notice)
         self.assertIn("Транзакция не атомарна", notice)
 
+    def test_completion_gate_notice_reports_missing_check_and_reviewer(self):
+        notice = coding.completion_gate_notice([{
+            "tool": "git_diff", "status": "completed",
+            "result": {"diff": "diff --git a/a.py b/a.py\n+++ b/a.py\n+value = 1\n"},
+        }], "en")
+        self.assertIn("verification: not run", notice)
+        self.assertIn("Independent review was not performed", notice)
+
     def test_completion_gate_notice_is_empty_for_passed_or_skipped_checks(self):
         notice = coding.completion_gate_notice([
             {
