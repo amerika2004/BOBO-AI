@@ -110,7 +110,8 @@ def inspect_legacy_database(path: str | Path) -> MigrationDryRun:
                 owner_expr = "NULL"
                 source = "tool_actions"
                 warnings.append(
-                    "tool_actions: owner attribution is unavailable without owner_id or conversation link"
+                    "tool_actions: owner attribution is unavailable without owner_id "
+                    "or conversation link"
                 )
             status_expr = "t.status" if source.startswith("tool_actions t") else "status"
             queries["tool_actions"] = (
