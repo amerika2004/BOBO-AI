@@ -1,5 +1,6 @@
 (() => {
   const byId = id => document.getElementById(id);
+  const t = key => window.boboLanguage?.t(key) || key;
   const dialog = byId('coding-dialog'), toggle = byId('coding-settings');
   const enabled = byId('coding-enabled'), list = byId('coding-plugins');
   const modelMode = byId('coding-mode');
@@ -14,18 +15,18 @@
   }
   function updateToggle() {
     toggle.setAttribute('aria-pressed', String(options.enabled));
-    toggle.textContent = options.enabled ? '⌘ Код · вкл.' : '⌘ Код';
+    toggle.textContent = t(options.enabled ? 'coding_toggle_enabled' : 'coding_toggle');
   }
   updateToggle();
   async function load() {
-    status.textContent = 'Проверяю модель…'; list.replaceChildren(); save.disabled = true;
+    status.textContent = t('coding_model_checking'); list.replaceChildren(); save.disabled = true;
     try {
       const response = await fetch('/coding/catalog');
-      if (!response.ok) throw new Error('Не удалось загрузить каталог.');
+      if (!response.ok) throw new Error(t('coding_catalog_error'));
       const data = await response.json(); catalog = data.plugins;
-      status.textContent = data.model + ' · ' + (data.installed === true ? 'установлена' :
-        data.installed === false ? 'не установлена. Выполните ollama pull ' + data.model : 'Ollama недоступна');
-      if (!data.docs_ready) status.textContent += ' · Справочники ещё не установлены';
+      status.textContent = data.model + ' · ' + (data.installed === true ? t('model_installed') :
+        data.installed === false ? t('model_not_installed').replace('{model}', data.model) : t('ollama_unavailable'));
+      if (!data.docs_ready) status.textContent += ' · ' + t('docs_not_installed');
       enabled.checked = options.enabled;
       modelMode.value = options.mode || 'auto';
       for (const [id, plugin] of Object.entries(catalog)) {
@@ -41,6 +42,10 @@
     } catch (error) { status.textContent = error.message; }
   }
   toggle.addEventListener('click', () => { options = readOptions(); dialog.showModal(); load(); });
+  document.addEventListener('boboai:language-changed', () => {
+    updateToggle();
+    if (dialog.open) load();
+  });
   byId('coding-close').addEventListener('click', () => dialog.close());
   save.addEventListener('click', () => {
     options = {
