@@ -346,15 +346,26 @@
     const registering = mode === 'register';
     $('login-form').hidden = registering;
     $('register-form').hidden = !registering;
-    $('auth-title').textContent = registering ? 'Создание учётной записи' : 'Вход в BoboAI';
-    $('auth-intro').textContent = registering
-      ? 'Создайте профиль. Код разработчика можно указать отдельно.'
-      : 'Введите имя пользователя и PIN, созданный при регистрации.';
+    $('auth-title').textContent = t(registering ? 'register_title' : 'login_title');
+    $('auth-intro').textContent = t(registering ? 'register_intro' : 'login_intro');
     $('auth-switch').hidden = registrationRequired;
-    $('auth-switch').textContent = registering ? 'У меня уже есть учётная запись' : 'Создать учётную запись';
+    $('auth-switch').textContent = t(registering ? 'switch_to_login' : 'create_account');
     $('auth-error').textContent = '';
     if (!$('auth-dialog').open) $('auth-dialog').showModal();
   }
+  document.addEventListener('boboai:language-changed', () => {
+    if (currentUser) {
+      $('account-role').textContent = t(
+        currentUser.role === 'developer' ? 'account_role_developer' : 'account_role_user'
+      );
+    }
+    if ($('auth-dialog').open) {
+      const registering = !$('register-form').hidden;
+      $('auth-title').textContent = t(registering ? 'register_title' : 'login_title');
+      $('auth-intro').textContent = t(registering ? 'register_intro' : 'login_intro');
+      $('auth-switch').textContent = t(registering ? 'switch_to_login' : 'create_account');
+    }
+  });
   async function ensureAuth() {
     if (currentUser) return;
     if (!authPromise) authPromise = (async () => {
@@ -374,15 +385,15 @@
     $('user-label').textContent = user.name;
     $('profile-name').textContent = user.name;
     $('account-label').textContent = user.name;
-    $('account-role').textContent = user.role === 'developer' ? 'Разработчик · полный доступ' : 'Пользователь';
+    $('account-role').textContent = t(user.role === 'developer' ? 'account_role_developer' : 'account_role_user');
     $('developer-upgrade').hidden = user.role === 'developer';
   }
   async function submitAuth(event, route, fields) {
-    event.preventDefault(); $('auth-error').textContent = 'Проверяю данные…';
+    event.preventDefault(); $('auth-error').textContent = t('checking_credentials');
     try {
       const response = await fetch(route, {method:'POST', credentials:'same-origin', headers:{'Content-Type':'application/json'}, body:JSON.stringify(fields)});
       const data = await response.json();
-      if (!response.ok || !data.authenticated) throw new Error(data.detail || 'Не удалось войти.');
+      if (!response.ok || !data.authenticated) throw new Error(data.detail || t('auth_failed'));
       setCurrentUser(data.user); $('auth-dialog').close(); $('login-form').reset(); $('register-form').reset();
       authWaiter?.(); authWaiter = null;
     } catch (error) { $('auth-error').textContent = error.message; }
@@ -411,11 +422,11 @@
     try { await fetch('/auth/logout', {method:'POST', credentials:'same-origin'}); } finally { location.reload(); }
   };
   $('activate-developer').onclick = async () => {
-    $('developer-upgrade-note').textContent = 'Проверяю код…';
+    $('developer-upgrade-note').textContent = t('developer_code_checking');
     try {
       const data = await api('/auth/developer', 'POST', {code:$('developer-upgrade-code').value});
       setCurrentUser(data.user); $('developer-upgrade-code').value = '';
-      $('developer-upgrade-note').textContent = 'Профиль разработчика включён.';
+      $('developer-upgrade-note').textContent = t('developer_profile_enabled');
     } catch (error) { $('developer-upgrade-note').textContent = error.message; }
   };
   function showView(name) {
@@ -557,11 +568,26 @@
       for (const item of data.items) {
         const card = document.createElement('article'); card.className = 'panel-item';
         const title = document.createElement('strong'); title.textContent = item.title;
-        const description = document.createElement('p'); description.textContent = item.description || 'Без описания';
-        const source = document.createElement('small'); source.textContent = `Статус: ${item.status}${item.project ? ' · Проект: ' + item.project : ''}`;
+        const description = document.createElement('p'); description.textContent = item.description || t('no_description');
+        const source = document.createElement('small');
+        source.textContent = `${t('task_status')}: ${item.status}${item.project ? ' · ' + t('project') + ': ' + item.project : ''}`;
         const actions = document.createElement('div'); actions.className = 'item-actions';
-        const status = document.createElement('button'); status.textContent = item.status === 'completed' ? 'Вернуть в ожидание' : 'Отметить выполненной'; status.onclick = async () => { try { await api('/tasks/' + encodeURIComponent(item.id), 'PATCH', {status:item.status === 'completed' ? 'pending' : 'completed'}); await loadTasks(); } catch (error) { $('task-error').textContent = error.message; } };
-        const remove = document.createElement('button'); remove.textContent = 'Удалить'; remove.onclick = async () => { if (!confirm(`Удалить задачу «${item.title}»?`)) return; try { await api('/tasks/' + encodeURIComponent(item.id), 'DELETE'); await loadTasks(); } catch (error) { $('task-error').textContent = error.message; } };
+        const status = document.createElement('button');
+        status.textContent = item.status === 'completed' ? t('return_pending') : t('mark_completed');
+        status.onclick = async () => {
+          try {
+            await api('/tasks/' + encodeURIComponent(item.id), 'PATCH',
+              {status:item.status === 'completed' ? 'pending' : 'completed'});
+            await loadTasks();
+          } catch (error) { $('task-error').textContent = error.message; }
+        };
+        const remove = document.createElement('button'); remove.textContent = t('delete');
+        remove.onclick = async () => {
+          const prompt = t('confirm_delete_task').replace('{title}', item.title);
+          if (!confirm(prompt)) return;
+          try { await api('/tasks/' + encodeURIComponent(item.id), 'DELETE'); await loadTasks(); }
+          catch (error) { $('task-error').textContent = error.message; }
+        };
         actions.append(status, remove); card.append(title, description, source, actions); $('task-items').append(card);
       }
     } catch (error) { $('task-error').textContent = error.message; }
@@ -627,7 +653,7 @@
             const kind = stepDetails && typeof stepDetails.kind === 'string' ? stepDetails.kind : '';
             const text = stepDetails && typeof stepDetails.instruction === 'string'
               ? stepDetails.instruction : step.instruction;
-            instruction.textContent = (kind ? kind + ': ' : '') + text;
+            instruction.textContent = (kind ? t('kind_' + kind) + ': ' : '') + text;
             row.append(state, instruction); list.append(row);
           }
           card.append(list);
@@ -638,10 +664,11 @@
         }
         itemsNode.append(card);
       }
-      statusNode.textContent = `${t('updated')}: ${new Date().toLocaleTimeString()} · ${t('auto_refresh')}`;
+      const locale = document.documentElement.lang || undefined;
+      statusNode.textContent = `${t('updated')}: ${new Date().toLocaleTimeString(locale)} · ${t('auto_refresh')}`;
     } catch (error) {
       if (request !== taskMonitorRequest) return;
-      statusNode.textContent = 'Не удалось получить состояние задач: ' + error.message;
+      statusNode.textContent = t('task_monitor_error') + ': ' + error.message;
     }
   }
   $('task-monitor-refresh').onclick = () => loadTaskMonitor();
