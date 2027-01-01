@@ -33,6 +33,7 @@
 ### Retrieval
 - sparse FTS5/BM25, dense cosine and graph candidate generation;
 - vector-cache owner/model/fingerprint isolation, dimension mismatch handling, background refresh and forget propagation;
+- candidate/episode forget tombstones prevent re-import from learning entries, dialogue suggestions, tasks and tool actions;
 - FTS5 initial backfill, insert/update/delete trigger synchronization, owner isolation and lexical fallback when FTS5 is unavailable;
 - promoted-only cognitive retrieval; owner isolation; project isolation (global + active project only); draft/rejected/superseded exclusion;
 - project-bound candidate idempotency and prevention of cross-project supersession;
