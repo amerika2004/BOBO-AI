@@ -75,7 +75,8 @@ def deserialize_step(value):
     if isinstance(payload, dict) and "schema_version" in payload:
         if set(payload) != {"schema_version", "step"}:
             raise ValueError("Invalid versioned plan step")
-        if payload["schema_version"] != PLAN_SCHEMA_VERSION:
+        if (type(payload["schema_version"]) is not int
+                or payload["schema_version"] != PLAN_SCHEMA_VERSION):
             raise ValueError("Unsupported plan schema version")
         payload = payload["step"]
     return validate_plan({"steps": [payload]})[0]
