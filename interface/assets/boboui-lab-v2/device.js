@@ -39,7 +39,8 @@
   }
   function format(key, value) {
     if (value == null || value === '') return 'Недоступно';
-    if (['Capacity','Size','FreeSpace','TotalPhysicalMemory','AdapterRAM'].includes(key) && Number.isFinite(+value))
+    if (['Capacity','Size','FreeSpace','TotalPhysicalMemory','AdapterRAM',
+      'memory_total_bytes','memory_available_bytes'].includes(key) && Number.isFinite(+value))
       return (Number(value) / 1073741824).toFixed(2) + ' ГиБ';
     if (key === 'CurrentTemperature' && Number.isFinite(+value)) return (+value/10-273.15).toFixed(1) + ' °C';
     return typeof value === 'object' ? JSON.stringify(value) : String(value);
