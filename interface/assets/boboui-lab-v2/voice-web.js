@@ -1,6 +1,7 @@
 /* Local, opt-in web voice conversation. */
 (() => {
   const $ = id => document.getElementById(id);
+  const t = key => window.boboLanguage?.t(key) || key;
   const state = {enabled:false, context:null, stream:null, node:null, speaking:false,
     recording:false, busy:false, chunks:[], preroll:[], quiet:0, voiced:0, noise:0.006,
     text:'', queue:[], playing:false, source:null, generation:0, pending:0, rate:48000, muted:false, next:null, modelTimer:null};
@@ -44,8 +45,8 @@
     if (!state.recording || state.busy) { resetCapture(); return; }
     const chunks = state.chunks, duration = chunks.reduce((n,c) => n+c.length,0)/state.rate;
     resetCapture();
-    if (duration < .4) { status('Слушаю…'); return; }
-    state.busy = true; status('Распознаю речь…');
+    if (duration < .4) { status(t('voice_listening')); return; }
+    state.busy = true; status(t('voice_recognizing'));
     try {
       const response = await post('/voice/transcribe', wav(chunks, state.rate), true);
       const data = await response.json();
@@ -54,8 +55,8 @@
         const input = $('input'); input.value = data.text.trim();
         input.dispatchEvent(new Event('input', {bubbles:true}));
         $('composer').requestSubmit();
-      } else status('Речь не распознана. Слушаю…');
-    } catch (error) { status('Ошибка распознавания: ' + error.message); }
+      } else status(t('voice_not_recognized'));
+    } catch (error) { status(t('voice_recognition_error').replace('{error}', error.message)); }
     finally { state.busy = false; }
   }
   function capture(chunk) {
@@ -73,7 +74,7 @@
       if (state.speaking) stopPlayback();
       window.boboCancelChat?.();
       state.recording = true; state.chunks = [...state.preroll]; state.quiet = 0;
-      status('Слушаю вашу мысль…');
+      status(t('voice_thinking'));
       return;
     }
     state.chunks.push(chunk); state.quiet = voice ? 0 : state.quiet + seconds;
@@ -95,7 +96,7 @@
     state.playing = true; const generation = state.generation;
     try {
       while (state.queue.length && state.enabled && generation === state.generation) {
-        const text = state.queue.shift(); state.speaking = true; status('Озвучиваю…');
+        const text = state.queue.shift(); state.speaking = true; status(t('voice_speaking'));
         const pending = state.next;
         state.next = null;
         const audio = pending?.text === text ? await pending.promise : await prepare(text);
@@ -108,16 +109,16 @@
           source.start();
         });
       }
-    } catch (error) { if (generation === state.generation) status('Ошибка озвучки: ' + error.message); }
+    } catch (error) { if (generation === state.generation) status(t('voice_synthesis_error').replace('{error}', error.message)); }
     finally {
       if (generation === state.generation) {
         state.playing = false; state.speaking = false;
-        if (state.enabled && !state.recording && !state.busy) status('Слушаю…');
+        if (state.enabled && !state.recording && !state.busy) status(t('voice_listening'));
       }
     }
   }
   function enqueue(text) {
-    text = text.replace(/https?:\/\/\S+/g, 'ссылка').replace(/[*#_`]/g, '')
+    text = text.replace(/https?:\/\/\S+/g, t('link_word')).replace(/[*#_`]/g, '')
       .replace(/^\s*[-•]\s*/gm, '').trim();
     for (let i=0; i<text.length; i+=550) {
       const part = text.slice(i,i+550).trim(); if (part) state.queue.push(part);
@@ -153,7 +154,7 @@
     while (true) {
       const at = state.markup.indexOf(fence);
       if (at < 0) break;
-      if (!state.codeMode) { feed(state.markup.slice(0,at)); feed(' Пример кода доступен в чате. '); }
+      if (!state.codeMode) { feed(state.markup.slice(0,at)); feed(' ' + t('voice_code_notice') + ' '); }
       state.codeMode = !state.codeMode;
       state.markup = state.markup.slice(at + 3);
     }
@@ -171,10 +172,10 @@
   }
   async function enable() {
     if (!navigator.mediaDevices?.getUserMedia || !window.isSecureContext) {
-      status('Микрофон доступен через HTTPS или localhost.'); return;
+      status(t('microphone_secure_context')); return;
     }
     try {
-      status('Запрашиваю микрофон…');
+      status(t('request_microphone'));
       state.stream = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,
         noiseSuppression:true, autoGainControl:true, channelCount:1}});
       state.context = new AudioContext(); await state.context.resume(); state.rate = state.context.sampleRate;
@@ -184,23 +185,23 @@
       const mute = state.context.createGain(); mute.gain.value = 0;
       input.connect(state.node); state.node.connect(mute); mute.connect(state.context.destination);
       state.node.port.onmessage = event => capture(event.data);
-      state.enabled = true; $('voice-toggle').textContent = 'Выключить голос';
-      $('voice-toggle').setAttribute('aria-pressed','true'); status('Слушаю…');
+      state.enabled = true; $('voice-toggle').textContent = t('disable_voice');
+      $('voice-toggle').setAttribute('aria-pressed','true'); status(t('voice_listening'));
       post('/voice/warmup', {}).then(() => {
         const poll = async () => {
           try {
             const response = await fetch('/voice/status', {credentials:'same-origin'});
             const data = await response.json();
             if (!state.enabled) return;
-            const names = {cold:'ожидает', loading:'загрузка', ready:'готово', error:'ошибка'};
-            $('voice-model-status').textContent = 'Речь: ' + (names[data.state.stt] || '—') + ' · Голос: ' + (names[data.state.tts] || '—');
+            const names = {cold:t('model_waiting'), loading:t('model_loading'), ready:t('model_ready'), error:t('model_error')};
+            $('voice-model-status').textContent = t('speech_status').replace('{stt}', names[data.state.stt] || '—').replace('{tts}', names[data.state.tts] || '—');
             if (data.state.stt === 'ready' && data.state.tts === 'ready') clearInterval(state.modelTimer);
           } catch {}
         };
         if (!state.enabled) return;
         poll(); state.modelTimer = setInterval(poll, 2000);
       }).catch(error => { if (state.enabled) $('voice-model-status').textContent = error.message; });
-    } catch (error) { disable(); status('Не удалось включить микрофон: ' + error.message); }
+    } catch (error) { disable(); status(t('voice_enable_error').replace('{error}', error.message)); }
   }
   function disable() {
     state.enabled = false; clearInterval(state.modelTimer); state.modelTimer = null;
@@ -209,15 +210,19 @@
     state.stream?.getTracks().forEach(track => track.stop()); state.stream = null;
     state.node?.disconnect(); state.node = null;
     if (state.context) { state.context.close().catch(() => {}); state.context = null; }
-    if ($('voice-toggle')) { $('voice-toggle').textContent = 'Включить голос'; $('voice-toggle').setAttribute('aria-pressed','false'); }
-    status('Голос выключен');
+    if ($('voice-toggle')) { $('voice-toggle').textContent = t('enable_voice'); $('voice-toggle').setAttribute('aria-pressed','false'); }
+    status(t('voice_off'));
   }
   function begin() { stopPlayback(); state.muted = false; }
+  document.addEventListener('boboai:language-changed', () => {
+    if ($('voice-toggle')) $('voice-toggle').textContent = t(state.enabled ? 'disable_voice' : 'enable_voice');
+    if (!state.busy && !state.speaking) status(t(state.enabled ? 'voice_listening' : 'voice_off'));
+  });
   window.boboVoice = {begin, push, finish, cancel:stopPlayback};
   document.addEventListener('DOMContentLoaded', () => {
     $('voice-toggle').onclick = () => state.enabled ? disable() : enable();
     $('voice-finish').onclick = finishCapture;
-    $('voice-interrupt').onclick = () => { stopPlayback(); status(state.enabled ? 'Слушаю…' : 'Голос выключен'); };
+    $('voice-interrupt').onclick = () => { stopPlayback(); status(state.enabled ? t('voice_listening') : t('voice_off')); };
     window.addEventListener('pagehide', disable);
   });
 })();
