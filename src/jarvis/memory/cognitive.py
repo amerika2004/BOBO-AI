@@ -37,6 +37,26 @@ class PromotionEvidence:
     evaluator: str
 
 
+
+
+def _normalize_validity(value: str | None, field: str) -> str | None:
+    if value is None:
+        return None
+    if not isinstance(value, str) or not value.strip():
+        raise CognitiveMemoryError(
+            f"{field} must be a timezone-aware ISO-8601 timestamp"
+        )
+    try:
+        parsed = datetime.fromisoformat(value)
+    except ValueError as exc:
+        raise CognitiveMemoryError(
+            f"{field} must be a timezone-aware ISO-8601 timestamp"
+        ) from exc
+    if parsed.tzinfo is None or parsed.utcoffset() is None:
+        raise CognitiveMemoryError(f"{field} must include a timezone offset")
+    return parsed.astimezone(UTC).isoformat(timespec="microseconds")
+
+
 class CognitiveMemory:
     """Owner-scoped SQLite store for episodes, candidates, links and audit events."""
 
@@ -298,25 +318,8 @@ class CognitiveMemory:
                 or not math.isfinite(confidence) or not 0 <= confidence <= 1):
             raise CognitiveMemoryError("confidence must be a finite number between 0 and 1")
 
-        def normalize_validity(value: str | None, field: str) -> str | None:
-            if value is None:
-                return None
-            if not isinstance(value, str) or not value.strip():
-                raise CognitiveMemoryError(f"{field} must be a timezone-aware ISO-8601 timestamp")
-            try:
-                parsed = datetime.fromisoformat(value)
-            except ValueError as exc:
-                raise CognitiveMemoryError(
-                    f"{field} must be a timezone-aware ISO-8601 timestamp"
-                ) from exc
-            if parsed.tzinfo is None or parsed.utcoffset() is None:
-                raise CognitiveMemoryError(
-                    f"{field} must include a timezone offset"
-                )
-            return parsed.astimezone(UTC).isoformat(timespec="microseconds")
-
-        normalized_from = normalize_validity(valid_from, "valid_from")
-        normalized_until = normalize_validity(valid_until, "valid_until")
+        normalized_from = _normalize_validity(valid_from, "valid_from")
+        normalized_until = _normalize_validity(valid_until, "valid_until")
         if (normalized_from is not None and normalized_until is not None
                 and normalized_until <= normalized_from):
             raise CognitiveMemoryError("valid_until must be later than valid_from")
@@ -351,6 +354,50 @@ class CognitiveMemory:
                         "candidate id already exists with different ownership or content"
                     )
         return candidate_id
+
+    def set_candidate_validity(
+        self, candidate_id: str, *, valid_from: str | None,
+        valid_until: str | None, reason: str,
+    ) -> dict[str, str | None]:
+        """Update a candidate validity window with an owner-scoped audit event."""
+        if not isinstance(candidate_id, str) or not candidate_id.strip():
+            raise CognitiveMemoryError("candidate id is required")
+        if not isinstance(reason, str) or not reason.strip():
+            raise CognitiveMemoryError("a validity-change reason is required")
+        normalized_from = _normalize_validity(valid_from, "valid_from")
+        normalized_until = _normalize_validity(valid_until, "valid_until")
+        if (normalized_from is not None and normalized_until is not None
+                and normalized_until <= normalized_from):
+            raise CognitiveMemoryError("valid_until must be later than valid_from")
+        now = self._now()
+        details = {
+            "valid_from": normalized_from,
+            "valid_until": normalized_until,
+            "reason": reason.strip()[:1000],
+        }
+        with self._session() as db:
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute(
+                "SELECT state FROM cognitive_candidates WHERE id=? AND owner_id=?",
+                (candidate_id, self.owner_id),
+            ).fetchone()
+            if row is None:
+                raise CognitiveMemoryError("candidate not found")
+            if row["state"] not in {"draft", "promoted"}:
+                raise CognitiveMemoryError(
+                    "validity can only be changed for draft or active promoted candidates"
+                )
+            db.execute(
+                "UPDATE cognitive_candidates SET valid_from=?,valid_until=?,updated_at=? "
+                "WHERE id=? AND owner_id=?",
+                (normalized_from, normalized_until, now, candidate_id, self.owner_id),
+            )
+            self._audit(db, "candidate.validity_changed", candidate_id, details, now)
+        return {
+            "id": candidate_id,
+            "valid_from": normalized_from,
+            "valid_until": normalized_until,
+        }
 
     def promote_candidate(self, candidate_id: str,
                           evidence: PromotionEvidence) -> dict[str, str]:
