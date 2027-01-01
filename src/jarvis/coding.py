@@ -268,13 +268,11 @@ def review_engineering_task(client_factory, request, reply, tool_events, languag
 
 
 def completion_gate_notice(tool_events, language="ru"):
-    """Build a user-facing notice when verification prevents task completion."""
+    """Build a user-facing notice from the latest verification state."""
     events = tool_events if isinstance(tool_events, list) else []
-    failed_checks = []
-    failed_reviews = []
+    checks = {}
+    latest_review = None
     has_diff = False
-    check_seen = False
-    review_seen = False
     missing_review = {
         "ru": "Независимая проверка изменений не выполнена.",
         "en": "Independent review was not performed.",
@@ -288,29 +286,31 @@ def completion_gate_notice(tool_events, language="ru"):
             if event.get("status") == "completed" and isinstance(result.get("diff"), str):
                 has_diff = has_diff or bool(result["diff"].strip())
         elif event.get("tool") == "run_project_check":
-            if event.get("status") == "deduplicated":
-                continue
-            check_seen = True
-            if (
-                event.get("status") != "completed"
-                or result.get("status") != "passed"
-                or result.get("return_code") != 0
-            ):
-                failed_checks.append(result)
-        elif (
-            event.get("tool") == "independent_review"
-            and event.get("status") != "skipped"
-        ):
-            review_seen = True
-            if (
-                event.get("status") != "completed"
-                or result.get("status") != "passed"
-                or result.get("decision") != "approve"
-            ):
-                failed_reviews.append(result)
-    if has_diff and not check_seen:
+            if event.get("status") != "deduplicated":
+                checks[str(result.get("check") or "unknown")] = (event, result)
+        elif event.get("tool") == "independent_review" and event.get("status") != "skipped":
+            latest_review = (event, result)
+
+    failed_checks = [
+        result for event, result in checks.values()
+        if (
+            event.get("status") != "completed"
+            or result.get("status") != "passed"
+            or result.get("return_code") != 0
+        )
+    ]
+    if has_diff and not checks:
         failed_checks.append({"check": "verification", "status": "not run", "return_code": None})
-    if has_diff and not review_seen:
+    failed_reviews = []
+    if latest_review is not None:
+        event, result = latest_review
+        if (
+            event.get("status") != "completed"
+            or result.get("status") != "passed"
+            or result.get("decision") != "approve"
+        ):
+            failed_reviews.append(result)
+    elif has_diff:
         failed_reviews.append({"summary": missing_review})
     if not failed_checks and not failed_reviews:
         return ""
