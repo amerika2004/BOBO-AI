@@ -1067,7 +1067,7 @@ def _persist_engineering_diff_evidence(
             if match is None or match.group(1) == "/dev/null":
                 continue
             file_path = match.group(1).strip().strip('"')
-            if not file_path or file_path.startswith("../") or file_path.startswith("/"):
+            if not file_path or file_path.startswith(("../", "/")):
                 continue
             evidence = TaskEvidence.from_dict({
                 "schema_version": 1,
