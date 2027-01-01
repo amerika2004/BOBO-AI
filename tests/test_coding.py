@@ -71,7 +71,7 @@ class CodingTests(unittest.TestCase):
         client = Mock()
         events = [{
             "tool": "git_diff", "status": "completed",
-            "result": {"diff": "diff --git a/a.py b/a.py\\n+++ b/a.py\\n+value = 1\\n", "truncated": False},
+            "result": {"diff": "diff --git a/a.py b/a.py\n+++ b/a.py\n+value = 1\n", "truncated": False},
         }]
         for response in ("not structured", {"message": None}, []):
             with self.subTest(response=response):
