@@ -155,6 +155,16 @@
 - Добавлены тесты графа зависимостей, legacy compatibility, ownership/position validation и выборочной передачи контекста.
 - GitHub Actions run #196: Ruff, 224 unit-теста (25 optional voice tests skipped) и PowerShell parsing прошли на Windows/Python 3.12.
 
+
+## 2027-01-01 — Task Evidence / Artifact lifecycle (ветка feat/task-evidence-artifacts)
+
+- Добавлены schema v1 контракты TaskEvidence и TaskArtifact с валидацией URL, SHA-256, размера и позиции шага.
+- SQLite хранит owner-scoped metadata и проверяемые payload hashes; записи идемпотентны.
+- Research steps сохраняют source URL/title/content hash; результаты agent steps сохраняются в content-addressed Markdown artifacts.
+- Evidence, artifacts и AgentResult фиксируются в одной транзакции с завершением шага.
+- API отдаёт metadata и скачивает только проверенные artifacts из разрешённого task_artifacts root; добавлены проверки ownership и file integrity.
+- Добавлены unit/API regression tests; CI для этой ветки ожидается.
+
 ## 2027-01-01 — Task Lease / Heartbeat
 
 - Добавлена таблица task_leases в существующий SQLite store: owner, agent, fencing token, heartbeat и expiry.
