@@ -133,10 +133,24 @@ def finish_engineering_task(store, task_id, reply, tool_events, *, failed=False)
         reply = str(reply)
     if not isinstance(tool_events, list):
         tool_events = []
+    safe_events = []
+    for event in tool_events[:20]:
+        if not isinstance(event, dict):
+            continue
+        safe = {
+            key: str(event[key])[:1000]
+            for key in ("tool", "status", "execution", "error", "detail")
+            if key in event
+        }
+        if "result" in event:
+            safe["result_summary"] = json.dumps(
+                event["result"], ensure_ascii=False, default=str
+            )[:600]
+        safe_events.append(safe)
     result = json.dumps(
-        {"reply": reply[:8000], "tool_events": tool_events[:40]},
+        {"reply": reply[:8000], "tool_events": safe_events},
         ensure_ascii=False,
-    )[:16000]
+    )
     status = "blocked" if failed else "completed"
     with store._session() as db:
         _initialize(db)
