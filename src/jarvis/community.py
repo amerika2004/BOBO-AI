@@ -5,12 +5,42 @@ import re
 DEFAULTS = {
     "theme": "dark", "accent": "blue", "density": "comfortable",
     "enter_send": True, "read_aloud": True, "shared_context": True,
-    "show_author": False, "answer_style": "balanced",
+    "show_author": False, "answer_style": "balanced", "language": "device",
 }
 _CHOICES = {
     "theme": {"dark", "light", "system"}, "accent": {"blue", "violet", "green"},
     "density": {"comfortable", "compact"}, "answer_style": {"balanced", "brief", "detailed"},
+    "language": {"device", "ru", "en", "ka"},
 }
+LANGUAGE_NAMES = {
+    "ru": "русском языке",
+    "en": "English",
+    "ka": "ქართულ ენაზე",
+}
+
+
+def resolve_language(preferences, device_language=None):
+    """Resolve an account language preference against the current browser locale."""
+    selected = preferences.get("language", "device")
+    if selected != "device":
+        return selected
+    if isinstance(device_language, str):
+        base = device_language.strip().replace("_", "-").split("-", 1)[0].lower()
+        if base in LANGUAGE_NAMES:
+            return base
+    return "en"
+
+
+def language_instruction(language):
+    """Return a concise system instruction for the selected response language."""
+    if language not in LANGUAGE_NAMES:
+        raise ValueError("Неподдерживаемый язык ответа")
+    if language == "ru":
+        return "Отвечай на русском языке. Обращайся к пользователю естественно и уважительно."
+    if language == "ka":
+        return "უპასუხე ქართულ ენაზე. მომხმარებელს მიმართე ბუნებრივად და თავაზიანად."
+    return "Respond in English. Address the user naturally and respectfully."
+
 
 
 def _init(db):

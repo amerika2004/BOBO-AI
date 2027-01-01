@@ -7,6 +7,7 @@
   projectInput.addEventListener('input', () => localStorage.setItem('boboai.newChatProject', projectInput.value));
   let threads = readThreads(), activeId = localStorage.getItem('jarvis.chat.active') || '';
   let busy = false;
+  let taskMonitorTimer = null, taskMonitorRequest = 0;
   let currentUser = null, authWaiter = null, authPromise = null, registrationRequired = false;
   const enterSend = true;
   $('enter-send').checked = enterSend;
@@ -429,9 +430,16 @@
     $('new-chat').hidden = false;
     $('threads').hidden = name !== 'chat';
     $('chat-project').hidden = $('chat-project').previousElementSibling.hidden = name !== 'chat';
-    $('view-title').textContent = ({chat:'Чат', memory:'Память', shared:'Общие знания', tasks:'Задачи', research:'Исследование', device:'Устройство', learning:'Обучение', vision:'Зрение'})[name] || name;
+    $('view-title').textContent = window.boboLanguage?.viewTitle(name) || ({chat:'Чат', memory:'Память', shared:'Общие знания', tasks:'Задачи', research:'Исследование', device:'Устройство', learning:'Обучение', vision:'Зрение'})[name] || name;
     if (name === 'memory') { loadMemories(); }
-    if (name === 'tasks') loadTasks();
+    if (taskMonitorTimer) { clearInterval(taskMonitorTimer); taskMonitorTimer = null; }
+    if (name === 'tasks') {
+      loadTasks();
+      loadTaskMonitor();
+      taskMonitorTimer = setInterval(() => {
+        if (!document.getElementById('tasks-view').hidden) loadTaskMonitor();
+      }, 5000);
+    }
     if (name === 'learning') loadLearning();
     if (name === 'shared') window.boboCommunity?.load();
     window.boboDevice?.view(name);
@@ -558,6 +566,83 @@
       }
     } catch (error) { $('task-error').textContent = error.message; }
   }
+
+  async function loadTaskMonitor() {
+    const request = ++taskMonitorRequest;
+    const statusNode = $('task-monitor-status'), itemsNode = $('task-monitor-items');
+    const t = key => window.boboLanguage?.t(key) || key;
+    statusNode.textContent = t('task_monitor_loading');
+    try {
+      const data = await api('/tasks?limit=100');
+      const active = data.items.filter(item => ['running', 'blocked'].includes(item.status));
+      const snapshots = await Promise.all(active.map(async item => {
+        const taskPath = '/tasks/' + encodeURIComponent(item.id);
+        const [leaseData, stepData] = await Promise.all([
+          api(taskPath + '/lease'), api(taskPath + '/steps')
+        ]);
+        return {item, lease:leaseData.lease, steps:stepData.items};
+      }));
+      if (request !== taskMonitorRequest) return;
+      itemsNode.replaceChildren();
+      if (!snapshots.length) {
+        const empty = document.createElement('p');
+        empty.className = 'task-monitor-empty';
+        empty.textContent = t('task_monitor_empty');
+        itemsNode.append(empty);
+      }
+      for (const snapshot of snapshots) {
+        const {item, lease, steps} = snapshot;
+        const card = document.createElement('article'); card.className = 'task-monitor-card';
+        const heading = document.createElement('div'); heading.className = 'task-monitor-card-heading';
+        const title = document.createElement('strong'); title.textContent = item.title;
+        const badge = document.createElement('span');
+        badge.className = 'task-monitor-state ' + (item.status === 'running' ? 'is-running' : 'is-blocked');
+        badge.textContent = item.status === 'running' ? t('task_running') : t('task_blocked');
+        heading.append(title, badge);
+        const completed = steps.filter(step => step.status === 'completed').length;
+        const progress = document.createElement('p'); progress.className = 'task-monitor-progress';
+        progress.textContent = `${t('task_steps')}: ${completed} из ${steps.length} ${t('task_completed')}`;
+        const leaseInfo = document.createElement('p'); leaseInfo.className = 'task-monitor-lease';
+        if (lease?.expired) {
+          leaseInfo.textContent = t('lease_expired');
+        } else if (lease) {
+          const heartbeat = new Date(lease.heartbeat_at * 1000).toLocaleString();
+          const expires = new Date(lease.expires_at * 1000).toLocaleString();
+          leaseInfo.textContent = `${t('agent')}: ${lease.agent_id} · ${t('heartbeat')}: ${heartbeat} · ${t('expires')}: ${expires}`;
+        } else {
+          leaseInfo.textContent = t('lease_missing');
+        }
+        card.append(heading, progress, leaseInfo);
+        if (steps.length) {
+          const list = document.createElement('ol'); list.className = 'task-monitor-steps';
+          for (const step of steps) {
+            const row = document.createElement('li');
+            const state = document.createElement('span'); state.className = 'task-monitor-step-state';
+            state.textContent = ({pending:t('step_pending'), running:t('step_running'), completed:t('step_completed'), blocked:t('step_blocked')})[step.status] || step.status;
+            const instruction = document.createElement('span');
+            let stepDetails = null;
+            try { stepDetails = JSON.parse(step.instruction); } catch { /* Legacy plain-text step. */ }
+            const kind = stepDetails && typeof stepDetails.kind === 'string' ? stepDetails.kind : '';
+            const text = stepDetails && typeof stepDetails.instruction === 'string'
+              ? stepDetails.instruction : step.instruction;
+            instruction.textContent = (kind ? kind + ': ' : '') + text;
+            row.append(state, instruction); list.append(row);
+          }
+          card.append(list);
+        } else {
+          const note = document.createElement('p'); note.className = 'task-monitor-empty';
+          note.textContent = t('no_steps');
+          card.append(note);
+        }
+        itemsNode.append(card);
+      }
+      statusNode.textContent = `${t('updated')}: ${new Date().toLocaleTimeString()} · ${t('auto_refresh')}`;
+    } catch (error) {
+      if (request !== taskMonitorRequest) return;
+      statusNode.textContent = 'Не удалось получить состояние задач: ' + error.message;
+    }
+  }
+  $('task-monitor-refresh').onclick = () => loadTaskMonitor();
   $('task-form').onsubmit = async event => {
     event.preventDefault(); $('task-error').textContent = '';
     try { await api('/tasks', 'POST', {title:$('task-title').value.trim(), description:$('task-description').value.trim(), project:$('task-project').value.trim() || null}); event.target.reset(); await loadTasks(); } catch (error) { $('task-error').textContent = error.message; }
@@ -659,7 +744,8 @@
       const response = await fetch('/chat', {method:'POST', credentials:'same-origin',
         signal:controller.signal, headers:{'Content-Type':'application/json', 'Accept':'application/x-ndjson'},
         body:JSON.stringify({message:text, conversation_id:thread.conversationId || undefined,
-          project:thread.project || undefined, coding:window.boboCoding?.options(thread)})});
+          project:thread.project || undefined, coding:window.boboCoding?.options(thread),
+          device_language:window.boboLanguage?.deviceLanguage() || navigator.language || 'en'})});
       if (!response.ok) {
         const data = await response.json();
         throw new Error(response.status === 404 && data.error === 'conversation_not_found'
