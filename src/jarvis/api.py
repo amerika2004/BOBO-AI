@@ -34,7 +34,7 @@ MAX_BODY_BYTES = 32_768
 MAX_HISTORY_MESSAGES = 20
 MAX_MESSAGE_CHARS = 8_000
 SYSTEM_PROMPT = (
-    "Ты BoboAI, локальный персональный ИИ-ассистент. Отвечай по-русски, "
+    "Ты BoboAI, локальный персональный ИИ-ассистент. Отвечай на языке, заданном настройками профиля, "
     "ясно и по делу. Не выдумывай факты, источники, действия или детали инфраструктуры. "
     "Не выдавай догадки за подтверждённое; если точных данных нет, прямо скажи, "
     "что не знаешь. Не утверждай, что выполнил действия на компьютере, "
@@ -76,7 +76,7 @@ def origin_is_allowed(origin: str | None, host: str, forwarded_proto: str = "") 
 
 
 def conversation_messages(
-    payload: Any, settings: Settings | None = None
+    payload: Any, settings: Settings | None = None, response_language: str = "ru"
 ) -> list[dict[str, str]]:
     if not isinstance(payload, dict):
         raise TypeError("Request body must be a JSON object")
@@ -95,7 +95,8 @@ def conversation_messages(
         {
             "role": "system",
             "content": (
-                f"{SYSTEM_PROMPT} Текущие дата и время компьютера: {local_time}. "
+                f"{SYSTEM_PROMPT} {community.language_instruction(response_language)} "
+                f"Текущие дата и время компьютера: {local_time}. "
                 "Если спрашивают время или дату, отвечай по этому значению и не угадывай. "
                 f"Подключение: локальный Ollama API {configured.ollama_url}, "
                 f"модель {configured.model}. Не называй облачный сервер без оснований."
@@ -1352,11 +1353,18 @@ def make_handler(
                     return
                 context_payload = dict(payload)
                 context_payload["history"] = self.user_memory.get_messages(conversation_id, limit=20)
-                messages = conversation_messages(context_payload, settings)
+                profile_preferences = community.preferences(self.user_memory)
+                response_language = community.resolve_language(
+                    profile_preferences, payload.get("device_language")
+                )
+                messages = conversation_messages(
+                    context_payload, settings, response_language=response_language
+                )
                 messages[0]["content"] += (
                     f" Текущий пользователь: {self.jarvis_user['name']}; "
                     f"уровень доступа: {self.jarvis_user['role']}. "
-                    "Обращайся к пользователю по имени, если это уместно."
+                    "Обращайся к пользователю по имени, если это уместно. "
+                    "Соблюдай выбранный язык также в приветствиях, уточнениях и обращениях."
                 )
             except (TypeError, ValueError, UnicodeDecodeError, json.JSONDecodeError) as exc:
                 self._send_invalid(exc)
