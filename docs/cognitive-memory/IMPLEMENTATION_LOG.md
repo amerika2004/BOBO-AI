@@ -406,3 +406,13 @@
 - Graph-expanded neighbours expose their seed score and graph weight separately, with the source candidate/relation already present.
 - Retrieval Debugger renders the score breakdown using textContent; no client-side HTML interpolation.
 - Added regression assertion for score-component trace and updated the test plan.
+
+
+## 2027-01-02 — RET-008 — Dense cognitive recall and vector cache
+
+- Cognitive schema поднята до v6; добавлена cognitive_candidate_vectors с owner_id, candidate_id, embedding model, content fingerprint, JSON vector, dimension и updated_at.
+- Candidate deletion trigger удаляет все derived vectors в той же транзакции; candidate fingerprint включает title/content/project, а cache hit требует точного fingerprint/model/owner match.
+- semantic.py добавляет background batch indexing (8 candidates), bounded retries и synchronous indexing helper для offline consolidation/tests. Query embedding имеет timeout 15s; invalid/non-finite/dimension-mismatched vectors отклоняются.
+- Cognitive retrieval объединяет FTS5/BM25 + title/body lexical score + confidence + optional dense cosine bonus; dense-only candidates могут попасть в top-k даже без lexical overlap.
+- Project and owner filters applied before candidate vector retrieval; stale/superseded/expired records excluded. Chat context passes the configured embedding client; Retrieval Debugger can use it where the API handler exposes one.
+- Added regression test for semantic-only retrieval and vector-cache deletion on explicit forget. Score weights are provisional and require local retrieval benchmark calibration before claiming quality gains.
