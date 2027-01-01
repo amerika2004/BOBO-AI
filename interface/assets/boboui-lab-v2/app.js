@@ -560,10 +560,13 @@
         const body = document.createElement('p'); body.textContent = item.content;
         const trace = document.createElement('small');
         const components = item.score_components || {};
+        const scoreDetail = components.graph_seed_weight
+          ? ' · graph weight ' + components.graph_seed_weight + ' · seed score ' + components.seed_score
+          : ' · title/body hits ' + (components.title_term_hits || 0) + '/' + (components.body_term_hits || 0)
+            + ' · confidence ×' + (components.confidence_multiplier || 0)
+            + ' · BM25 bonus ' + (components.bm25_rank_bonus || 0);
         trace.textContent = 'Matched: ' + (Array.isArray(item.matched_terms) ? item.matched_terms.join(', ') : '')
-          + ' · title/body hits ' + (components.title_term_hits || 0) + '/' + (components.body_term_hits || 0)
-          + ' · confidence ×' + (components.confidence_multiplier || 0)
-          + ' · BM25 bonus ' + (components.bm25_rank_bonus || 0)
+          + scoreDetail
           + (item.via_candidate_id ? ' · via ' + item.via_candidate_id + ' (' + item.via_relation + ')' : '');
         card.append(title, meta, body, trace);
         results.append(card);
