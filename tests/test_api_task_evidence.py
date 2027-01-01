@@ -3,6 +3,7 @@ import tempfile
 import threading
 import unittest
 from http.server import ThreadingHTTPServer
+from urllib.error import HTTPError
 from pathlib import Path
 from urllib.request import Request, urlopen
 from unittest.mock import Mock
@@ -21,7 +22,10 @@ class TaskEvidenceApiTests(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.database = Path(self.temp.name) / "boboai.sqlite3"
         memory = MemoryStore(self.database)
-        handler = make_handler(Settings.from_env(), client=Mock(), memory=memory)
+        settings = Settings.from_env()
+        client = Mock()
+        client.settings = settings
+        handler = make_handler(settings, client=client, memory=memory)
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
         self.thread.start()
@@ -79,8 +83,10 @@ class TaskEvidenceApiTests(unittest.TestCase):
             self.base_url + f"/tasks/{task.id}/evidence",
             headers={"Cookie": other_cookie},
         )
-        with self.assertRaises(Exception):
+        with self.assertRaises(HTTPError) as caught:
             urlopen(request, timeout=5)
+        self.assertEqual(caught.exception.code, 400)
+        self.assertIn("Task not found", caught.exception.read().decode("utf-8"))
 
 
 if __name__ == "__main__":
