@@ -69,7 +69,7 @@
 
 - Сначала сохранять SQLite как локальный источник истины; не вводить Postgres/Qdrant без измеренного bottleneck.
 - Не дублировать project index и personal memory: это разные домены с разными scope и политиками.
-- Все новые схемы версионировать; миграции должны быть идемпотентны и проверяться на legacy fixtures. Cognitive schema v6 использует последовательные записи `cognitive_schema` и upgrade path v1→v2→v3→v4→v5→v6; v2 добавляет DB trigger для candidate links, v3 — temporal validity (`valid_from`/`valid_until`), v4 — project scope, v5 — owner-scoped causal/temporal episode links, v6 — owner/model/fingerprint-scoped candidate vector cache с delete propagation.
+- Все новые схемы версионировать; миграции должны быть идемпотентны и проверяться на legacy fixtures. Cognitive schema v7 использует последовательные записи `cognitive_schema` и upgrade path v1→v2→v3→v4→v5→v6→v7; v2 добавляет DB trigger для candidate links, v3 — temporal validity (`valid_from`/`valid_until`), v4 — project scope, v5 — owner-scoped causal/temporal episode links, v6 — owner/model/fingerprint-scoped candidate vector cache с delete propagation, v7 — hashed tombstones для explicit forget propagation.
 - Все retrieval-запросы должны принимать явный scope, а не полагаться на фильтрацию только в UI.
 - Разделить scoring и hard authorization filters. Высокий similarity не может вернуть запрещённую запись.
 - Процедурные записи хранить отдельно от фактов и требовать promotion gate.
