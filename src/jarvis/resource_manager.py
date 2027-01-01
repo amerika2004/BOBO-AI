@@ -5,7 +5,7 @@ from __future__ import annotations
 import subprocess
 import threading
 import time
-from collections import deque
+from itertools import count
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
@@ -38,32 +38,44 @@ class ResourceManager:
 
     def __init__(self) -> None:
         self._condition = threading.Condition()
-        self._waiters: deque[object] = deque()
+        self._waiters: list[tuple[int, int, object]] = []
+        self._sequence = count()
         self._active = False
         self._active_since: float | None = None
+        self._active_priority: int | None = None
 
     @contextmanager
-    def inference_slot(self, timeout: float | None = None) -> Iterator[None]:
-        """Acquire the shared inference slot in FIFO order, with optional timeout."""
-        ticket = object()
+    def inference_slot(
+        self, priority: int = 10, timeout: float | None = None
+    ) -> Iterator[None]:
+        """Acquire the shared inference slot by priority, FIFO within each priority."""
+        if not isinstance(priority, int) or isinstance(priority, bool) or priority < 0:
+            raise ValueError("Inference priority must be a non-negative integer")
+        ticket = (priority, next(self._sequence), object())
         deadline = None if timeout is None else time.monotonic() + max(0.0, timeout)
         with self._condition:
             self._waiters.append(ticket)
-            while self._active or not self._waiters or self._waiters[0] is not ticket:
+            while (
+                self._active
+                or not self._waiters
+                or min(self._waiters, key=lambda item: (item[0], item[1])) is not ticket
+            ):
                 remaining = None if deadline is None else deadline - time.monotonic()
                 if remaining is not None and remaining <= 0:
                     self._waiters.remove(ticket)
                     self._condition.notify_all()
                     raise TimeoutError("Timed out waiting for the local inference slot")
                 self._condition.wait(remaining)
-            self._waiters.popleft()
+            self._waiters.remove(ticket)
             self._active = True
+            self._active_priority = priority
             self._active_since = time.monotonic()
         try:
             yield
         finally:
             with self._condition:
                 self._active = False
+                self._active_priority = None
                 self._active_since = None
                 self._condition.notify_all()
 
@@ -72,6 +84,7 @@ class ResourceManager:
             return {
                 "inference_active": self._active,
                 "inference_waiting": len(self._waiters),
+                "inference_priority": self._active_priority,
                 "inference_active_seconds": (
                     round(time.monotonic() - self._active_since, 3)
                     if self._active_since is not None else 0.0
