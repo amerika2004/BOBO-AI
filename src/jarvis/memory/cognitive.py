@@ -200,7 +200,7 @@ class CognitiveMemory:
         if not isinstance(occurred_at, str) or not occurred_at.strip():
             raise CognitiveMemoryError("occurred_at is required")
         try:
-            event_time = datetime.fromisoformat(occurred_at.replace("Z", "+00:00"))
+            event_time = datetime.fromisoformat(occurred_at)
         except ValueError as exc:
             raise CognitiveMemoryError("occurred_at must be an ISO-8601 timestamp") from exc
         if event_time.tzinfo is None or event_time.utcoffset() is None:
