@@ -213,7 +213,7 @@ def review_engineering_task(client_factory, request, reply, tool_events, languag
         findings = []
         for finding in raw_findings:
             if not isinstance(finding, dict):
-                raise ValueError("Reviewer finding must be an object")
+                raise TypeError("Reviewer finding must be an object")
             severity = str(finding.get("severity", "major")).lower()
             if severity not in {"blocker", "major", "minor", "info"}:
                 raise ValueError("Reviewer finding has an unsupported severity")
@@ -272,13 +272,16 @@ def completion_gate_notice(tool_events, language="ru"):
                 or result.get("return_code") != 0
             ):
                 failed_checks.append(result)
-        elif event.get("tool") == "independent_review" and event.get("status") != "skipped":
-            if (
+        elif (
+            event.get("tool") == "independent_review"
+            and event.get("status") != "skipped"
+            and (
                 event.get("status") != "completed"
                 or result.get("status") != "passed"
                 or result.get("decision") != "approve"
-            ):
-                failed_reviews.append(result)
+            )
+        ):
+            failed_reviews.append(result)
 
     if not failed_checks and not failed_reviews:
         return ""
