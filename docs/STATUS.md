@@ -119,3 +119,11 @@
 
 Добавлены функции record_agent_result и get_agent_results в task_execution.py. Запись требует AgentResult и принадлежность task текущему owner profile. Одинаковый результат одного агента для задачи сохраняется идемпотентно по SHA-256 payload hash. При чтении повторно проверяются контракт, schema_version, task_id, agent_id и hash. Результаты можно читать по задаче или фильтровать по agent_id. Автоматический вызов этих API из реальных агентов/handoff ещё не подключён. GitHub Actions run #176: Ruff, 214 unit-тестов (25 optional voice tests skipped) и PowerShell parsing — успешно на Windows/Python 3.12. Локальная проверка пользователя отдельно не выполнялась.
 .
+
+## AgentResult execution integration — 2027-01-01
+
+Планировщик теперь преобразует результат каждого успешно проверенного шага в типизированный AgentResult и сохраняет его автоматически: research → researcher, analyze → analyst, write → writer. Для исследовательского шага в evidence попадают URL найденных страниц; summary содержит текстовый результат, выводы или названия источников. Неверифицированный шаг не создаёт AgentResult.
+
+Запись AgentResult и перевод task_step в completed выполняются в одной SQLite-транзакции. Если запись результата не удаётся, транзакция откатывается, шаг переводится в blocked и требует явного разрешения перед повтором. Существующий API record_agent_result/get_agent_results и legacy вызовы run_next без фабрики результата сохранены. Добавлены интеграционные тесты планировщика, evidence URL, атомарности записи и отказа при неуспешной проверке.
+
+Изменение подготовлено в ветке feature/agent-result-execution-integration. CI и локальная Windows-проверка этой ревизии пока не подтверждены; статус остаётся pending verification.
