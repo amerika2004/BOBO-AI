@@ -1392,7 +1392,7 @@ def make_handler(
                 profile_preferences = community.preferences(self.user_memory)
                 response_language = community.resolve_language(
                     profile_preferences,
-                    payload.get("device_languages", payload.get("device_language")),
+                    payload.get("device_languages") or payload.get("device_language"),
                 )
                 messages = conversation_messages(
                     context_payload, settings, response_language=response_language
