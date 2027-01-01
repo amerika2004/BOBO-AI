@@ -280,7 +280,7 @@ def claim_task(store, task_id, agent_id, *, lease_seconds=60, now=None):
                 "WHERE task_id=? AND status='running'",
                 (task_id,),
             )
-            raise ValueError("Unleased running task was blocked for explicit recovery")
+            expired = True
         elif task["status"] != "pending":
             raise ValueError("Task is not eligible for claiming")
         else:
@@ -298,7 +298,7 @@ def claim_task(store, task_id, agent_id, *, lease_seconds=60, now=None):
                 (store._now(), task_id, store.owner_id),
             )
     if expired:
-        raise ValueError("Expired task lease was recovered; task requires review before retry")
+        raise ValueError("Expired or missing task lease was recovered; task requires review before retry")
     return {
         "task_id": task_id,
         "owner_id": store.owner_id,
