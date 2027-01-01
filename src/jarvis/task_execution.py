@@ -1033,32 +1033,44 @@ def record_engineering_progress(
 
 
 def _engineering_checks_failed(tool_events):
-    for event in tool_events if isinstance(tool_events, list) else []:
+    events = tool_events if isinstance(tool_events, list) else []
+    has_diff = False
+    check_seen = False
+    failed = False
+    review_seen = False
+    review_passed = False
+    for event in events:
         if not isinstance(event, dict):
             continue
-        if event.get("tool") == "run_project_check":
+        result = event.get("result") if isinstance(event.get("result"), dict) else {}
+        if event.get("tool") == "git_diff":
+            if event.get("status") == "completed" and isinstance(result.get("diff"), str):
+                has_diff = has_diff or bool(result["diff"].strip())
+        elif event.get("tool") == "run_project_check":
             if event.get("status") == "deduplicated":
                 continue
-            result = event.get("result")
+            check_seen = True
             if (
                 event.get("status") != "completed"
-                or not isinstance(result, dict)
                 or result.get("status") != "passed"
                 or result.get("return_code") != 0
             ):
-                return True
+                failed = True
         elif event.get("tool") == "independent_review":
             if event.get("status") == "skipped":
                 continue
-            result = event.get("result")
+            review_seen = True
             if (
-                event.get("status") != "completed"
-                or not isinstance(result, dict)
-                or result.get("status") != "passed"
-                or result.get("decision") != "approve"
+                event.get("status") == "completed"
+                and result.get("status") == "passed"
+                and result.get("decision") == "approve"
             ):
-                return True
-    return False
+                review_passed = True
+            else:
+                failed = True
+    if has_diff and (not check_seen or not review_seen or not review_passed):
+        return True
+    return failed
 
 
 def _persist_engineering_diff_evidence(
