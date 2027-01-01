@@ -339,6 +339,109 @@ def completion_gate_notice(tool_events, language="ru"):
     return "\n".join(lines)
 
 
+def should_attempt_repair(tool_events):
+    """Allow one repair pass for actionable check/reviewer findings, never provider failures."""
+    events = tool_events if isinstance(tool_events, list) else []
+    has_diff = False
+    checks = {}
+    latest_review = None
+    for event in events:
+        if not isinstance(event, dict):
+            continue
+        result = event.get("result") if isinstance(event.get("result"), dict) else {}
+        if event.get("tool") == "git_diff":
+            if event.get("status") == "completed" and isinstance(result.get("diff"), str):
+                has_diff = has_diff or bool(result["diff"].strip())
+        elif event.get("tool") == "run_project_check":
+            if event.get("status") != "deduplicated":
+                checks[str(result.get("check") or "unknown")] = (event, result)
+        elif event.get("tool") == "independent_review" and event.get("status") != "skipped":
+            latest_review = (event, result)
+    if not has_diff:
+        return False
+    if latest_review is not None:
+        event, result = latest_review
+        if result.get("error"):
+            return False
+        summary = str(result.get("summary", "")).lower()
+        if any(term in summary for term in ("truncated", "exceeds", "обрезан", "слишком велики", "შეკვეც")):
+            return False
+    checks_failed = not checks or any(
+        event.get("status") != "completed"
+        or result.get("status") != "passed"
+        or result.get("return_code") != 0
+        for event, result in checks.values()
+    )
+    review_failed = latest_review is None or (
+        latest_review[0].get("status") != "completed"
+        or latest_review[1].get("status") != "passed"
+        or latest_review[1].get("decision") != "approve"
+    )
+    return checks_failed or review_failed
+
+
+def build_repair_prompt(tool_events, language="ru"):
+    """Create a bounded, redacted repair instruction from the latest gate failures."""
+    events = tool_events if isinstance(tool_events, list) else []
+    checks = {}
+    latest_review = None
+    for event in events:
+        if not isinstance(event, dict):
+            continue
+        result = event.get("result") if isinstance(event.get("result"), dict) else {}
+        if event.get("tool") == "run_project_check" and event.get("status") != "deduplicated":
+            checks[str(result.get("check") or "unknown")] = (event, result)
+        elif event.get("tool") == "independent_review" and event.get("status") != "skipped":
+            latest_review = (event, result)
+    failures = []
+    for name, (event, result) in checks.items():
+        if (
+            event.get("status") != "completed"
+            or result.get("status") != "passed"
+            or result.get("return_code") != 0
+        ):
+            failures.append({
+                "check": name,
+                "command": result.get("command"),
+                "return_code": result.get("return_code"),
+                "stdout": str(result.get("stdout", ""))[:1200],
+                "stderr": str(result.get("stderr", ""))[:1200],
+            })
+    findings = []
+    if latest_review is not None:
+        findings = latest_review[1].get("findings", [])[:15]
+    from jarvis.task_execution import redact_sensitive_text
+
+    payload = redact_sensitive_text(json.dumps({
+        "failed_checks": failures,
+        "review_findings": findings,
+    }, ensure_ascii=False))
+    instructions = {
+        "ru": (
+            "Это единственная автоматическая попытка исправления (1/1). Исправь только "
+            "подтверждённые проблемы ниже минимальным безопасным diff. Затем повторно запусти "
+            "релевантные run_project_check, получи полный git_diff и не заявляй об успехе, "
+            "если проверки или reviewer снова не пройдут. Если исправление небезопасно или "
+            "неясно — остановись и объясни причину.\n\n"
+        ),
+        "en": (
+            "This is the single bounded repair attempt (1/1). Make the smallest safe diff "
+            "that addresses only the evidence-backed issues below. Re-run relevant "
+            "run_project_check checks and capture a complete git_diff. Do not claim success "
+            "unless checks and reviewer pass. If the fix is unsafe or unclear, stop and "
+            "explain why.\n\n"
+        ),
+        "ka": (
+            "ეს არის ავტომატური გამოსწორების ერთადერთი მცდელობა (1/1). შეიტანე მხოლოდ ქვემოთ "
+            "დადასტურებული პრობლემების მინიმალური და უსაფრთხო შესწორება. ხელახლა გაუშვი "
+            "შესაბამისი run_project_check, მიიღე სრული git_diff და წარმატება არ გამოაცხადო, "
+            "თუ შემოწმება ან reviewer კვლავ ვერ გაივლის. თუ გამოსწორება სახიფათო ან გაურკვეველია, "
+            "შეჩერდი და ახსენი მიზეზი.\n\n"
+        ),
+    }
+    return instructions.get(language, instructions["en"]) + payload
+
+
 def route_for(message, mode="auto"):
     """Choose a model without an extra LLM call; explicit modes always win."""
     if not isinstance(message, str):
