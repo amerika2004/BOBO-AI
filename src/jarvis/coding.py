@@ -272,13 +272,25 @@ def completion_gate_notice(tool_events, language="ru"):
     events = tool_events if isinstance(tool_events, list) else []
     failed_checks = []
     failed_reviews = []
+    has_diff = False
+    check_seen = False
+    review_seen = False
+    missing_review = {
+        "ru": "Независимая проверка изменений не выполнена.",
+        "en": "Independent review was not performed.",
+        "ka": "ცვლილებების დამოუკიდებელი შემოწმება არ ჩატარებულა.",
+    }.get(language, "Independent review was not performed.")
     for event in events:
         if not isinstance(event, dict):
             continue
         result = event.get("result") if isinstance(event.get("result"), dict) else {}
-        if event.get("tool") == "run_project_check":
+        if event.get("tool") == "git_diff":
+            if event.get("status") == "completed" and isinstance(result.get("diff"), str):
+                has_diff = has_diff or bool(result["diff"].strip())
+        elif event.get("tool") == "run_project_check":
             if event.get("status") == "deduplicated":
                 continue
+            check_seen = True
             if (
                 event.get("status") != "completed"
                 or result.get("status") != "passed"
@@ -288,14 +300,18 @@ def completion_gate_notice(tool_events, language="ru"):
         elif (
             event.get("tool") == "independent_review"
             and event.get("status") != "skipped"
-            and (
+        ):
+            review_seen = True
+            if (
                 event.get("status") != "completed"
                 or result.get("status") != "passed"
                 or result.get("decision") != "approve"
-            )
-        ):
-            failed_reviews.append(result)
-
+            ):
+                failed_reviews.append(result)
+    if has_diff and not check_seen:
+        failed_checks.append({"check": "verification", "status": "not run", "return_code": None})
+    if has_diff and not review_seen:
+        failed_reviews.append({"summary": missing_review})
     if not failed_checks and not failed_reviews:
         return ""
     labels = {
@@ -310,7 +326,7 @@ def completion_gate_notice(tool_events, language="ru"):
         code = check.get("return_code")
         lines.append(f"- {name}: {status}; exit code: {code}")
     for review in failed_reviews:
-        summary = str(review.get("summary") or "Independent review did not approve the patch.")
+        summary = str(review.get("summary") or missing_review)
         lines.append(f"- {summary}")
         for finding in review.get("findings", [])[:5]:
             if not isinstance(finding, dict):
