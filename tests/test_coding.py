@@ -166,7 +166,7 @@ class CodingTests(unittest.TestCase):
                 "tool": "run_project_check", "status": "completed",
                 "result": {
                     "check": "unittest", "status": "failed", "return_code": 1,
-                    "stdout": "AssertionError", "stderr": "",
+                    "stdout": "AssertionError API_KEY=repair-secret", "stderr": "",
                 },
             },
             {
