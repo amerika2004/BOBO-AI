@@ -135,7 +135,12 @@ class GitTools:
     def _untracked_file_diff(root: Path, relative_path: str) -> tuple[str, str | None, bool]:
         relative = PurePosixPath(relative_path)
         header = f"diff --git a/{relative_path} b/{relative_path}\nnew file mode 100644\n"
-        if relative.is_absolute() or not relative.parts or ".." in relative.parts:
+        if (
+            relative.is_absolute()
+            or not relative.parts
+            or ".." in relative.parts
+            or any(char in relative_path for char in "\r\n\0")
+        ):
             return header + "Untracked path rejected; review is incomplete.\n", None, True
         candidate = root.joinpath(*relative.parts)
         try:
@@ -200,11 +205,9 @@ class GitTools:
             )
             names = unstaged_names + "\0" + staged_names
 
-        untracked_raw = ""
-        if not staged:
-            untracked_raw = self._run_raw(
-                executable, root, ["ls-files", "--others", "--exclude-standard", "-z"]
-            )
+        untracked_raw = self._run_raw(
+            executable, root, ["ls-files", "--others", "--exclude-standard", "-z"]
+        )
         tracked_paths = [item for item in names.split("\0") if item]
         untracked_paths = [item for item in untracked_raw.split("\0") if item]
         file_hashes = {}
@@ -216,17 +219,23 @@ class GitTools:
                 file_hashes[relative_path.replace("\\", "/")] = digest
 
         untracked_diffs = []
-        untracked_review_blocked = False
-        for relative_path in untracked_paths[:100]:
-            patch, digest, blocked = self._untracked_file_diff(root, relative_path)
-            untracked_diffs.append(patch)
-            untracked_review_blocked = untracked_review_blocked or blocked
-            if digest:
-                file_hashes[relative_path.replace("\\", "/")] = digest
+        untracked_review_blocked = bool(staged and untracked_paths)
+        if not staged:
+            for relative_path in untracked_paths[:100]:
+                patch, digest, blocked = self._untracked_file_diff(root, relative_path)
+                untracked_diffs.append(patch)
+                untracked_review_blocked = untracked_review_blocked or blocked
+                if digest:
+                    file_hashes[relative_path.replace("\\", "/")] = digest
 
         content_limit = MAX_GIT_OUTPUT_CHARS
         combined = content
-        truncated = len(content) >= content_limit or untracked_review_blocked
+        truncated = (
+            len(content) >= content_limit
+            or untracked_review_blocked
+            or len(untracked_paths) > 100
+            or len(untracked_raw) >= MAX_GIT_OUTPUT_CHARS
+        )
         for patch in untracked_diffs:
             remaining = content_limit - len(combined)
             if remaining <= 0:
