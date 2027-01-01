@@ -1546,7 +1546,7 @@ def make_handler(
                                 tool_events, response_language
                             )
                             if gate_notice:
-                                reply = (reply + "\\n\\n" + gate_notice).strip()
+                                reply = (reply + "\n\n" + gate_notice).strip()
                     except OllamaError as exc:
                         try:
                             task_execution.finish_engineering_task(
@@ -1703,8 +1703,8 @@ def make_handler(
                     tool_events.append(review_event)
                     gate_notice = coding.completion_gate_notice(tool_events, response_language)
                     if gate_notice:
-                        reply = (reply + "\\n\\n" + gate_notice).strip()
-                        emit({"type": "token", "text": "\\n\\n" + gate_notice})
+                        reply = (reply + "\n\n" + gate_notice).strip()
+                        emit({"type": "token", "text": "\n\n" + gate_notice})
                     task_execution.record_engineering_progress(
                         self.user_memory, engineering_task.id, reply, tool_events,
                         agent_id=engineering_agent_id, lease_token=engineering_lease_token,
