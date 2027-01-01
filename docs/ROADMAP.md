@@ -84,7 +84,7 @@
 Для coding lifecycle также добавлены test_report/diff artifacts, per-file repo:// evidence с hash diff-секций, точная команда и duration_ms для run_project_check; неуспешная проверка автоматически оставляет задачу blocked. Секретоподобные значения редактируются перед сохранением. Следующий шаг: хранить revision/blob hash и реальный итоговый file hash, а не только hash diff-секции; добавить результаты проверки в независимый reviewer contract.
 
 
-Независимый reviewer добавлен: отдельный проход проверяет полный Git diff и test reports, возвращает structured findings, сохраняется как review_report; completion блокируется при failed/invalid reviewer или blocker/major findings. Поддерживается отдельная `JARVIS_REVIEWER_MODEL`, по умолчанию используется primary model отдельным вызовом. Осталось: reviewer на уровне архитектуры/требований с retrieval-контекстом, multi-review consensus для high-risk изменений и контроль review quality по regression set.
+Независимый reviewer добавлен: отдельный проход проверяет полный Git diff и test reports, возвращает structured findings, сохраняется как review_report; любой непустой diff требует успешный project check и approve reviewer, иначе completion блокируется. Поддерживается отдельная `JARVIS_REVIEWER_MODEL`, по умолчанию используется primary model отдельным вызовом. Осталось: reviewer на уровне архитектуры/требований с retrieval-контекстом, multi-review consensus для high-risk изменений и контроль review quality по regression set.
 
 ### Индивидуальная локализация профиля — 2027-01-01
 
