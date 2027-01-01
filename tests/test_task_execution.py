@@ -1,3 +1,4 @@
+import hashlib
 import json
 import sqlite3
 import tempfile
@@ -12,7 +13,7 @@ from urllib.request import url2pathname
 
 from jarvis import task_execution as execution
 from jarvis.memory import MemoryStore
-from jarvis.task_contracts import AgentResult, TaskEvidence, TaskPlan, TaskStep
+from jarvis.task_contracts import AgentResult, TaskArtifact, TaskEvidence, TaskPlan, TaskStep
 
 
 class TaskExecutionTests(unittest.TestCase):
@@ -183,6 +184,22 @@ class TaskExecutionTests(unittest.TestCase):
         artifact_path.write_text("tampered", encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "failed integrity verification"):
             execution.get_task_artifacts(self.store, self.task.id)
+
+    def test_task_artifact_rejects_files_outside_managed_storage(self):
+        payload = self.path.read_bytes()
+        artifact = TaskArtifact.from_dict({
+            "schema_version": 1,
+            "task_id": self.task.id,
+            "agent_id": "writer",
+            "kind": "file",
+            "uri": self.path.as_uri(),
+            "content_hash": hashlib.sha256(payload).hexdigest(),
+            "size_bytes": len(payload),
+            "step_position": 0,
+        })
+        with self.assertRaises(ValueError):
+            execution.record_task_artifact(self.store, artifact)
+        self.assertEqual(execution.get_task_artifacts(self.store, self.task.id), [])
 
     def test_task_artifact_storage_is_owner_scoped(self):
         other = MemoryStore(self.path, owner_id="two")
