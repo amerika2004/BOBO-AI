@@ -252,13 +252,19 @@ class TaskArtifact:
             "content_hash", "size_bytes",
         }
         allowed = required | {"media_type", "step_position"}
-        if not isinstance(payload, dict) or not required.issubset(payload) or not set(payload).issubset(allowed):
+        if (
+            not isinstance(payload, dict)
+            or not required.issubset(payload)
+            or not set(payload).issubset(allowed)
+        ):
             raise ValueError("Invalid task artifact structure")
         version = payload["schema_version"]
         if type(version) is not int or version != CONTRACT_SCHEMA_VERSION:
             raise ValueError("Unsupported task artifact schema version")
         kind = payload["kind"]
-        if not isinstance(kind, str) or kind not in {"agent_output", "review_report", "file", "diff", "test_report", "log"}:
+        if not isinstance(kind, str) or kind not in {
+            "agent_output", "review_report", "file", "diff", "test_report", "log"
+        }:
             raise ValueError("Invalid task artifact kind")
         digest = payload["content_hash"]
         if not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest):
@@ -272,27 +278,7 @@ class TaskArtifact:
         media_type = _text(
             payload.get("media_type", "application/octet-stream"), "media_type", maximum=120
         )
-        if not re.fullmatch(r"[A-Za-z0-9!#        return cls(
-            task_id=_text(payload["task_id"], "task_id", maximum=128),
-            agent_id=_text(payload["agent_id"], "agent_id", maximum=128),
-            kind=kind,
-            uri=_text(payload["uri"], "uri", maximum=2000),
-            content_hash=digest,
-            size_bytes=size,
-            media_type=_text(payload.get("media_type", "application/octet-stream"), "media_type", maximum=120),
-            step_position=position,
-            schema_version=version,
-        )^_.+-]+/[A-Za-z0-9!#        return cls(
-            task_id=_text(payload["task_id"], "task_id", maximum=128),
-            agent_id=_text(payload["agent_id"], "agent_id", maximum=128),
-            kind=kind,
-            uri=_text(payload["uri"], "uri", maximum=2000),
-            content_hash=digest,
-            size_bytes=size,
-            media_type=_text(payload.get("media_type", "application/octet-stream"), "media_type", maximum=120),
-            step_position=position,
-            schema_version=version,
-        )^_.+-]+", media_type):
+        if not re.fullmatch(r"[A-Za-z0-9!#$&^_.+-]+/[A-Za-z0-9!#$&^_.+-]+", media_type):
             raise ValueError("media_type must be a safe MIME type without parameters")
         return cls(
             task_id=_text(payload["task_id"], "task_id", maximum=128),
@@ -305,7 +291,6 @@ class TaskArtifact:
             step_position=position,
             schema_version=version,
         )
-
     def to_dict(self):
         return {
             "schema_version": self.schema_version,
