@@ -6,7 +6,7 @@ import re
 from dataclasses import asdict
 
 from jarvis import intent, learning, research_analysis, task_execution
-from jarvis.task_contracts import CONTRACT_SCHEMA_VERSION, TaskPlan, TaskStep
+from jarvis.task_contracts import AgentResult, CONTRACT_SCHEMA_VERSION, TaskPlan, TaskStep
 
 PLAN_SCHEMA_VERSION = CONTRACT_SCHEMA_VERSION
 _KINDS = {"research", "analyze", "write"}
@@ -163,9 +163,41 @@ def execute_plan(store, task_id, client, researcher):
     def verify(instruction, result):
         return bool(result.get("text", "").strip() or result.get("pages"))
 
+    def build_agent_result(instruction, result):
+        step = deserialize_step(instruction)
+        agent_id = {
+            "research": "researcher",
+            "analyze": "analyst",
+            "write": "writer",
+        }[step["kind"]]
+        summary = result.get("text", "")
+        if not summary:
+            findings = result.get("findings", [])
+            summary = json.dumps(findings, ensure_ascii=False) if findings else (
+                "Исследование завершено: " + ", ".join(
+                    page.get("title", "Источник") for page in result.get("pages", [])
+                )
+            )
+        evidence = [
+            page["url"] for page in result.get("pages", [])
+            if isinstance(page.get("url"), str) and page["url"].strip()
+        ]
+        return AgentResult.from_dict(
+            {
+                "schema_version": CONTRACT_SCHEMA_VERSION,
+                "task_id": task_id,
+                "agent_id": agent_id,
+                "status": "success",
+                "summary": summary[:4000],
+                "evidence": evidence[:20],
+            }
+        )
+
     store.update_task(task_id, status="running")
     try:
-        while task_execution.run_next(store, task_id, execute, verify):
+        while task_execution.run_next(
+            store, task_id, execute, verify, agent_result_factory=build_agent_result
+        ):
             pass
     except Exception:
         store.update_task(task_id, status="blocked")
