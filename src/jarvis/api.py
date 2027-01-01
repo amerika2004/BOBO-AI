@@ -1278,9 +1278,15 @@ def make_handler(
             if request.path.startswith("/tasks/") and request.path.endswith("/run"):
                 task_id = request.path[len("/tasks/"):-len("/run")]
                 try:
-                    steps = planning.execute_plan(self.user_memory, task_id, ollama, web_researcher)
+                    payload = self._read_json()
+                    if set(payload) != {"agent_id", "lease_token"}:
+                        raise ValueError("Expected agent_id and lease_token from an active claim")
+                    steps = planning.execute_plan(
+                        self.user_memory, task_id, ollama, web_researcher,
+                        agent_id=payload["agent_id"], lease_token=payload["lease_token"],
+                    )
                 except (TypeError, ValueError, OllamaError) as exc:
-                    self._send_invalid(exc)
+                    self._send_json(409, {"error": "task_execution_rejected", "detail": str(exc)})
                     return
                 self._send_json(200, {"steps": steps})
                 return
