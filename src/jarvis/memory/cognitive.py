@@ -16,7 +16,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-SCHEMA_VERSION = 4
+SCHEMA_VERSION = 5
 CANDIDATE_STATES = {"draft", "validated", "promoted", "rejected", "superseded"}
 CANDIDATE_KINDS = {"semantic_fact", "preference", "constraint", "procedure"}
 
@@ -152,6 +152,14 @@ class CognitiveMemory:
                     created_at TEXT NOT NULL,
                     PRIMARY KEY(owner_id, source_id, target_id, relation)
                 );
+                CREATE TABLE IF NOT EXISTS cognitive_episode_links (
+                    owner_id TEXT NOT NULL,
+                    source_id TEXT NOT NULL,
+                    target_id TEXT NOT NULL,
+                    relation TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    PRIMARY KEY(owner_id, source_id, target_id, relation)
+                );
                 CREATE TABLE IF NOT EXISTS cognitive_audit (
                     sequence INTEGER PRIMARY KEY AUTOINCREMENT,
                     owner_id TEXT NOT NULL,
@@ -239,6 +247,37 @@ class CognitiveMemory:
                 db.execute(
                     "INSERT INTO cognitive_schema(version, applied_at) VALUES (?, ?)",
                     (4, now),
+                )
+            if current < 5:
+                db.execute("""
+                    CREATE TRIGGER IF NOT EXISTS trg_cognitive_episode_links_validate_insert
+                    BEFORE INSERT ON cognitive_episode_links
+                    BEGIN
+                        SELECT CASE WHEN NEW.source_id = NEW.target_id
+                            THEN RAISE(ABORT, 'cognitive episode link cannot target itself') END;
+                        SELECT CASE WHEN NOT EXISTS (
+                            SELECT 1 FROM cognitive_episodes
+                            WHERE id=NEW.source_id AND owner_id=NEW.owner_id
+                        ) OR NOT EXISTS (
+                            SELECT 1 FROM cognitive_episodes
+                            WHERE id=NEW.target_id AND owner_id=NEW.owner_id
+                        ) THEN RAISE(ABORT, 'cognitive episode links must share owner') END;
+                        SELECT CASE WHEN NEW.relation NOT IN
+                            ('followed_by','caused_by','part_of','related_to')
+                            THEN RAISE(ABORT, 'unsupported episode relationship') END;
+                    END;
+                """)
+                db.execute(
+                    "CREATE INDEX IF NOT EXISTS idx_cognitive_episode_links_source "
+                    "ON cognitive_episode_links(owner_id,source_id,created_at)"
+                )
+                db.execute(
+                    "CREATE INDEX IF NOT EXISTS idx_cognitive_episode_links_target "
+                    "ON cognitive_episode_links(owner_id,target_id,created_at)"
+                )
+                db.execute(
+                    "INSERT INTO cognitive_schema(version, applied_at) VALUES (?, ?)",
+                    (5, now),
                 )
             self._initialize_fts(db)
 
@@ -392,6 +431,56 @@ class CognitiveMemory:
                 "outcome,provenance_json,trust,created_at FROM cognitive_episodes "
                 "WHERE owner_id=? ORDER BY occurred_at DESC, id DESC LIMIT ?",
                 (self.owner_id, limit),
+            ).fetchall()
+        return [dict(row) for row in rows]
+
+    def link_episodes(self, source_id: str, target_id: str, *,
+                      relation: str = "related_to") -> None:
+        """Create an owner-scoped causal or temporal link between two episodes."""
+        allowed_relations = {"followed_by", "caused_by", "part_of", "related_to"}
+        if not isinstance(source_id, str) or not source_id.strip():
+            raise CognitiveMemoryError("source episode id is required")
+        if not isinstance(target_id, str) or not target_id.strip():
+            raise CognitiveMemoryError("target episode id is required")
+        if source_id == target_id:
+            raise CognitiveMemoryError("an episode cannot link to itself")
+        if not isinstance(relation, str) or relation not in allowed_relations:
+            raise CognitiveMemoryError("unsupported episode relationship")
+        now = self._now()
+        with self._session() as db:
+            db.execute("BEGIN IMMEDIATE")
+            rows = db.execute(
+                "SELECT id FROM cognitive_episodes WHERE owner_id=? AND id IN (?,?)",
+                (self.owner_id, source_id, target_id),
+            ).fetchall()
+            if len(rows) != 2:
+                raise CognitiveMemoryError("both episodes must exist for the current owner")
+            cursor = db.execute(
+                "INSERT OR IGNORE INTO cognitive_episode_links("
+                "owner_id,source_id,target_id,relation,created_at) VALUES (?,?,?,?,?)",
+                (self.owner_id, source_id, target_id, relation, now),
+            )
+            if cursor.rowcount:
+                self._audit(
+                    db, "episode.linked", source_id,
+                    {"target_id": target_id, "relation": relation}, now,
+                )
+
+    def list_episode_links(self, episode_id: str) -> list[dict[str, str]]:
+        if not isinstance(episode_id, str) or not episode_id.strip():
+            raise CognitiveMemoryError("episode id is required")
+        with self._session() as db:
+            exists = db.execute(
+                "SELECT 1 FROM cognitive_episodes WHERE id=? AND owner_id=?",
+                (episode_id, self.owner_id),
+            ).fetchone()
+            if exists is None:
+                raise CognitiveMemoryError("episode not found")
+            rows = db.execute(
+                "SELECT source_id,target_id,relation,created_at FROM cognitive_episode_links "
+                "WHERE owner_id=? AND (source_id=? OR target_id=?) "
+                "ORDER BY created_at,source_id,target_id",
+                (self.owner_id, episode_id, episode_id),
             ).fetchall()
         return [dict(row) for row in rows]
 
