@@ -556,7 +556,7 @@
         const card = document.createElement('article'); card.className = 'panel-item';
         const title = document.createElement('strong'); title.textContent = item.title;
         const meta = document.createElement('small');
-        meta.textContent = item.kind + ' · ' + item.state + ' · confidence ' + item.confidence;
+        meta.textContent = item.kind + ' · ' + item.state + ' · confidence ' + item.confidence + (item.project ? ' · project ' + item.project : ' · global');
         const body = document.createElement('p'); body.textContent = item.content;
         const provenance = document.createElement('small');
         provenance.textContent = 'Источник: ' + (item.provenance.source_ref || item.provenance.source_type || 'не указан');
