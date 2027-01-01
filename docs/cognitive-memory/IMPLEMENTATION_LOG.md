@@ -26,7 +26,21 @@
 
 **Production code:** не менялся.
 
-## 2027-01-02 — AUDIT-002 — Project index, UI, API и расширенные тесты
+## 2027-01-02 — AUDIT-004 — Delete/archive semantics и UI asset mapping
+
+**Статус:** В ПРОЦЕССЕ.
+
+**Изучено:** `MemoryStore.set_memory_archived`, `delete_memory`, `delete_conversation`, API `do_DELETE`, `interface/assets/boboui-lab-v2/app.js` и список UI assets.
+
+**Подтверждено:**
+- Archive — reversible flag, данные остаются в основной SQLite таблице и не участвуют в default retrieval.
+- Hard delete memory удаляет owner-scoped row; vector cache FK cascade возможен при включённых foreign keys, но полная проверка всех derived indexes/caches ещё нужна.
+- Delete conversation не является full forget: messages переносятся в `conversation_records`, tool actions отвязываются, затем удаляется active conversation/messages. Существующий behavior сохраняет host history.
+- Frontend memory/learning orchestration находится в `app.js` и дополнительных UI modules; полный mapping всех JS API calls ещё не завершён.
+
+**Проверки:** исходники просмотрены через GitHub; локальные тесты/CI не запускались. Production code не менялся.
+
+## 2027-01-02 — AUDIT-003 — API scope, learning transactions и community boundaries
 
 **Статус:** В ПРОЦЕССЕ (дополнительный проход завершён; stage 0 ещё открыт).
 
