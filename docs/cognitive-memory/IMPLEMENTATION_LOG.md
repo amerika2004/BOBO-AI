@@ -371,6 +371,6 @@
 - Cognitive schema поднята до v5; добавлена cognitive_episode_links с owner-scoped source/target, relation allowlist и индексами по обоим направлениям.
 - DB trigger запрещает self-links, cross-owner links и неизвестные relation types. Supported relations: followed_by, caused_by, part_of, related_to.
 - link_episodes() атомарно проверяет ownership, вставляет idempotently и добавляет audit event только при фактическом создании связи; list_episode_links() проверяет owner до выдачи.
-- Background consolidation теперь фиксирует отдельные task.step.completed episodes с hash инструкции вместо raw step text/results и связывает шаги в порядке выполнения; последний шаг связывается с task.completed episode.
+- API добавляет owner-scoped GET `/cognitive-memory/episode-links`. Background consolidation теперь фиксирует отдельные task.step.completed episodes с hash инструкции вместо raw step text/results и связывает шаги в порядке выполнения; последний шаг связывается с task.completed episode.
 - Добавлены тесты на owner isolation, self/unknown links, idempotency, audit integrity и end-to-end capture упорядоченных task steps.
 - Отдельные tool-call episodes, per-step timestamps и причинные links для tool actions остаются следующим этапом; текущая реализация не копирует сырые аргументы/результаты инструментов.
