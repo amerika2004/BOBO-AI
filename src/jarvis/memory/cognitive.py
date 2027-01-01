@@ -10,9 +10,9 @@ import hashlib
 import json
 import math
 import sqlite3
-from datetime import datetime
 from contextlib import contextmanager
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -125,6 +125,9 @@ class CognitiveMemory:
                         SELECT 1 FROM cognitive_candidates
                         WHERE id=NEW.target_id AND owner_id=NEW.owner_id
                     ) THEN RAISE(ABORT, 'cognitive link candidates must share owner') END;
+                    SELECT CASE WHEN NEW.relation NOT IN
+                        ('related_to','supports','contradicts','supersedes','derived_from')
+                        THEN RAISE(ABORT, 'unsupported cognitive relationship') END;
                 END;
                 CREATE TABLE IF NOT EXISTS cognitive_audit (
                     sequence INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -149,12 +152,13 @@ class CognitiveMemory:
 
     @staticmethod
     def _now() -> str:
-        from datetime import UTC, datetime
         return datetime.now(UTC).isoformat(timespec="microseconds")
 
     @staticmethod
     def _json(value: Any) -> str:
-        return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+        return json.dumps(
+            value, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False
+        )
 
     def _audit(self, db: sqlite3.Connection, event: str, subject_id: str,
                details: dict[str, Any], now: str) -> None:
@@ -406,7 +410,6 @@ class CognitiveMemory:
                 (self.owner_id, state, state, limit),
             ).fetchall()
         return [dict(row) for row in rows]
-
 
     def link_candidates(self, source_id: str, target_id: str, *,
                         relation: str = "related_to") -> None:
