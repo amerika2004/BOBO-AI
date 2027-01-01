@@ -533,6 +533,7 @@ class TaskExecutionTests(unittest.TestCase):
 
     def test_unleased_legacy_running_task_is_blocked_not_claimed(self):
         task = self.store.create_task("Legacy active task")
+        execution.set_steps(self.store, task.id, ["legacy work"])
         self.store.update_task(task.id, status="running")
         with self.store._session() as db:
             db.execute(
