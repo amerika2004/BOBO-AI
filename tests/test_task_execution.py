@@ -547,13 +547,13 @@ class TaskExecutionTests(unittest.TestCase):
                 },
                 {
                     "tool": "run_project_check", "status": "completed",
-                "result": {
-                    "check": "ruff", "status": "passed", "return_code": 0,
-                    "command": "python -m ruff check src tests",
-                    "path": "D:/myLLM", "duration_ms": 123,
-                    "timeout_seconds": 180, "stdout": "All checks passed",
-                    "stderr": "",
-                },
+                    "result": {
+                        "check": "ruff", "status": "passed", "return_code": 0,
+                        "command": "python -m ruff check src tests",
+                        "path": "D:/myLLM", "duration_ms": 123,
+                        "timeout_seconds": 180, "stdout": "All checks passed",
+                        "stderr": "",
+                    },
                 },
             ],
             agent_id=lease["agent_id"], lease_token=lease["lease_token"],
