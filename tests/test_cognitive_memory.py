@@ -373,12 +373,22 @@ class CognitiveMemoryTests(unittest.TestCase):
         )
         self.memory.link_candidates("forget-me", "keep-me", relation="related_to")
         self.memory.link_candidates("keep-me", "forget-me", relation="supports")
+        forgotten = next(
+            item for item in self.memory.list_candidates() if item["id"] == "forget-me"
+        )
+        candidate_snapshot = self.memory.candidate_evaluation_text(forgotten)
+        artifact_id = self._artifact(self.memory, "forget-me")
 
         result = self.memory.forget_candidate(
             "forget-me", reason="User requested deletion",
         )
         self.assertEqual(result["state"], "forgotten")
         self.assertEqual(result["links_deleted"], 2)
+        self.assertEqual(result["evaluation_artifacts_deleted"], 1)
+        pipeline = ReplayEvaluationPipeline(self.path, owner_id="alice")
+        self.assertFalse(pipeline.verify(
+            artifact_id, candidate_id="forget-me", candidate_text=candidate_snapshot,
+        ))
         self.assertEqual([item["id"] for item in self.memory.list_candidates()], ["keep-me"])
         self.assertEqual(self.memory.list_candidate_links("keep-me"), [])
         self.assertTrue(self.memory.verify_audit_chain())
