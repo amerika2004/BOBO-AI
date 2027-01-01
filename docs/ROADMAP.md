@@ -118,6 +118,11 @@ TaskStep, TaskPlan и AgentResult реализованы как immutable datacl
 
 Планирование и выполнение пока остаются последовательными. Следующий этап: claim lease/heartbeat и атомарный захват задач с безопасным recovery; затем — параллельное выполнение независимых шагов с ограничением ресурсов, cancellation и dependency-aware failure propagation. GitHub Actions run #196 подтвердил Ruff, 224 unit-теста (25 optional voice tests skipped из-за отсутствия sounddevice) и PowerShell parsing на Windows/Python 3.12.
 
+
+### Task Monitor UI — реализация в ветке
+
+В разделе задач добавлена панель состояния активных/заблокированных инженерных задач с lease heartbeat/expiry и прогрессом шагов. Автообновление выполняется только при открытом разделе; fencing token не передаётся в UI. После CI требуется ручная проверка в браузере, включая пустой список, истёкшую аренду и несколько задач.
+
 ### Task Lease / Heartbeat — 2027-01-01
 
 Реализованы SQLite lease records, атомарный claim, heartbeat с fencing token, release, чтение состояния аренды и recovery истёкших lease. Плановое выполнение через complete_goal и защищённый API требует активную lease; run_next проверяет fencing до старта и перед commit результата. Истёкшая задача блокируется для проверки, а не автоматически повторяется. Добавлены четырнадцать unit-тестов конкурентности, владения, heartbeat и recovery; планировщик поддерживает автоматический keepalive активной lease.
