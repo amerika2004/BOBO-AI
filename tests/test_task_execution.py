@@ -222,6 +222,10 @@ class TaskExecutionTests(unittest.TestCase):
         self.assertEqual(execution.get_task_evidence(self.store, task.id), [])
         with self.store._session() as db:
             self.assertEqual(db.execute("SELECT COUNT(*) FROM task_artifacts").fetchone()[0], 0)
+        from urllib.parse import urlsplit
+        from urllib.request import url2pathname
+        artifact_path = Path(url2pathname(urlsplit(artifact.uri).path))
+        self.assertFalse(artifact_path.exists())
 
     def test_agent_result_history_can_be_filtered_by_agent(self):
         task = self.store.create_task("Multiple agents")
