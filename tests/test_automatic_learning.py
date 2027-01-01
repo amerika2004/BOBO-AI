@@ -31,7 +31,10 @@ class AutomaticLearningTests(unittest.TestCase):
                 "search", "completed", ["query"], "sensitive result summary",
                 conversation_id=conversation,
             )
-            task = store.create_task("Example task", description="Check a completed workflow")
+            task = store.create_task(
+                "Example task", description="Check a completed workflow",
+                project="Project Alpha",
+            )
             task_execution.set_steps(store, task.id, ["Inspect inputs", "Verify output"])
             with store._session() as db:
                 db.execute(
@@ -63,6 +66,9 @@ class AutomaticLearningTests(unittest.TestCase):
                 item for item in episodes if item["event_type"] == "task.step.completed"
             ]
             self.assertEqual(len(step_episodes), 2)
+            self.assertEqual(
+                json.loads(task_episode["payload_json"])["project"], "Project Alpha"
+            )
             positions = {
                 json.loads(item["payload_json"])["step_position"]: item["id"]
                 for item in step_episodes
