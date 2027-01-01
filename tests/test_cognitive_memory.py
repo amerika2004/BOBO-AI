@@ -181,7 +181,7 @@ class CognitiveMemoryTests(unittest.TestCase):
     def test_schema_upgrades_v1_to_v2_idempotently(self):
         with self.memory._session() as db:
             db.execute("DROP TRIGGER trg_cognitive_links_validate_insert")
-            db.execute("DELETE FROM cognitive_schema WHERE version=2")
+            db.execute("DELETE FROM cognitive_schema WHERE version >= 2")
         CognitiveMemory(self.path, owner_id="alice")
         CognitiveMemory(self.path, owner_id="alice")
         with self.memory._session() as db:
@@ -194,14 +194,14 @@ class CognitiveMemoryTests(unittest.TestCase):
                 "SELECT 1 FROM sqlite_master WHERE type='trigger' "
                 "AND name='trg_cognitive_links_validate_insert'"
             ).fetchone()
-        self.assertEqual(versions, [1, 2])
+        self.assertEqual(versions, [1, 2, 3])
         self.assertIsNotNone(trigger)
 
     def test_schema_initialization_is_idempotent(self):
         CognitiveMemory(self.path, owner_id="alice")
         with self.memory._session() as db:
             versions = db.execute("SELECT version FROM cognitive_schema").fetchall()
-        self.assertEqual([row[0] for row in versions], [1, 2])
+        self.assertEqual([row[0] for row in versions], [1, 2, 3])
 
 
     def test_retrieval_returns_only_active_promoted_candidates(self):
@@ -252,6 +252,67 @@ class CognitiveMemoryTests(unittest.TestCase):
         self.assertNotIn("old", by_id)
         self.assertEqual(by_id["neighbour"]["retrieval_reason"], "graph_expansion")
         self.assertEqual(by_id["neighbour"]["via_candidate_id"], "seed")
+
+    def test_temporal_validity_normalizes_offsets_and_filters_retrieval(self):
+        evidence = PromotionEvidence(True, True, True, ("replay:time",), "critic-v1")
+        self.memory.create_candidate(
+            "current", kind="semantic_fact", title="Current policy",
+            content="Deployment policy is active", provenance={"source": "test"},
+            valid_from="2027-01-01T03:00:00+03:00",
+            valid_until="2027-01-03T00:00:00Z",
+        )
+        self.memory.create_candidate(
+            "future", kind="semantic_fact", title="Future policy",
+            content="Deployment policy starts later", provenance={"source": "test"},
+            valid_from="2099-01-01T00:00:00Z",
+        )
+        self.memory.create_candidate(
+            "expired", kind="semantic_fact", title="Expired policy",
+            content="Deployment policy ended", provenance={"source": "test"},
+            valid_until="2000-01-01T00:00:00Z",
+        )
+        for candidate_id in ("current", "future", "expired"):
+            self.memory.promote_candidate(candidate_id, evidence)
+
+        results = self.memory.retrieve_promoted("deployment policy", graph_expansion=False)
+        self.assertEqual([item["id"] for item in results], ["current"])
+        self.assertEqual(results[0]["valid_from"], "2027-01-01T00:00:00.000000+00:00")
+        self.assertEqual(results[0]["valid_until"], "2027-01-03T00:00:00.000000+00:00")
+
+    def test_invalid_temporal_validity_is_rejected(self):
+        for field_value in (
+            {"valid_from": "2027-01-01T00:00:00"},
+            {"valid_until": "not-a-date"},
+            {
+                "valid_from": "2027-01-03T00:00:00Z",
+                "valid_until": "2027-01-02T00:00:00Z",
+            },
+        ):
+            with self.subTest(field_value=field_value):
+                with self.assertRaises(CognitiveMemoryError):
+                    self.memory.create_candidate(
+                        "invalid-" + str(len(field_value)), kind="semantic_fact",
+                        title="Invalid validity", content="Should not be stored",
+                        provenance={"source": "test"}, **field_value,
+                    )
+
+    def test_graph_expansion_respects_neighbour_temporal_validity(self):
+        evidence = PromotionEvidence(True, True, True, ("replay:graph-time",), "critic-v1")
+        self.memory.create_candidate(
+            "seed-time", kind="procedure", title="Python deployment",
+            content="Deploy Python service", provenance={"source": "test"},
+        )
+        self.memory.create_candidate(
+            "future-neighbour", kind="procedure", title="Rollback",
+            content="Restore release", provenance={"source": "test"},
+            valid_from="2099-01-01T00:00:00Z",
+        )
+        self.memory.promote_candidate("seed-time", evidence)
+        self.memory.promote_candidate("future-neighbour", evidence)
+        self.memory.link_candidates("seed-time", "future-neighbour", relation="supports")
+
+        results = self.memory.retrieve_promoted("Python deployment")
+        self.assertEqual([item["id"] for item in results], ["seed-time"])
 
     def test_retrieval_rejects_empty_queries_and_invalid_limits(self):
         with self.assertRaises(CognitiveMemoryError):
