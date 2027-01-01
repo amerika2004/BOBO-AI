@@ -614,14 +614,20 @@ class CognitiveMemory:
         with self._session() as db:
             db.execute("BEGIN IMMEDIATE")
             rows = db.execute(
-                "SELECT id,state FROM cognitive_candidates WHERE owner_id=? AND id IN (?,?)",
+                "SELECT id,state,project FROM cognitive_candidates "
+                "WHERE owner_id=? AND id IN (?,?)",
                 (self.owner_id, candidate_id, superseded_id),
             ).fetchall()
             states = {row["id"]: row["state"] for row in rows}
+            projects = {row["id"]: row["project"] for row in rows}
             if states.get(candidate_id) != "promoted":
                 raise CognitiveMemoryError("replacement candidate must already be promoted")
             if states.get(superseded_id) != "promoted":
                 raise CognitiveMemoryError("only an active promoted candidate can be superseded")
+            if projects.get(candidate_id) != projects.get(superseded_id):
+                raise CognitiveMemoryError(
+                    "candidates from different project scopes cannot supersede each other"
+                )
             db.execute(
                 "UPDATE cognitive_candidates SET state='superseded',updated_at=? "
                 "WHERE id=? AND owner_id=? AND state='promoted'",
