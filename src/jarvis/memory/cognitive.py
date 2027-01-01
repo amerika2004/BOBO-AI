@@ -17,7 +17,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 CANDIDATE_STATES = {"draft", "validated", "promoted", "rejected", "superseded"}
 CANDIDATE_KINDS = {"semantic_fact", "preference", "constraint", "procedure"}
 
@@ -161,6 +161,28 @@ class CognitiveMemory:
                     "INSERT INTO cognitive_schema(version, applied_at) VALUES (?, ?)",
                     (2, now),
                 )
+            if current < 3:
+                columns = {
+                    row["name"] for row in db.execute(
+                        "PRAGMA table_info(cognitive_candidates)"
+                    ).fetchall()
+                }
+                if "valid_from" not in columns:
+                    db.execute(
+                        "ALTER TABLE cognitive_candidates ADD COLUMN valid_from TEXT"
+                    )
+                if "valid_until" not in columns:
+                    db.execute(
+                        "ALTER TABLE cognitive_candidates ADD COLUMN valid_until TEXT"
+                    )
+                db.execute(
+                    "CREATE INDEX IF NOT EXISTS idx_cognitive_candidates_validity "
+                    "ON cognitive_candidates(owner_id,state,valid_from,valid_until)"
+                )
+                db.execute(
+                    "INSERT INTO cognitive_schema(version, applied_at) VALUES (?, ?)",
+                    (3, now),
+                )
 
     @staticmethod
     def _now() -> str:
@@ -259,7 +281,9 @@ class CognitiveMemory:
 
     def create_candidate(self, candidate_id: str, *, kind: str, title: str,
                          content: str, provenance: dict[str, Any],
-                         confidence: float = 0.5) -> str:
+                         confidence: float = 0.5,
+                         valid_from: str | None = None,
+                         valid_until: str | None = None) -> str:
         if not isinstance(kind, str) or kind not in CANDIDATE_KINDS:
             raise CognitiveMemoryError("unsupported candidate kind")
         if not isinstance(candidate_id, str) or not candidate_id.strip():
@@ -273,29 +297,53 @@ class CognitiveMemory:
         if (not isinstance(confidence, (int, float)) or isinstance(confidence, bool)
                 or not math.isfinite(confidence) or not 0 <= confidence <= 1):
             raise CognitiveMemoryError("confidence must be a finite number between 0 and 1")
+        def normalize_validity(value: str | None, field: str) -> str | None:
+            if value is None:
+                return None
+            if not isinstance(value, str) or not value.strip():
+                raise CognitiveMemoryError(f"{field} must be a timezone-aware ISO-8601 timestamp")
+            try:
+                parsed = datetime.fromisoformat(value)
+            except ValueError as exc:
+                raise CognitiveMemoryError(
+                    f"{field} must be a timezone-aware ISO-8601 timestamp"
+                ) from exc
+            if parsed.tzinfo is None or parsed.utcoffset() is None:
+                raise CognitiveMemoryError(
+                    f"{field} must include a timezone offset"
+                )
+            return parsed.astimezone(UTC).isoformat(timespec="microseconds")
+
+        normalized_from = normalize_validity(valid_from, "valid_from")
+        normalized_until = normalize_validity(valid_until, "valid_until")
+        if (normalized_from is not None and normalized_until is not None
+                and normalized_until <= normalized_from):
+            raise CognitiveMemoryError("valid_until must be later than valid_from")
         now = self._now()
         with self._session() as db:
             cursor = db.execute(
                 "INSERT OR IGNORE INTO cognitive_candidates(id,owner_id,kind,title,content,state,"
-                "provenance_json,confidence,created_at,updated_at) "
-                "VALUES (?,?,?,?,?,'draft',?,?,?,?)",
+                "provenance_json,confidence,created_at,updated_at,valid_from,valid_until) "
+                "VALUES (?,?,?,?,?,'draft',?,?,?,?,?,?)",
                 (candidate_id, self.owner_id, kind, title.strip(), content.strip(),
-                 self._json(provenance), confidence, now, now),
+                 self._json(provenance), confidence, now, now,
+                 normalized_from, normalized_until),
             )
             if cursor.rowcount:
                 self._audit(db, "candidate.created", candidate_id, {"kind": kind}, now)
             else:
                 row = db.execute(
-                    "SELECT owner_id,kind,title,content,provenance_json,confidence "
-                    "FROM cognitive_candidates WHERE id=?",
+                    "SELECT owner_id,kind,title,content,provenance_json,confidence,"
+                    "valid_from,valid_until FROM cognitive_candidates WHERE id=?",
                     (candidate_id,),
                 ).fetchone()
                 expected = (
                     self.owner_id, kind, title.strip(), content.strip(),
-                    self._json(provenance), confidence,
+                    self._json(provenance), confidence, normalized_from, normalized_until,
                 )
                 actual = tuple(row[key] for key in (
                     "owner_id", "kind", "title", "content", "provenance_json", "confidence",
+                    "valid_from", "valid_until",
                 )) if row is not None else None
                 if actual != expected:
                     raise CognitiveMemoryError(
@@ -497,9 +545,12 @@ class CognitiveMemory:
             return []
         with self._session() as db:
             rows = db.execute(
-                "SELECT id,kind,title,content,confidence,provenance_json,promoted_at "
-                "FROM cognitive_candidates WHERE owner_id=? AND state='promoted'",
-                (self.owner_id,),
+                "SELECT id,kind,title,content,confidence,provenance_json,promoted_at,"
+                "valid_from,valid_until FROM cognitive_candidates "
+                "WHERE owner_id=? AND state='promoted' "
+                "AND (valid_from IS NULL OR valid_from <= ?) "
+                "AND (valid_until IS NULL OR valid_until > ?)",
+                (self.owner_id, self._now(), self._now()),
             ).fetchall()
             candidates = {row["id"]: dict(row) for row in rows}
             ranked: dict[str, dict[str, Any]] = {}
@@ -536,8 +587,10 @@ class CognitiveMemory:
                     "ON c.id=l.target_id AND c.owner_id=l.owner_id "
                     f"WHERE l.owner_id=? AND l.source_id IN ({placeholders}) "
                     "AND l.relation IN ('related_to','supports','derived_from') "
-                    "AND c.state='promoted'",
-                    (self.owner_id, *seeds),
+                    "AND c.state='promoted' "
+                    "AND (c.valid_from IS NULL OR c.valid_from <= ?) "
+                    "AND (c.valid_until IS NULL OR c.valid_until > ?)",
+                    (self.owner_id, *seeds, self._now(), self._now()),
                 ).fetchall()
                 for row in links:
                     candidate_id = row["id"]
@@ -549,6 +602,8 @@ class CognitiveMemory:
                         "content": row["content"], "confidence": row["confidence"],
                         "provenance_json": row["provenance_json"],
                         "promoted_at": row["promoted_at"],
+                        "valid_from": row["valid_from"],
+                        "valid_until": row["valid_until"],
                         "retrieval_score": round(seed_score * 0.35, 6),
                         "matched_terms": [], "retrieval_reason": "graph_expansion",
                         "via_candidate_id": row["source_id"],
