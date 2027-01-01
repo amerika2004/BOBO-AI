@@ -1034,18 +1034,30 @@ def record_engineering_progress(
 
 def _engineering_checks_failed(tool_events):
     for event in tool_events if isinstance(tool_events, list) else []:
-        if not isinstance(event, dict) or event.get("tool") != "run_project_check":
+        if not isinstance(event, dict):
             continue
-        if event.get("status") == "deduplicated":
-            continue
-        result = event.get("result")
-        if (
-            event.get("status") != "completed"
-            or not isinstance(result, dict)
-            or result.get("status") != "passed"
-            or result.get("return_code") != 0
-        ):
-            return True
+        if event.get("tool") == "run_project_check":
+            if event.get("status") == "deduplicated":
+                continue
+            result = event.get("result")
+            if (
+                event.get("status") != "completed"
+                or not isinstance(result, dict)
+                or result.get("status") != "passed"
+                or result.get("return_code") != 0
+            ):
+                return True
+        elif event.get("tool") == "independent_review":
+            if event.get("status") == "skipped":
+                continue
+            result = event.get("result")
+            if (
+                event.get("status") != "completed"
+                or not isinstance(result, dict)
+                or result.get("status") != "passed"
+                or result.get("decision") != "approve"
+            ):
+                return True
     return False
 
 
@@ -1123,6 +1135,11 @@ def _persist_engineering_tool_artifacts(
                 f"Diff output:\n\n{result['diff']}\n"
             )
             kind = "diff"
+        elif tool == "independent_review":
+            report = "# Independent review\n\n" + json.dumps(
+                result, ensure_ascii=False, indent=2
+            )
+            kind = "agent_output"
         else:
             continue
         artifact = prepare_task_artifact(
