@@ -1,7 +1,5 @@
 """Persist progress for explicitly supplied, verifiable task steps."""
 
-from __future__ import annotations
-
 import json
 import uuid
 
