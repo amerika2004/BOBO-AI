@@ -135,8 +135,8 @@ def begin_engineering_task(store, conversation_id, message, project=None):
     return task, recovered
 
 
-def finish_engineering_task(store, task_id, reply, tool_events, *, failed=False):
-    """Persist the outcome of a coding turn without storing unbounded tool payloads."""
+def _engineering_result(reply, tool_events):
+    """Build a bounded, JSON-safe checkpoint for an engineering turn."""
     if not isinstance(reply, str):
         reply = str(reply)
     if not isinstance(tool_events, list):
@@ -155,10 +155,30 @@ def finish_engineering_task(store, task_id, reply, tool_events, *, failed=False)
                 event["result"], ensure_ascii=False, default=str
             )[:600]
         safe_events.append(safe)
-    result = json.dumps(
+    return json.dumps(
         {"reply": reply[:8000], "tool_events": safe_events},
         ensure_ascii=False,
     )
+
+
+def record_engineering_progress(store, task_id, reply, tool_events):
+    """Checkpoint completed tool events while the coding turn is still running."""
+    result = _engineering_result(reply, tool_events)
+    with store._session() as db:
+        _initialize(db)
+        changed = db.execute(
+            "UPDATE task_steps SET result=? "
+            "WHERE task_id=? AND position=0 AND status='running'",
+            (result, task_id),
+        )
+        if changed.rowcount != 1:
+            raise ValueError("Engineering task is not running")
+    return get_steps(store, task_id)
+
+
+def finish_engineering_task(store, task_id, reply, tool_events, *, failed=False):
+    """Persist the outcome of a coding turn without storing unbounded tool payloads."""
+    result = _engineering_result(reply, tool_events)
     status = "blocked" if failed else "completed"
     with store._session() as db:
         _initialize(db)
