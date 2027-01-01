@@ -59,6 +59,23 @@ class GitToolsTests(unittest.TestCase):
                 unstaged["file_hashes"]["app.py"],
                 hashlib.sha256(b"print('unstaged')\n").hexdigest(),
             )
+            new_file = repo / "new_module.py"
+            new_file.write_bytes(b"print('untracked')\n")
+            combined = tools.diff(str(repo))
+            self.assertIn("new file mode 100644", combined["diff"])
+            self.assertIn("print('untracked')", combined["diff"])
+            self.assertEqual(combined["untracked_files"], ["new_module.py"])
+            self.assertEqual(
+                combined["file_hashes"]["new_module.py"],
+                hashlib.sha256(b"print('untracked')\n").hexdigest(),
+            )
+            staged_only = tools.diff(str(repo), staged=True)
+            self.assertNotIn("print('untracked')", staged_only["diff"])
+            binary_file = repo / "asset.bin"
+            binary_file.write_bytes(b"\x00\xff")
+            binary_diff = tools.diff(str(repo))
+            self.assertTrue(binary_diff["truncated"])
+            self.assertIn("Binary untracked file omitted", binary_diff["diff"])
             with self.assertRaises(ValueError):
                 tools.status(outside_dir)
 
