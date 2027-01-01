@@ -54,8 +54,16 @@
 - Удаление разговора имеет отдельную `conversation_records` копию; тест `test_deleted_conversation_keeps_host_record` подтверждает, что удаление чата не означает стирание исторического host record. Это должно быть явно описано в UX/forget policy.
 - `suggestions.review_suggestion` подтверждённо неатомарна: SELECT pending, запись memory через отдельный метод/session, затем UPDATE status в ещё одной session. Параллельные accept могут оба пройти предварительную проверку и создать дубликат; reject/accept также могут состязаться. Исправление должно выполнять claim/status transition и memory write в одном `BEGIN IMMEDIATE` transaction.
 
+## Дополнительные результаты lifecycle/delete прохода
+
+- `DELETE /memory/{id}` вызывает owner-scoped `MemoryStore.delete_memory`; hard delete удаляет только строку основной таблицы. Vector cache с FK cascade очищается при наличии включённых foreign keys; другие derived stores/exports требуют отдельной проверки.
+- Archive — отдельный reversible `archived_at` update; архивная запись остаётся в SQLite и исключается из default retrieval/list. Это не является удалением или забыванием.
+- `DELETE /conversations/{id}` копирует все messages в `conversation_records`, отвязывает tool actions, затем удаляет messages и conversation. Поэтому UI-операция delete conversation сохраняет содержимое в host history table. Полное стирание потребует отдельной политики и механизма, включая очистку conversation_records.
+- `app.js` содержит frontend orchestration для Memory и Learning views; точные API calls находятся в отдельных/обфусцированных модулях, поэтому текущий просмотр не позволяет заявлять полный JS behavior audit.
+- UI asset directory успешно перечислен; `app.js` и `app.css` доступны, но `app.js` — 57 KB и требует целевого просмотра соответствующих функций/модулей.
+
 ## Следующий этап
 
-Завершить оставшиеся проверки: полный UI JS behavior, точные DELETE/forget handlers и memory/vector deletion paths, все account-scope auxiliary tables и миграционные fixtures. Затем исправить атомарность suggestion review с concurrency regression tests, сохранив replace semantics и owner checks. Отдельно подготовить безопасный rollout авто-промоушена с обратной совместимостью.
+Закрыть полный UI JS mapping и auxiliary-table ownership/deletion review; затем зафиксировать migration compatibility matrix и локальный baseline. После baseline исправить atomic suggestion review с concurrency tests, сохранив replace semantics и owner checks. Отдельно подготовить безопасный rollout авто-промоушена с обратной совместимостью.
 
 Локальный baseline `run_jarvis.cmd --check` пока не запускался в целевом Windows checkout; перед production changes получить его результат. До этого не менять поведение automatic learning и не запускать массовые migrations.
