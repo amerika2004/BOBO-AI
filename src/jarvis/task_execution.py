@@ -415,6 +415,7 @@ def discard_unreferenced_task_artifact(store, artifact):
     except (OSError, TypeError, ValueError, sqlite3.Error):
         return False
 
+
 def get_steps(store, task_id):
     if store.get_task(task_id) is None:
         raise ValueError("Task not found")
