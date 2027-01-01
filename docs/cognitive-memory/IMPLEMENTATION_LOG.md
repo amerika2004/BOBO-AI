@@ -1,5 +1,17 @@
 # Журнал инженерных действий
 
+## 2027-01-02 — IMPL-005 — Versioned cognitive schema v2
+
+**Статус:** В ПРОЦЕССЕ; migration step и regression test добавлены, фактический тестовый запуск не подтверждён.
+
+**Изменено:**
+- `cognitive.py`: schema version увеличена до 2; DB trigger вынесен в явный upgrade step v1→v2 и проверяет self-links, owner consistency и allowlisted relation types.
+- `test_cognitive_memory.py`: проверяется повторный upgrade v1→v2, восстановление trigger и идемпотентная повторная инициализация.
+
+**Проверки:** исходники/diff просмотрены через GitHub; Ruff/unit tests/CI не запускались.
+
+---
+
 ## 2027-01-02 — IMPL-004 — Read-only migration inventory
 
 **Статус:** ГОТОВО на уровне read-only dry-run реализации; фактический локальный запуск теста не подтверждён.
