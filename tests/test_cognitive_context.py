@@ -82,6 +82,26 @@ class CognitiveContextTests(unittest.TestCase):
         result = cognitive_memory_context(self.store, "database preference", budget=220)
         self.assertLessEqual(len(result), 220)
 
+    def test_chat_context_respects_conversation_project(self):
+        alpha_conversation = self.store.create_conversation(project="Project Alpha")
+        for candidate_id, project in (
+            ("global-setting", None),
+            ("alpha-setting", "Project Alpha"),
+            ("beta-setting", "Project Beta"),
+        ):
+            self.memory.create_candidate(
+                candidate_id, kind="semantic_fact", title="Database cache setting",
+                content=f"Database cache behavior for {candidate_id}.",
+                provenance={"source": "test"}, project=project,
+            )
+            self._promote(candidate_id)
+        context = chat_context(
+            self.store, "database cache setting", alpha_conversation,
+        )
+        self.assertIn("global-setting", context)
+        self.assertIn("alpha-setting", context)
+        self.assertNotIn("beta-setting", context)
+
     def test_chat_recall_does_not_initialize_absent_cognitive_schema(self):
         plain_path = Path(self.temp.name) / "legacy-only.sqlite3"
         plain = MemoryStore(plain_path, owner_id="alice")
