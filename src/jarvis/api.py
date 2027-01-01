@@ -1315,7 +1315,8 @@ def make_handler(
                         )
                     except OllamaError as exc:
                         task_execution.finish_engineering_task(
-                            self.user_memory, engineering_task.id, str(exc), [], failed=True
+                            self.user_memory, engineering_task.id, str(exc),
+                            locals().get("tool_events", []), failed=True
                         )
                         self._send_json(502, {"error": "coding_model_unavailable", "detail": str(exc)})
                         return
@@ -1426,6 +1427,9 @@ def make_handler(
                         emit({"type": "token", "text": value})
                     elif kind == "tool":
                         tool_events.append(value)
+                        task_execution.record_engineering_progress(
+                            self.user_memory, engineering_task.id, reply, tool_events
+                        )
                         emit({"type": "tool", "event": value})
                     elif kind == "done":
                         reply, tool_events = value
@@ -1445,7 +1449,8 @@ def make_handler(
             except OllamaError as exc:
                 if "engineering_task" in locals():
                     task_execution.finish_engineering_task(
-                        self.user_memory, engineering_task.id, str(exc), [], failed=True
+                        self.user_memory, engineering_task.id, str(exc),
+                        locals().get("tool_events", []), failed=True
                     )
                 try:
                     emit({"type": "error", "error": str(exc)})
