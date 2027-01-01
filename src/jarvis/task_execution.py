@@ -3,12 +3,14 @@
 import hashlib
 import json
 import math
+import os
 import sqlite3
 import threading
 import time
 import uuid
+from pathlib import Path
 
-from jarvis.task_contracts import AgentResult, TaskPlan
+from jarvis.task_contracts import AgentResult, TaskArtifact, TaskEvidence, TaskPlan
 
 _PROCESS_INSTANCE = uuid.uuid4().hex
 
@@ -31,6 +33,20 @@ def _initialize(db):
         lease_token TEXT NOT NULL UNIQUE, heartbeat_at REAL NOT NULL,
         expires_at REAL NOT NULL)""")
     db.execute("CREATE INDEX IF NOT EXISTS idx_task_leases_expiry ON task_leases(owner_id, expires_at)")
+    db.execute("""CREATE TABLE IF NOT EXISTS task_evidence (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, task_id TEXT NOT NULL,
+        agent_id TEXT NOT NULL, schema_version INTEGER NOT NULL,
+        payload TEXT NOT NULL, payload_hash TEXT NOT NULL,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE(task_id, agent_id, payload_hash))""")
+    db.execute("""CREATE TABLE IF NOT EXISTS task_artifacts (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, task_id TEXT NOT NULL,
+        agent_id TEXT NOT NULL, schema_version INTEGER NOT NULL,
+        payload TEXT NOT NULL, payload_hash TEXT NOT NULL,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE(task_id, agent_id, payload_hash))""")
+    db.execute("CREATE INDEX IF NOT EXISTS idx_task_evidence_step ON task_evidence(task_id, agent_id)")
+    db.execute("CREATE INDEX IF NOT EXISTS idx_task_artifacts_step ON task_artifacts(task_id, agent_id)")
 
 
 def set_steps(store, task_id, instructions):
@@ -175,6 +191,152 @@ def get_agent_results(store, task_id, agent_id=None):
                 (task_id, agent_id.strip()),
             ).fetchall()
     return [_agent_result_record(row) for row in rows]
+
+
+def _typed_task_record(db, table, record):
+    payload = json.dumps(record.to_dict(), ensure_ascii=False, sort_keys=True)
+    payload_hash = hashlib.sha256(payload.encode("utf-8")).hexdigest()
+    db.execute(
+        f"INSERT OR IGNORE INTO {table} "
+        "(task_id, agent_id, schema_version, payload, payload_hash) VALUES (?, ?, ?, ?, ?)",
+        (record.task_id, record.agent_id, record.schema_version, payload, payload_hash),
+    )
+    row = db.execute(
+        f"SELECT * FROM {table} WHERE task_id=? AND agent_id=? AND payload_hash=?",
+        (record.task_id, record.agent_id, payload_hash),
+    ).fetchone()
+    if row is None:
+        raise RuntimeError(f"{table} record could not be persisted")
+    return row
+
+
+def _evidence_record(row):
+    return {
+        "id": row["id"],
+        "created_at": row["created_at"],
+        "evidence": TaskEvidence.from_dict(json.loads(row["payload"])),
+    }
+
+
+def _artifact_record(row):
+    return {
+        "id": row["id"],
+        "created_at": row["created_at"],
+        "artifact": TaskArtifact.from_dict(json.loads(row["payload"])),
+    }
+
+
+def _insert_task_evidence(db, evidence):
+    if not isinstance(evidence, TaskEvidence):
+        raise TypeError("evidence records must be TaskEvidence")
+    validated = TaskEvidence.from_dict(evidence.to_dict())
+    row = _typed_task_record(db, "task_evidence", validated)
+    return _evidence_record(row)
+
+
+def _insert_task_artifact(db, artifact):
+    if not isinstance(artifact, TaskArtifact):
+        raise TypeError("artifact records must be TaskArtifact")
+    validated = TaskArtifact.from_dict(artifact.to_dict())
+    row = _typed_task_record(db, "task_artifacts", validated)
+    return _artifact_record(row)
+
+
+def record_task_evidence(store, evidence):
+    validated = TaskEvidence.from_dict(evidence.to_dict()) if isinstance(evidence, TaskEvidence) else TaskEvidence.from_dict(evidence)
+    if store.get_task(validated.task_id) is None:
+        raise ValueError("Task not found")
+    with store._session() as db:
+        _initialize(db)
+        return _insert_task_evidence(db, validated)
+
+
+def get_task_evidence(store, task_id, *, step_position=None):
+    if store.get_task(task_id) is None:
+        raise ValueError("Task not found")
+    if step_position is not None and (type(step_position) is not int or step_position < 0):
+        raise ValueError("step_position must be a nonnegative integer")
+    with store._session() as db:
+        _initialize(db)
+        rows = db.execute(
+            "SELECT * FROM task_evidence WHERE task_id=? ORDER BY id", (task_id,)
+        ).fetchall()
+    records = [_evidence_record(row) for row in rows]
+    if step_position is not None:
+        records = [item for item in records if item["evidence"].step_position == step_position]
+    return records
+
+
+def record_task_artifact(store, artifact):
+    validated = TaskArtifact.from_dict(artifact.to_dict()) if isinstance(artifact, TaskArtifact) else TaskArtifact.from_dict(artifact)
+    if store.get_task(validated.task_id) is None:
+        raise ValueError("Task not found")
+    with store._session() as db:
+        _initialize(db)
+        return _insert_task_artifact(db, validated)
+
+
+def get_task_artifacts(store, task_id, *, step_position=None):
+    if store.get_task(task_id) is None:
+        raise ValueError("Task not found")
+    if step_position is not None and (type(step_position) is not int or step_position < 0):
+        raise ValueError("step_position must be a nonnegative integer")
+    with store._session() as db:
+        _initialize(db)
+        rows = db.execute(
+            "SELECT * FROM task_artifacts WHERE task_id=? ORDER BY id", (task_id,)
+        ).fetchall()
+    records = [_artifact_record(row) for row in rows]
+    if step_position is not None:
+        records = [item for item in records if item["artifact"].step_position == step_position]
+    return records
+
+
+def prepare_task_artifact(
+    store, task_id, agent_id, step_position, content, *,
+    kind="agent_output", media_type="text/markdown",
+):
+    """Write an immutable content-addressed task artifact and return its typed reference."""
+    if store.get_task(task_id) is None:
+        raise ValueError("Task not found")
+    if not isinstance(content, str) or not content.strip():
+        raise ValueError("Artifact content must be a nonempty string")
+    payload = content.encode("utf-8")
+    if len(payload) > 50 * 1024 * 1024:
+        raise ValueError("Artifact content exceeds 50 MiB")
+    digest = hashlib.sha256(payload).hexdigest()
+    owner_key = hashlib.sha256(str(store.owner_id or "").encode("utf-8")).hexdigest()[:20]
+    task_key = hashlib.sha256(task_id.encode("utf-8")).hexdigest()[:20]
+    root = (Path(store.path).expanduser().resolve().parent / "task_artifacts").resolve()
+    directory = (root / owner_key / task_key).resolve()
+    directory.relative_to(root)
+    directory.mkdir(parents=True, exist_ok=True)
+    target = directory / f"step-{step_position:04d}-{digest}.md"
+    created = False
+    if not target.exists():
+        temporary = directory / f".{digest}.{uuid.uuid4().hex}.tmp"
+        try:
+            temporary.write_bytes(payload)
+            os.replace(temporary, target)
+            created = True
+        finally:
+            temporary.unlink(missing_ok=True)
+    try:
+        return TaskArtifact.from_dict({
+            "schema_version": 1,
+            "task_id": task_id,
+            "agent_id": agent_id,
+            "kind": kind,
+            "uri": target.as_uri(),
+            "content_hash": digest,
+            "size_bytes": len(payload),
+            "media_type": media_type,
+            "step_position": step_position,
+        })
+    except Exception:
+        if created:
+            target.unlink(missing_ok=True)
+        raise
 
 
 def get_steps(store, task_id):
