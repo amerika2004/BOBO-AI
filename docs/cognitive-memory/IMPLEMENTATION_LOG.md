@@ -1,5 +1,24 @@
 # Журнал инженерных действий
 
+## 2027-01-02 — IMPL-001 — Cognitive memory foundation
+
+**Статус:** В ПРОЦЕССЕ; первый изолированный foundation внесён, интеграция и проверки ещё впереди.
+
+**Изменено:**
+- Добавлен `src/jarvis/memory/cognitive.py`: owner-scoped SQLite schema v1 для эпизодов, learning candidates, графовых связей и hash-chained audit.
+- Добавлен `tests/test_cognitive_memory.py`: проверки owner isolation, promotion gate, audit chain и idempotent schema initialization.
+- Добавлен `MIGRATION_PLAN.md`: mapping legacy data, dry-run, idempotent import, verification, shadow mode, cutover и rollback.
+- README cognitive-memory обновлён: legacy behavior не является нормативным, совместимость означает только контролируемую миграцию.
+
+**Ключевое решение:** кандидаты не становятся активными из-за автообработки, точного совпадения quote или confidence. Promotion требует replay, regression, независимой проверки и evidence refs. Переходы validated/promoted фиксируются внутри одной транзакции.
+
+**Границы текущего изменения:** новый модуль пока не подключён к API или legacy worker; пользовательские данные не мигрировались и не изменялись; старый автоматический worker пока остаётся в приложении. Это намеренно изолированный первый этап, а не готовая замена.
+
+**Проверки:** тесты добавлены, но пока не запускались. Ruff/полный проектный gate/CI не запускались. Никакого PASS не заявляется.
+
+**Следующий этап:** проверить новый модуль и тесты, затем развить lifecycle, provenance и migration runner до интеграции с API.
+
+
 Журнал фиксирует реальные действия в репозитории. Новые записи добавляются сверху. Не записывать план как выполненное действие.
 
 ## 2027-01-02 — AUDIT-003 — API scope, learning transactions и community boundaries
