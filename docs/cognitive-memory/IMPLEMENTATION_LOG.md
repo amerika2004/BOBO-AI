@@ -424,5 +424,5 @@
 - Explicit candidate/episode forget создаёт tombstones для stable record ID и source provenance (learning entry, dialogue suggestion, task, task step или tool action). Raw source IDs и forgotten content в tombstone не сохраняются.
 - create_candidate() и record_episode() проверяют tombstones до записи и возвращают None для запрещённого повторного импорта; worker учитывает этот результат и не строит links к отсутствующим шагам.
 - Episode forget блокируется, если другие owner-scoped candidate/episode provenance records ссылаются на забываемый episode; зависимые записи требуется удалить явно. Episode graph edges удаляются атомарно.
-- Candidate forget удаляет candidate, graph links, evaluation artifacts и vector derivatives; FTS triggers очищают sparse index. Tombstones сохраняются, поэтому background worker не восстановит candidate из legacy learning entry или dialogue suggestion.
+- Candidate forget удаляет candidate, pending legacy learning-entry/dialogue-suggestion source rows, graph links, evaluation artifacts и vector derivatives; episode forget удаляет tool_action source row. FTS triggers очищают sparse index. Tombstones сохраняются, поэтому background worker не восстановит candidate из legacy learning entry или dialogue suggestion.
 - Added tests for tombstone persistence, dependency blocking, and worker non-recreation after explicit forget.
