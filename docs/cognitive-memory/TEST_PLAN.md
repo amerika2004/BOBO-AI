@@ -32,7 +32,8 @@
 ### Retrieval
 - sparse FTS5/BM25, dense and graph candidate generation;
 - FTS5 initial backfill, insert/update/delete trigger synchronization, owner isolation and lexical fallback when FTS5 is unavailable;
-- promoted-only cognitive retrieval; owner isolation; draft/rejected/superseded exclusion;
+- promoted-only cognitive retrieval; owner isolation; project isolation (global + active project only); draft/rejected/superseded exclusion;
+- project-bound candidate idempotency and prevention of cross-project supersession;
 - one-hop graph expansion boundedness and relation allowlist;
 - retrieval trace includes score, matched terms, reason and graph provenance;
 - scope isolation before scoring;
