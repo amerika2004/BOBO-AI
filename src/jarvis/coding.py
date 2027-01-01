@@ -127,32 +127,43 @@ def review_engineering_task(client_factory, request, reply, tool_events, languag
             "review_failed": "Independent review did not complete; automatic approval was withheld.",
         }
     events = tool_events if isinstance(tool_events, list) else []
-    diff_parts = []
-    truncated = False
-    for event in events:
-        if not isinstance(event, dict) or event.get("tool") != "git_diff":
-            continue
-        result = event.get("result")
-        if event.get("status") != "completed" or not isinstance(result, dict):
-            return {
-                "tool": "independent_review", "status": "failed",
-                "result": {"status": "blocked", "summary": messages["diff_failed"]},
-            }
-        diff = result.get("diff")
-        if not isinstance(diff, str):
-            return {
-                "tool": "independent_review", "status": "failed",
-                "result": {"status": "blocked", "summary": messages["diff_missing"]},
-            }
-        truncated = truncated or bool(result.get("truncated"))
-        if diff.strip():
-            diff_parts.append(diff)
-    if not diff_parts:
+    diff_event = next((
+        event for event in reversed(events)
+        if isinstance(event, dict)
+        and event.get("tool") == "git_diff"
+        and event.get("status") != "deduplicated"
+    ), None)
+    if diff_event is None:
         return {
             "tool": "independent_review", "status": "skipped",
             "result": {"status": "skipped", "summary": messages["no_diff"]},
         }
-    diff_text = "\n\n".join(diff_parts)
+    diff_result = diff_event.get("result")
+    if diff_event.get("status") != "completed" or not isinstance(diff_result, dict):
+        return {
+            "tool": "independent_review", "status": "failed",
+            "result": {"status": "blocked", "summary": messages["diff_failed"]},
+        }
+    diff_text = diff_result.get("diff")
+    if not isinstance(diff_text, str):
+        return {
+            "tool": "independent_review", "status": "failed",
+            "result": {"status": "blocked", "summary": messages["diff_missing"]},
+        }
+    if not diff_text.strip():
+        return {
+            "tool": "independent_review", "status": "skipped",
+            "result": {"status": "skipped", "summary": messages["no_diff"]},
+        }
+    truncated = bool(diff_result.get("truncated"))
+    if truncated or len(diff_text) > 16000:
+        return {
+            "tool": "independent_review", "status": "failed",
+            "result": {
+                "status": "blocked",
+                "summary": messages["diff_truncated"],
+            },
+        }
     changed_paths = set()
     for match in re.finditer(r"(?m)^\+\+\+ b/(.+)$", diff_text):
         path = match.group(1).strip().strip('"')
