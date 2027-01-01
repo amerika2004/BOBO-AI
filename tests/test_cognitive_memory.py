@@ -256,8 +256,32 @@ class CognitiveMemoryTests(unittest.TestCase):
 
         results = self.memory.retrieve_promoted("RTX graphics tuning")
         self.assertEqual([item["id"] for item in results], ["active-hit"])
-        self.assertEqual(results[0]["retrieval_reason"], "lexical")
+        expected_reason = "bm25+lexical" if self.memory._fts_available else "lexical"
+        self.assertEqual(results[0]["retrieval_reason"], expected_reason)
+        if self.memory._fts_available:
+            self.assertEqual(results[0]["bm25_rank"], 1)
+            self.assertIsInstance(results[0]["bm25_score"], float)
         self.assertIn("rtx", results[0]["matched_terms"])
+
+    def test_fts_index_tracks_candidate_lifecycle_and_owner_scope(self):
+        if not self.memory._fts_available:
+            self.skipTest("SQLite build does not provide FTS5")
+        self.memory.create_candidate(
+            "fts-private", kind="semantic_fact", title="Orchid database tuning",
+            content="Private database retrieval strategy",
+            provenance={"source": "test"},
+        )
+        self._promote("fts-private")
+        self.assertEqual(
+            [item["id"] for item in self.memory.retrieve_promoted("orchid database")],
+            ["fts-private"],
+        )
+        other = CognitiveMemory(self.path, owner_id="bob")
+        self.assertEqual(other.retrieve_promoted("orchid database"), [])
+        self.memory.forget_candidate(
+            "fts-private", reason="Remove candidate and its derived search index",
+        )
+        self.assertEqual(self.memory.retrieve_promoted("orchid database"), [])
 
     def test_retrieval_excludes_superseded_and_expands_one_graph_hop(self):
         for candidate_id, title, body in (
