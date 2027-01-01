@@ -35,7 +35,7 @@ def cognitive_memory_context(store, query, budget=700):
     try:
         from jarvis.memory.cognitive import CognitiveMemory
 
-        memory = CognitiveMemory(store.path, owner_id=owner_id)
+        memory = CognitiveMemory(store.path, owner_id=owner_id, initialize=False)
         items = memory.retrieve_promoted(query, limit=5)
     except (OSError, ValueError, sqlite3.Error):
         return ""
