@@ -10,6 +10,7 @@ import hashlib
 import json
 import math
 import sqlite3
+from datetime import datetime
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
@@ -182,11 +183,17 @@ class CognitiveMemory:
             raise CognitiveMemoryError("event_type is required")
         if not isinstance(occurred_at, str) or not occurred_at.strip():
             raise CognitiveMemoryError("occurred_at is required")
+        try:
+            event_time = datetime.fromisoformat(occurred_at.replace("Z", "+00:00"))
+        except ValueError as exc:
+            raise CognitiveMemoryError("occurred_at must be an ISO-8601 timestamp") from exc
+        if event_time.tzinfo is None or event_time.utcoffset() is None:
+            raise CognitiveMemoryError("occurred_at must include a timezone offset")
         if (not isinstance(trust, (int, float)) or isinstance(trust, bool)
                 or not math.isfinite(trust) or not 0 <= trust <= 1):
             raise CognitiveMemoryError("trust must be a finite number between 0 and 1")
-        if not isinstance(payload, dict) or not isinstance(provenance, dict):
-            raise CognitiveMemoryError("payload and provenance must be objects")
+        if not isinstance(payload, dict) or not isinstance(provenance, dict) or not provenance:
+            raise CognitiveMemoryError("payload must be an object and provenance must be a non-empty object")
         now = self._now()
         with self._session() as db:
             cursor = db.execute(
@@ -243,8 +250,8 @@ class CognitiveMemory:
             raise CognitiveMemoryError("candidate title is required")
         if not isinstance(content, str) or not content.strip():
             raise CognitiveMemoryError("candidate content is required")
-        if not isinstance(provenance, dict):
-            raise CognitiveMemoryError("provenance must be an object")
+        if not isinstance(provenance, dict) or not provenance:
+            raise CognitiveMemoryError("provenance must be a non-empty object")
         if (not isinstance(confidence, (int, float)) or isinstance(confidence, bool)
                 or not math.isfinite(confidence) or not 0 <= confidence <= 1):
             raise CognitiveMemoryError("confidence must be a finite number between 0 and 1")
