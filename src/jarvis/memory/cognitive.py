@@ -734,10 +734,10 @@ class CognitiveMemory:
         """
         if not isinstance(query, str) or not query.strip():
             raise CognitiveMemoryError("retrieval query is required")
-        if not self._schema_available:
-            return []
         if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 100:
             raise CognitiveMemoryError("limit must be between 1 and 100")
+        if not self._schema_available:
+            return []
         stop_words = {
             "что", "это", "как", "для", "или", "мне", "меня", "мои", "мой",
             "моя", "про", "при", "где", "когда", "есть", "был", "была",
