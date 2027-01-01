@@ -1,3 +1,4 @@
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -60,8 +61,9 @@ class TaskExecutionTests(unittest.TestCase):
             self.store, "conversation-two", "Другая задача"
         )
 
+        reopened = MemoryStore(self.path, owner_id="one")
         resumed, recovered = execution.begin_engineering_task(
-            self.store, "conversation-one", "Продолжить изменение API"
+            reopened, "conversation-one", "Продолжить изменение API"
         )
         self.assertEqual(self.store.get_task(first.id).status, "blocked")
         self.assertEqual(execution.get_steps(self.store, first.id)[0]["status"], "blocked")
@@ -81,4 +83,17 @@ class TaskExecutionTests(unittest.TestCase):
         )
         self.assertEqual(steps[0]["status"], "blocked")
         self.assertEqual(self.store.get_task(task.id).status, "blocked")
+
+    def test_persisted_tool_summaries_remain_valid_json_when_large(self):
+        task, _ = execution.begin_engineering_task(
+            self.store, "conversation-one", "Собрать большой результат"
+        )
+        steps = execution.finish_engineering_task(
+            self.store, task.id, "Результат", [
+                {"tool": "read_text_file", "status": "completed", "result": {"content": "x" * 5000}}
+            ]
+        )
+        saved = json.loads(steps[0]["result"])
+        self.assertEqual(saved["reply"], "Результат")
+        self.assertLessEqual(len(saved["tool_events"][0]["result_summary"]), 600)
 
