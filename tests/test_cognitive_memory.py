@@ -136,7 +136,7 @@ class CognitiveMemoryTests(unittest.TestCase):
         result = self.memory.forget_candidate(
             "source-candidate", reason="Remove source candidate",
         )
-        self.assertEqual(result["state"], "forgotten")
+        self.assertTrue(result["deleted"])
 
     def test_candidate_forget_removes_pending_dialogue_suggestion_source(self):
         store = MemoryStore(self.path, owner_id="alice")
