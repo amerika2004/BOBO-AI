@@ -194,12 +194,15 @@ def review_engineering_task(client_factory, request, reply, tool_events):
         blocked = data["decision"] == "block" or any(
             item["severity"] in {"blocker", "major"} for item in findings
         )
+        reviewer_model = getattr(getattr(client, "settings", None), "model", "reviewer")
+        if not isinstance(reviewer_model, str):
+            reviewer_model = "reviewer"
         result = {
             "status": "blocked" if blocked else "passed",
             "decision": "block" if blocked else "approve",
             "summary": str(data.get("summary", ""))[:2000],
             "findings": findings,
-            "model": getattr(getattr(client, "settings", None), "model", "reviewer"),
+            "model": reviewer_model,
         }
         return {
             "tool": "independent_review",
