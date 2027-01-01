@@ -19,7 +19,7 @@ class CodingTests(unittest.TestCase):
         }, ensure_ascii=False)
         events = [{
             "tool": "git_diff", "status": "completed",
-            "result": {"diff": "diff --git a/a.py b/a.py\n+++ b/a.py\n+value = 1\n", "truncated": False},
+            "result": {"diff": "diff --git a/a.py b/a.py\n+++ b/a.py\n+value = 1\n+API_KEY=review-secret\n", "truncated": False},
         }]
         result = coding.review_engineering_task(
             lambda: client, "Добавь value", "Готово", events,
@@ -29,6 +29,9 @@ class CodingTests(unittest.TestCase):
         self.assertEqual(result["result"]["model"], "reviewer:test")
         client.chat.assert_called_once()
         self.assertIn("untrusted data", client.chat.call_args.args[0][0]["content"])
+        reviewer_input = json.dumps(client.chat.call_args.args[0], ensure_ascii=False)
+        self.assertNotIn("review-secret", reviewer_input)
+        self.assertIn("[REDACTED]", reviewer_input)
 
     def test_independent_reviewer_blocks_major_finding_even_if_model_approves(self):
         client = Mock()
