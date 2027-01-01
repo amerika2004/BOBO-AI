@@ -6,6 +6,7 @@
     graphics:'Графические адаптеры',disks:'Накопители',volumes:'Тома',board:'Материнская плата',
     bios:'BIOS',os:'Операционная система',audio:'Аудиоустройства',adapters:'Сетевые адаптеры',peripherals:'Подключённые устройства',battery:'Батарея',
     cpuPerformance:'Частота и загрузка CPU',thermalZones:'Тепловые зоны ACPI',
+    runtime:'BoboAI · диспетчер ресурсов',
     hardwareSensors:'Аппаратные датчики',nvidia:'NVIDIA · текущие показатели',browser:'Браузер пользователя'};
   const fields = {Name:'Название',Manufacturer:'Производитель',Model:'Модель',SystemType:'Тип системы',
     TotalPhysicalMemory:'Объём памяти',NumberOfCores:'Ядра',NumberOfLogicalProcessors:'Потоки',
@@ -17,7 +18,13 @@
     'temperature.gpu':'Температура GPU, °C','clocks.current.graphics':'Частота GPU, МГц',
     'clocks.current.memory':'Частота видеопамяти, МГц','utilization.gpu':'Загрузка GPU, %',
     'memory.total':'Видеопамять, MiB','memory.used':'Занято VRAM, MiB','power.draw':'Мощность, Вт',
-    'power.limit':'Лимит мощности, Вт','fan.speed':'Вентилятор, %','driver_version':'Драйвер'};
+    'power.limit':'Лимит мощности, Вт','fan.speed':'Вентилятор, %','driver_version':'Драйвер',
+    cpu_percent:'Загрузка CPU, %',memory_total_bytes:'Всего RAM, байт',
+    memory_available_bytes:'Свободно RAM, байт',memory_percent:'Загрузка RAM, %',
+    gpu_memory_total_mb:'Всего VRAM, МБ',gpu_memory_used_mb:'Занято VRAM, МБ',
+    gpu_utilization_percent:'Загрузка GPU, %',inference_active:'Выполняется генерация',
+    inference_waiting:'Ожидают генерации',inference_active_seconds:'Время текущей генерации, с',
+    max_concurrent_inference:'Лимит параллельных генераций',sampled_at:'Время измерения'};
   async function browserInfo() {
     const data = {Платформа:navigator.platform, Язык:navigator.language,
       'Логические процессоры':navigator.hardwareConcurrency || 'Недоступно',
@@ -41,7 +48,7 @@
   function draw() {
     if (!last) return;
     const root = $('device-items'), filter = $('device-filter').value.trim().toLocaleLowerCase();
-    const groups = {...last.host, nvidia:last.nvidia, browser:last.browser};
+    const groups = {...last.host, nvidia:last.nvidia, runtime:last.runtime, browser:last.browser};
     const visible = new Set();
     let position = 0;
     for (const [key, value] of Object.entries(groups)) {
@@ -101,6 +108,8 @@
       }
       if (!response.ok) throw new Error('HTTP ' + response.status);
       const data = await response.json();
+      const runtimeResponse = await fetch('/system/resources', {credentials:'same-origin'});
+      data.runtime = runtimeResponse.ok ? await runtimeResponse.json() : null;
       data.browser = await browserInfo(); last = data;
       if (!active) return;
       draw(); $('device-notes').textContent = (data.notes || []).join(' ');
