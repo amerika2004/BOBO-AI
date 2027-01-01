@@ -1135,7 +1135,7 @@ def _persist_engineering_tool_artifacts(
                 f"Diff output:\n\n{result['diff']}\n"
             )
             kind = "diff"
-        elif tool == "independent_review":
+        elif tool == "independent_review" and event.get("status") != "skipped":
             report = "# Independent review\n\n" + json.dumps(
                 result, ensure_ascii=False, indent=2
             )
