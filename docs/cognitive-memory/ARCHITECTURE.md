@@ -69,7 +69,7 @@
 
 - Сначала сохранять SQLite как локальный источник истины; не вводить Postgres/Qdrant без измеренного bottleneck.
 - Не дублировать project index и personal memory: это разные домены с разными scope и политиками.
-- Все новые схемы версионировать; миграции должны быть идемпотентны и проверяться на legacy fixtures. Cognitive schema v2 использует последовательные записи `cognitive_schema` и upgrade path v1→v2.
+- Все новые схемы версионировать; миграции должны быть идемпотентны и проверяться на legacy fixtures. Cognitive schema v3 использует последовательные записи `cognitive_schema` и upgrade path v1→v2→v3; v2 добавляет DB trigger для связей, v3 — temporal validity (`valid_from`/`valid_until`).
 - Все retrieval-запросы должны принимать явный scope, а не полагаться на фильтрацию только в UI.
 - Разделить scoring и hard authorization filters. Высокий similarity не может вернуть запрещённую запись.
 - Процедурные записи хранить отдельно от фактов и требовать promotion gate.
