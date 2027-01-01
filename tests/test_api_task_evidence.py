@@ -4,14 +4,14 @@ import threading
 import unittest
 from http.server import ThreadingHTTPServer
 from pathlib import Path
+from unittest.mock import Mock
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
-from unittest.mock import Mock
 
+from jarvis import task_execution
 from jarvis.api import make_handler
 from jarvis.config import Settings
 from jarvis.memory import MemoryStore
-from jarvis import task_execution
 from jarvis.task_contracts import AgentResult, TaskEvidence
 
 
