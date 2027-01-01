@@ -306,3 +306,7 @@
 - Добавлен tests/test_cognitive_evaluation.py для candidate binding, content mutation, owner isolation, tamper detection и fail-closed results.
 - Важно: pipeline пока не интегрирован с CognitiveMemory.promote_candidate; callbacks остаются доверенными локальными адаптерами, поэтому независимость reviewer и production promotion gate ещё не подтверждены. Не считать prototype завершённой системой promotion.
 - Исправлена устаревшая документация о неатомарности suggestions.review_suggestion: текущая реализация и конкурентные тесты используют одну транзакцию.
+
+- Promotion больше не принимает caller-supplied PromotionEvidence booleans. Теперь он требует persisted artifact ID, проверяет artifact digest, owner/candidate binding, все три pass flags и canonical snapshot полного candidate в транзакции; изменение validity/title/provenance/content/confidence/kind аннулирует ранее созданный artifact.
+- Добавлен DB trigger, запрещающий UPDATE evaluation artifacts; тест подтверждает отказ изменения и сохранность валидности исходного artifact.
+- Переписаны cognitive memory tests: lifecycle/retrieval scenarios теперь получают artifacts через replay pipeline; добавлен regression test на mutation между evaluation и promotion.
