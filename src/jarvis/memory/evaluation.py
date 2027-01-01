@@ -1,0 +1,178 @@
+"""Deterministic replay and independent-review evidence for cognitive candidates.
+
+The pipeline stores immutable, content-bound evaluation artifacts. It does not
+promote candidates or execute candidate text as code; callers supply bounded,
+trusted test runners and independent review functions.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import sqlite3
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Callable, Sequence
+
+
+@dataclass(frozen=True, slots=True)
+class ReplayCase:
+    case_id: str
+    input_text: str
+    expected_output: str
+
+
+@dataclass(frozen=True, slots=True)
+class EvaluationResult:
+    artifact_id: str
+    candidate_id: str
+    candidate_hash: str
+    replay_passed: bool
+    regression_passed: bool
+    independent_review_passed: bool
+    evaluator_version: str
+    artifact_hash: str
+
+
+def _digest(value: str) -> str:
+    return hashlib.sha256(value.encode("utf-8")).hexdigest()
+
+
+def _canonical(value: object) -> str:
+    return json.dumps(value, ensure_ascii=False, sort_keys=True,
+                      separators=(",", ":"), allow_nan=False)
+
+
+class ReplayEvaluationPipeline:
+    """Persist replay, regression and independent-review evidence in SQLite."""
+
+    def __init__(self, database: str | Path, *, owner_id: str,
+                 evaluator_version: str = "replay-v1") -> None:
+        if not isinstance(owner_id, str) or not owner_id.strip():
+            raise ValueError("owner_id is required")
+        if not isinstance(evaluator_version, str) or not evaluator_version.strip():
+            raise ValueError("evaluator_version is required")
+        self.database = Path(database).expanduser().resolve()
+        self.owner_id = owner_id.strip()
+        self.evaluator_version = evaluator_version.strip()
+        self.database.parent.mkdir(parents=True, exist_ok=True)
+        with self._connect() as db:
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS cognitive_evaluations (
+                    artifact_id TEXT PRIMARY KEY,
+                    owner_id TEXT NOT NULL,
+                    candidate_id TEXT NOT NULL,
+                    candidate_hash TEXT NOT NULL,
+                    evaluator_version TEXT NOT NULL,
+                    replay_passed INTEGER NOT NULL CHECK(replay_passed IN (0,1)),
+                    regression_passed INTEGER NOT NULL CHECK(regression_passed IN (0,1)),
+                    independent_review_passed INTEGER NOT NULL
+                        CHECK(independent_review_passed IN (0,1)),
+                    artifact_json TEXT NOT NULL,
+                    artifact_hash TEXT NOT NULL,
+                    created_at TEXT NOT NULL
+                )
+            """)
+            db.execute("""
+                CREATE INDEX IF NOT EXISTS idx_cognitive_evaluations_candidate
+                ON cognitive_evaluations(owner_id,candidate_id,created_at DESC)
+            """)
+
+    def _connect(self) -> sqlite3.Connection:
+        db = sqlite3.connect(self.database, timeout=10)
+        db.row_factory = sqlite3.Row
+        db.execute("PRAGMA foreign_keys=ON")
+        db.execute("PRAGMA busy_timeout=10000")
+        return db
+
+    def evaluate(
+        self,
+        candidate_id: str,
+        candidate_text: str,
+        cases: Sequence[ReplayCase],
+        *,
+        replay: Callable[[str], str],
+        regression: Callable[[], bool],
+        independent_review: Callable[[str, tuple[dict[str, object], ...]], bool],
+    ) -> EvaluationResult:
+        if not isinstance(candidate_id, str) or not candidate_id.strip():
+            raise ValueError("candidate_id is required")
+        if not isinstance(candidate_text, str) or not candidate_text.strip():
+            raise ValueError("candidate_text is required")
+        if not cases or len(cases) > 500:
+            raise ValueError("between 1 and 500 replay cases are required")
+        if not all(isinstance(case, ReplayCase) and case.case_id.strip()
+                   for case in cases):
+            raise ValueError("invalid replay case")
+        ids = [case.case_id for case in cases]
+        if len(set(ids)) != len(ids):
+            raise ValueError("replay case IDs must be unique")
+
+        candidate_hash = _digest(candidate_text)
+        outcomes = []
+        for case in cases:
+            actual = replay(case.input_text)
+            passed = isinstance(actual, str) and actual == case.expected_output
+            outcomes.append({
+                "case_id": case.case_id,
+                "input_hash": _digest(case.input_text),
+                "expected_hash": _digest(case.expected_output),
+                "actual_hash": _digest(actual) if isinstance(actual, str) else None,
+                "passed": passed,
+            })
+        replay_passed = all(item["passed"] is True for item in outcomes)
+        regression_passed = regression() is True
+        review_passed = independent_review(candidate_text, tuple(outcomes)) is True
+        payload = {
+            "owner_id": self.owner_id,
+            "candidate_id": candidate_id,
+            "candidate_hash": candidate_hash,
+            "evaluator_version": self.evaluator_version,
+            "replay_passed": replay_passed,
+            "regression_passed": regression_passed,
+            "independent_review_passed": review_passed,
+            "cases": outcomes,
+        }
+        artifact_json = _canonical(payload)
+        artifact_hash = _digest(artifact_json)
+        artifact_id = artifact_hash
+        created_at = datetime.now(UTC).isoformat(timespec="microseconds")
+        with self._connect() as db:
+            db.execute(
+                """INSERT OR IGNORE INTO cognitive_evaluations(
+                    artifact_id,owner_id,candidate_id,candidate_hash,evaluator_version,
+                    replay_passed,regression_passed,independent_review_passed,
+                    artifact_json,artifact_hash,created_at
+                ) VALUES (?,?,?,?,?,?,?,?,?,?,?)""",
+                (artifact_id, self.owner_id, candidate_id, candidate_hash,
+                 self.evaluator_version, int(replay_passed), int(regression_passed),
+                 int(review_passed), artifact_json, artifact_hash, created_at),
+            )
+        return EvaluationResult(
+            artifact_id, candidate_id, candidate_hash, replay_passed,
+            regression_passed, review_passed, self.evaluator_version, artifact_hash,
+        )
+
+    def verify(self, artifact_id: str, *, candidate_id: str,
+               candidate_text: str) -> bool:
+        """Verify owner, candidate binding, content hash and immutable payload digest."""
+        with self._connect() as db:
+            row = db.execute(
+                """SELECT * FROM cognitive_evaluations
+                   WHERE artifact_id=? AND owner_id=? AND candidate_id=?""",
+                (artifact_id, self.owner_id, candidate_id),
+            ).fetchone()
+        if row is None or row["candidate_hash"] != _digest(candidate_text):
+            return False
+        try:
+            payload = json.loads(row["artifact_json"])
+        except (TypeError, json.JSONDecodeError):
+            return False
+        return (
+            _digest(row["artifact_json"]) == row["artifact_hash"]
+            == artifact_id
+            and payload.get("owner_id") == self.owner_id
+            and payload.get("candidate_id") == candidate_id
+            and payload.get("candidate_hash") == _digest(candidate_text)
+            and payload.get("evaluator_version") == row["evaluator_version"]
+        )
