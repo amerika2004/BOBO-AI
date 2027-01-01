@@ -315,6 +315,8 @@ class TaskExecutionTests(unittest.TestCase):
                     "repository": "D:/myLLM",
                     "diff": "diff --git a/example.py b/example.py\n--- a/example.py\n+++ b/example.py\n@@ -0,0 +1 @@\n+value = 1\n",
                     "truncated": False,
+                    "head_sha": "a" * 40,
+                    "file_hashes": {"example.py": "c" * 64},
                 },
             },
             {
@@ -349,10 +351,8 @@ class TaskExecutionTests(unittest.TestCase):
             "diff --git a/example.py b/example.py\n--- a/example.py\n+++ b/example.py\n"
             "@@ -0,0 +1 @@\n+value = 1\n"
         )
-        self.assertEqual(
-            evidence[0]["evidence"].content_hash,
-            hashlib.sha256(expected_diff.encode("utf-8")).hexdigest(),
-        )
+        self.assertEqual(evidence[0]["evidence"].content_hash, "c" * 64)
+        self.assertEqual(evidence[0]["evidence"].source_revision, "a" * 40)
         self.assertEqual(self.store.get_task(task.id).status, "blocked")
         self.assertIsNone(execution.get_task_lease(self.store, task.id))
 
