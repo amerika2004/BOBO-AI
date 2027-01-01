@@ -283,15 +283,19 @@ class CognitiveMemory:
             self._audit(db, "candidate.promoted", candidate_id, validation, now)
         return {"id": candidate_id, "state": "promoted"}
 
-    def list_candidates(self, state: str | None = None) -> list[dict[str, Any]]:
+    def list_candidates(self, state: str | None = None, *,
+                        limit: int = 100) -> list[dict[str, Any]]:
         if state is not None and state not in CANDIDATE_STATES:
             raise CognitiveMemoryError("invalid candidate state")
+        if not 1 <= limit <= 500:
+            raise CognitiveMemoryError("limit must be between 1 and 500")
         with self._session() as db:
             rows = db.execute(
                 "SELECT id,kind,title,content,state,confidence,provenance_json,"
                 "validation_json,created_at,updated_at FROM cognitive_candidates "
-                "WHERE owner_id=? AND (? IS NULL OR state=?) ORDER BY created_at DESC",
-                (self.owner_id, state, state),
+                "WHERE owner_id=? AND (? IS NULL OR state=?) "
+                "ORDER BY created_at DESC LIMIT ?",
+                (self.owner_id, state, state, limit),
             ).fetchall()
         return [dict(row) for row in rows]
 
