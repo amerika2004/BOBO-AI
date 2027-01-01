@@ -38,10 +38,9 @@ class ResourceManagerTests(unittest.TestCase):
 
     def test_inference_slot_timeout_does_not_leave_waiter_queued(self):
         manager = ResourceManager()
-        with manager.inference_slot():
-            with self.assertRaises(TimeoutError):
-                with manager.inference_slot(timeout=0.01):
-                    self.fail("A second inference must not enter the active slot")
+        with manager.inference_slot(), self.assertRaises(TimeoutError):
+            with manager.inference_slot(timeout=0.01):
+                self.fail("A second inference must not enter the active slot")
         self.assertEqual(manager.status()["inference_waiting"], 0)
 
     def test_higher_priority_inference_runs_before_lower_priority_waiter(self):
