@@ -61,7 +61,7 @@
 
 ## Что ещё предстоит
 
-1. Durable engineering workflow: TaskPlan schema v1 теперь сохраняется отдельным SQLite envelope атомарно с упорядоченными task_steps; интеграция AgentResult в handoff/persistence, зависимости, leases/heartbeats, артефакты и evidence ещё предстоят.
+1. Durable engineering workflow: TaskPlan и AgentResult schema v1 теперь сохраняются в SQLite; TaskPlan и ordered steps пишутся атомарно, AgentResult хранится идемпотентно с SHA-256 integrity check. Реальная интеграция AgentResult в agent handoff, зависимости, leases/heartbeats и evidence/artifact lifecycle ещё предстоят.
 2. Безопасное возобновление: классификация уже выполненных действий, идемпотентность, защита от повторения side effects.
 3. Независимая проверка: reviewer, критерии приёмки, привязка тестов и результатов к шагам.
 4. Repository intelligence: символы, импорты, граф зависимостей, точечный выбор тестов, инвалидация по содержимому.
@@ -108,9 +108,13 @@
 - `AgentResult` задаёт статусы success/failed/blocked/needs_approval, ограниченные summary, evidence, artifacts, tests и risks; поддерживает JSON round-trip.
 - `planning.create_plan` валидирует ответ модели через TaskPlan до создания задачи и сохранения шагов. Существующий формат SQLite и чтение legacy step rows сохранены.
 
-Граница реализации: TaskPlan теперь сохраняется в отдельной таблице task_plans вместе с schema_version и JSON payload; set_plan атомарно записывает envelope и упорядоченные pending steps в task_steps. get_plan проверяет payload и совпадение версии в колонке. Legacy step-only задачи остаются читаемыми и возвращают None из get_plan. AgentResult — готовый проверяемый контракт, но ещё не подключён к фактической передаче результатов между агентами. Зависимости, leases/heartbeats, evidence с content hash и lifecycle handoff остаются следующими этапами. GitHub Actions run #169 успешно выполнил Ruff, 210 unit-тестов (25 пропущены из-за отсутствующего optional sounddevice) и PowerShell parsing на Windows/Python 3.12. Локальный Windows-прогон пользователя отдельно не выполнялся.
+Граница реализации: TaskPlan теперь сохраняется в отдельной таблице task_plans вместе с schema_version и JSON payload; set_plan атомарно записывает envelope и упорядоченные pending steps в task_steps. get_plan проверяет payload и совпадение версии в колонке. Legacy step-only задачи остаются читаемыми и возвращают None из get_plan. AgentResult schema v1 сохраняется в agent_results с idempotency key на основе SHA-256 payload hash, проверкой payload hash и task/agent/version metadata; чтение поддерживает фильтр по агенту. Это durable storage API, но фактический agent handoff пока не вызывает его автоматически. Зависимости, leases/heartbeats, evidence с content hash и lifecycle handoff остаются следующими этапами. Новый increment ожидает CI; локальная проверка не заявляется.
 
 
 ## Durable TaskPlan persistence — следующий increment
 
 В `src/jarvis/task_execution.py` добавлены `set_plan` и `get_plan`. `set_plan` проверяет TaskPlan через контрактную схему и в одной SQLite-транзакции сохраняет полный JSON envelope в `task_plans` и соответствующие шаги в `task_steps`. Повторная запись плана/шагов запрещена. `get_plan` повторно валидирует JSON и сверяет schema_version из payload с колонкой таблицы. Старые задачи, где есть только task_steps, не мигрируются автоматически и возвращают `None` из `get_plan`. GitHub Actions run #169: Ruff, 210 unit-тестов (25 optional voice tests skipped) и PowerShell parsing — успешно на Windows/Python 3.12. Локальная проверка пользователя отдельно не заявляется.
+
+## Durable AgentResult storage — следующий increment
+
+Добавлены функции record_agent_result и get_agent_results в task_execution.py. Запись требует AgentResult и принадлежность task текущему owner profile. Одинаковый результат одного агента для задачи сохраняется идемпотентно по SHA-256 payload hash. При чтении повторно проверяются контракт, schema_version, task_id, agent_id и hash. Результаты можно читать по задаче или фильтровать по agent_id. Автоматический вызов этих API из реальных агентов/handoff ещё не подключён. Изменение ожидает CI.
