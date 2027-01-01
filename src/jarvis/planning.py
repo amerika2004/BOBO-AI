@@ -6,7 +6,7 @@ import re
 from dataclasses import asdict
 
 from jarvis import intent, learning, research_analysis, task_execution
-from jarvis.task_contracts import AgentResult, CONTRACT_SCHEMA_VERSION, TaskPlan, TaskStep
+from jarvis.task_contracts import CONTRACT_SCHEMA_VERSION, AgentResult, TaskPlan, TaskStep
 
 PLAN_SCHEMA_VERSION = CONTRACT_SCHEMA_VERSION
 _KINDS = {"research", "analyze", "write"}
