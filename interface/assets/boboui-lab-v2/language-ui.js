@@ -163,6 +163,16 @@
       checking_credentials:"Проверяю данные…",
       developer_code_checking:"Проверяю код…",
       developer_profile_enabled:"Профиль разработчика включён.",
+      task_status:"Статус",
+      no_description:"Без описания",
+      mark_completed:"Отметить выполненной",
+      return_pending:"Вернуть в ожидание",
+      delete:"Удалить",
+      confirm_delete_task:"Удалить задачу «{title}»?",
+      auth_failed:"Не удалось войти.",
+      task_created:"Задача добавлена.",
+      task_deleted:"Задача удалена.",
+      task_updated:"Задача обновлена.",
       title_device:'Устройство', title_learning:'Обучение', title_vision:'Зрение'
     },
     en: {
@@ -328,6 +338,16 @@
       checking_credentials:"Checking credentials…",
       developer_code_checking:"Checking code…",
       developer_profile_enabled:"Developer profile enabled.",
+      task_status:"Status",
+      no_description:"No description",
+      mark_completed:"Mark as completed",
+      return_pending:"Return to pending",
+      delete:"Delete",
+      confirm_delete_task:"Delete task “{title}”?",
+      auth_failed:"Sign-in failed.",
+      task_created:"Task added.",
+      task_deleted:"Task deleted.",
+      task_updated:"Task updated.",
       title_device:'Device', title_learning:'Learning', title_vision:'Vision'
     },
     ka: {
@@ -493,6 +513,16 @@
       checking_credentials:"მონაცემების შემოწმება…",
       developer_code_checking:"კოდის შემოწმება…",
       developer_profile_enabled:"დეველოპერის პროფილი ჩართულია.",
+      task_status:"სტატუსი",
+      no_description:"აღწერის გარეშე",
+      mark_completed:"დასრულებულად მონიშვნა",
+      return_pending:"მოლოდინში დაბრუნება",
+      delete:"წაშლა",
+      confirm_delete_task:"წავშალო ამოცანა „{title}“?",
+      auth_failed:"შესვლა ვერ მოხერხდა.",
+      task_created:"ამოცანა დაემატა.",
+      task_deleted:"ამოცანა წაიშალა.",
+      task_updated:"ამოცანა განახლდა.",
       title_device:'მოწყობილობა', title_learning:'სწავლა', title_vision:'ხედვა'
     }
   };
@@ -537,6 +567,7 @@
       const value = catalog[element.dataset.i18nTitle];
       if (value !== undefined) element.title = value;
     });
+    document.dispatchEvent(new CustomEvent('boboai:language-changed', {detail:{language}}));
     return language;
   }
   function t(key) {
