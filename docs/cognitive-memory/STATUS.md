@@ -45,8 +45,17 @@
 - `test_memory_retrieval.py`, `test_memory_page.py`, `test_learning.py`, `test_automatic_learning.py`
 - `test_project_context.py`, `test_project_index_refresh.py`, `test_project_semantic.py`, `test_api_security.py`
 
+## Дополнительные результаты API/security прохода
+
+- В `api.py` `_require_auth()` создаёт отдельный `MemoryStore` с `owner_id` текущей сессии; memory, suggestions и learning routes используют `self.user_memory`. Это подтверждает owner-scoped API path на просмотренных handlers, но не заменяет тестирование всех ветвей и фоновых workers.
+- `GET /memory`, `/memory/page`, `/memory/suggestions`, `/learning` и `POST /memory`, `/memory/archive`, `/memory/suggestions/review`, `/learning/review` доступны после общего auth gate. `POST` дополнительно проходит same-origin проверку.
+- `learning.review()` уже использует `BEGIN IMMEDIATE` и в одной транзакции вставляет memory и переводит candidate в accepted/rejected. Это положительный образец для исправления `review_suggestion`.
+- `community.shared_knowledge` намеренно общая между профилями: публикации видны всем, `mine` отмечает владельца; импорт создаёт независимую personal copy. `profile_preferences` изолированы по owner. Shared context прямо маркирует публикации как непроверенные — это важная trust boundary, которую надо сохранить.
+- Удаление разговора имеет отдельную `conversation_records` копию; тест `test_deleted_conversation_keeps_host_record` подтверждает, что удаление чата не означает стирание исторического host record. Это должно быть явно описано в UX/forget policy.
+- `suggestions.review_suggestion` подтверждённо неатомарна: SELECT pending, запись memory через отдельный метод/session, затем UPDATE status в ещё одной session. Параллельные accept могут оба пройти предварительную проверку и создать дубликат; reject/accept также могут состязаться. Исправление должно выполнять claim/status transition и memory write в одном `BEGIN IMMEDIATE` transaction.
+
 ## Следующий этап
 
-Завершить stage 0: изучить community/style context и все memory/learning API handlers с auth; проверить lifecycle и все delete/archive paths; прочитать целиком tests для suggestions/automatic learning и миграции store. Отдельно зафиксировать race в suggestion review и определить безопасный rollout, учитывая существующий тест, который ожидает автоматический accept.
+Завершить оставшиеся проверки: полный UI JS behavior, точные DELETE/forget handlers и memory/vector deletion paths, все account-scope auxiliary tables и миграционные fixtures. Затем исправить атомарность suggestion review с concurrency regression tests, сохранив replace semantics и owner checks. Отдельно подготовить безопасный rollout авто-промоушена с обратной совместимостью.
 
-Затем получить baseline test results из целевого локального checkout. До этого не менять production memory behavior и не запускать массовые migrations.
+Локальный baseline `run_jarvis.cmd --check` пока не запускался в целевом Windows checkout; перед production changes получить его результат. До этого не менять поведение automatic learning и не запускать массовые migrations.
