@@ -210,15 +210,42 @@ class ToolRegistry:
 def _direct_project_check_request(
     message: str, registry: ToolRegistry, conversation_id: str | None
 ) -> tuple[str, list[dict[str, Any]]] | None:
-    """Run an explicitly requested Ruff check without relying on model tool selection."""
+    """Run explicit fixed project checks directly, without model tool selection."""
     if not isinstance(message, str):
         return None
     normalized = " ".join(message.casefold().split())
-    if "run_project_check" not in normalized and not (
-        "ruff" in normalized
-        and any(term in normalized for term in ("провер", "запуст", "check", "линтер"))
-    ):
+    action_requested = any(term in normalized for term in (
+        "провер", "запуст", "выполн", "run", "check", "линтер", "прогони",
+    ))
+    explicit_tool = "run_project_check" in normalized
+    all_checks = (
+        action_requested
+        and any(term in normalized for term in (
+            "все проверки", "полная проверка", "полный набор проверок",
+            "all checks", "quality checks",
+        ))
+    )
+    requested_checks: list[str] = []
+    if all_checks:
+        requested_checks = ["ruff", "unittest"]
+    elif explicit_tool:
+        requested_checks = ["ruff"]
+        for name in ("unittest", "pytest"):
+            if name in normalized:
+                requested_checks = [name]
+                break
+    elif action_requested:
+        if "ruff" in normalized or "линтер" in normalized:
+            requested_checks = ["ruff"]
+        elif any(term in normalized for term in (
+            "unittest", "unit test", "unit-test", "юнит-тест", "юнит тест",
+        )):
+            requested_checks = ["unittest"]
+        elif "pytest" in normalized:
+            requested_checks = ["pytest"]
+    if not requested_checks:
         return None
+
     exposed = {item["function"]["name"] for item in registry.definitions}
     if "run_project_check" not in exposed:
         return None
@@ -237,41 +264,46 @@ def _direct_project_check_request(
             None,
         )
     if requested_path is None:
+        error = "Не найден разрешённый корень проекта BoboAI."
         return (
-            "Не найден разрешённый корень проекта BoboAI.",
+            error,
             [{"tool": "run_project_check", "status": "failed",
               "execution": "direct", "error": "No configured BoboAI project root."}],
         )
 
-    arguments = {"path": requested_path, "check": "ruff", "timeout": 180}
-    try:
-        result = registry.execute("run_project_check", arguments)
-        status = str(result.get("status", "unknown"))
-        registry.audit(
-            "run_project_check", "completed" if status == "passed" else "failed",
-            arguments, f"Ruff завершился со статусом {status}.", conversation_id,
-        )
-        event = {
-            "tool": "run_project_check",
-            "status": "completed" if status == "passed" else status,
-            "execution": "direct",
-            "result": result,
-        }
-        reply = (
-            f"Проверка Ruff: {status.upper()}\n"
-            f"Проект: {result.get('path', requested_path)}\n"
-            f"Код завершения: {result.get('return_code')}\n"
-            f"{result.get('stdout', '')}{result.get('stderr', '')}"
-        ).strip()
-        return reply, [event]
-    except (ValueError, TypeError, OSError, RuntimeError, KeyError) as exc:
-        error = str(exc)[:1000]
-        registry.audit("run_project_check", "failed", arguments, error, conversation_id)
-        return (
-            f"Не удалось запустить Ruff: {error}",
-            [{"tool": "run_project_check", "status": "failed",
-              "execution": "direct", "error": error}],
-        )
+    events: list[dict[str, Any]] = []
+    summaries: list[str] = []
+    for check in requested_checks:
+        arguments = {"path": requested_path, "check": check, "timeout": 180}
+        try:
+            result = registry.execute("run_project_check", arguments)
+            status = str(result.get("status", "unknown"))
+            event_status = "completed" if status == "passed" else status
+            registry.audit(
+                "run_project_check", "completed" if status == "passed" else "failed",
+                arguments, f"{check} завершился со статусом {status}.", conversation_id,
+            )
+            events.append({
+                "tool": "run_project_check",
+                "status": event_status,
+                "execution": "direct",
+                "result": result,
+            })
+            summaries.append(
+                f"[{check.upper()}] {status.upper()}\n"
+                f"Проект: {result.get('path', requested_path)}\n"
+                f"Код завершения: {result.get('return_code')}\n"
+                f"{result.get('stdout', '')}{result.get('stderr', '')}".rstrip()
+            )
+        except (ValueError, TypeError, OSError, RuntimeError, KeyError) as exc:
+            error = str(exc)[:1000]
+            registry.audit("run_project_check", "failed", arguments, error, conversation_id)
+            events.append({
+                "tool": "run_project_check", "status": "failed",
+                "execution": "direct", "error": error,
+            })
+            summaries.append(f"[{check.upper()}] FAILED\n{error}")
+    return "\n\n".join(summaries), events
 
 
 def _project_root_listing_request(message: str, registry: ToolRegistry) -> str | None:
