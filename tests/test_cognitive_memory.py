@@ -204,5 +204,61 @@ class CognitiveMemoryTests(unittest.TestCase):
         self.assertEqual([row[0] for row in versions], [1, 2])
 
 
+    def test_retrieval_returns_only_active_promoted_candidates(self):
+        evidence = PromotionEvidence(True, True, True, ("replay:retrieval",), "critic-v1")
+        self.memory.create_candidate(
+            "draft-hit", kind="semantic_fact", title="RTX graphics tuning",
+            content="Draft tuning guidance", provenance={"source": "test"},
+        )
+        self.memory.create_candidate(
+            "active-hit", kind="semantic_fact", title="RTX graphics tuning",
+            content="Use a stable driver for graphics performance", 
+            provenance={"source": "verified"}, confidence=0.9,
+        )
+        self.memory.promote_candidate("active-hit", evidence)
+        other = CognitiveMemory(self.path, owner_id="bob")
+        other.create_candidate(
+            "bob-hit", kind="semantic_fact", title="RTX graphics tuning",
+            content="Private data", provenance={"source": "bob"},
+        )
+        other.promote_candidate("bob-hit", evidence)
+
+        results = self.memory.retrieve_promoted("RTX graphics tuning")
+        self.assertEqual([item["id"] for item in results], ["active-hit"])
+        self.assertEqual(results[0]["retrieval_reason"], "lexical")
+        self.assertIn("rtx", results[0]["matched_terms"])
+
+    def test_retrieval_excludes_superseded_and_expands_one_graph_hop(self):
+        evidence = PromotionEvidence(True, True, True, ("replay:graph",), "critic-v1")
+        for candidate_id, title, body in (
+            ("seed", "Python deployment", "Deploy Python service safely"),
+            ("neighbour", "Rollback procedure", "Restore the previous release"),
+            ("old", "Python legacy deployment", "Old deployment method"),
+        ):
+            self.memory.create_candidate(
+                candidate_id, kind="procedure", title=title, content=body,
+                provenance={"source": "verified"},
+            )
+            self.memory.promote_candidate(candidate_id, evidence)
+        self.memory.link_candidates("seed", "neighbour", relation="supports")
+        self.memory.supersede_candidate(
+            "seed", "old", reason="The current procedure replaces the old one",
+        )
+
+        results = self.memory.retrieve_promoted("Python deployment")
+        by_id = {item["id"]: item for item in results}
+        self.assertIn("seed", by_id)
+        self.assertIn("neighbour", by_id)
+        self.assertNotIn("old", by_id)
+        self.assertEqual(by_id["neighbour"]["retrieval_reason"], "graph_expansion")
+        self.assertEqual(by_id["neighbour"]["via_candidate_id"], "seed")
+
+    def test_retrieval_rejects_empty_queries_and_invalid_limits(self):
+        with self.assertRaises(CognitiveMemoryError):
+            self.memory.retrieve_promoted("   ")
+        with self.assertRaises(CognitiveMemoryError):
+            self.memory.retrieve_promoted("memory", limit=0)
+
+
 if __name__ == "__main__":
     unittest.main()
