@@ -569,6 +569,28 @@ def make_handler(
                     return
                 self._send_json(200, {"items": items})
                 return
+            if request.path == "/cognitive-memory/retrieve":
+                query = parse_qs(request.query)
+                try:
+                    search_text = query.get("q", [""])[0]
+                    project = query.get("project", [None])[0]
+                    limit = int(query.get("limit", [5])[0])
+                    cognitive = CognitiveMemory(
+                        self.user_memory.path,
+                        owner_id=self.user_memory.owner_id or "default",
+                    )
+                    items = cognitive.retrieve_promoted(
+                        search_text, limit=limit, project=project,
+                    )
+                    for item in items:
+                        item["provenance"] = json.loads(item.pop("provenance_json"))
+                except (ValueError, TypeError, __import__("sqlite3").Error) as exc:
+                    self._send_invalid(exc)
+                    return
+                self._send_json(
+                    200, {"query": search_text, "project": project, "items": items}
+                )
+                return
             if request.path == "/cognitive-memory/episode-links":
                 query = parse_qs(request.query)
                 try:
