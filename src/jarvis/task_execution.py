@@ -246,8 +246,6 @@ def claim_task(store, task_id, agent_id, *, lease_seconds=60, now=None):
         ).fetchone()
         if task is None:
             raise ValueError("Task not found")
-        if task["status"] not in {"pending", "running"}:
-            raise ValueError("Task is not eligible for claiming")
         existing = db.execute(
             "SELECT agent_id, expires_at FROM task_leases "
             "WHERE task_id=? AND owner_id IS ?",
@@ -271,6 +269,20 @@ def claim_task(store, task_id, agent_id, *, lease_seconds=60, now=None):
             expired = True
         elif existing is not None:
             raise ValueError("Task is already leased by an active agent")
+        elif task["status"] == "running":
+            db.execute(
+                "UPDATE tasks SET status='blocked', updated_at=?, completed_at=NULL "
+                "WHERE id=? AND owner_id IS ? AND status='running'",
+                (store._now(), task_id, store.owner_id),
+            )
+            db.execute(
+                "UPDATE task_steps SET status='blocked' "
+                "WHERE task_id=? AND status='running'",
+                (task_id,),
+            )
+            raise ValueError("Unleased running task was blocked for explicit recovery")
+        elif task["status"] != "pending":
+            raise ValueError("Task is not eligible for claiming")
         else:
             inserted = db.execute(
                 "INSERT INTO task_leases(task_id, owner_id, agent_id, lease_token, "
@@ -352,6 +364,7 @@ def release_task(store, task_id, agent_id, lease_token, *, status="blocked", now
     current = _lease_time(now)
     with store._session() as db:
         _initialize(db)
+        db.execute("BEGIN IMMEDIATE")
         lease = db.execute(
             "SELECT 1 FROM task_leases WHERE task_id=? AND owner_id IS ? "
             "AND agent_id=? AND lease_token=? AND expires_at>?",
@@ -359,12 +372,21 @@ def release_task(store, task_id, agent_id, lease_token, *, status="blocked", now
         ).fetchone()
         if lease is None:
             return False
-        db.execute(
+        if status == "completed":
+            unfinished = db.execute(
+                "SELECT 1 FROM task_steps WHERE task_id=? AND status!='completed' LIMIT 1",
+                (task_id,),
+            ).fetchone()
+            if unfinished is not None:
+                raise ValueError("Cannot complete a task with unfinished steps")
+        changed = db.execute(
             "UPDATE tasks SET status=?, updated_at=?, completed_at=? "
             "WHERE id=? AND owner_id IS ? AND status='running'",
             (status, store._now(), store._now() if status == "completed" else None,
              task_id, store.owner_id),
         )
+        if changed.rowcount != 1:
+            return False
         if status != "completed":
             db.execute(
                 "UPDATE task_steps SET status='blocked' "
