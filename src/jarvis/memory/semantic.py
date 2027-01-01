@@ -19,7 +19,7 @@ def _fingerprint(item):
 
 
 def _valid(vector):
-    return isinstance(vector, list) and bool(vector) and all(
+    return isinstance(vector, list) and 0 < len(vector) <= 8192 and all(
         isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x)
         for x in vector
     )
@@ -45,7 +45,12 @@ def _index_cognitive(memory, client, model, key, pending):
         for start in range(0, len(pending), 8):
             batch = pending[start:start + 8]
             vectors = client.embed([text for _, _, text in batch], timeout=15)
-            if len(vectors) != len(batch) or not all(_valid(v) for v in vectors):
+            dimensions = {len(vector) for vector in vectors if _valid(vector)}
+            if (
+                len(vectors) != len(batch)
+                or not all(_valid(vector) for vector in vectors)
+                or len(dimensions) != 1
+            ):
                 raise ValueError("Invalid cognitive embedding response")
             with memory._session() as db:
                 for (candidate_id, fingerprint, _), vector in zip(
@@ -67,7 +72,7 @@ def _index_cognitive(memory, client, model, key, pending):
                          len(vector), memory._now()),
                     )
                     indexed += 1
-    except (OSError, ValueError, RuntimeError, sqlite3.Error, TypeError):
+    except (OSError, ValueError, RuntimeError, sqlite3.Error, TypeError, AttributeError, KeyError):
         with _LOCK:
             _RETRY_AFTER[key] = time.monotonic() + 300
         return 0
@@ -181,7 +186,7 @@ def cognitive_semantic_scores(memory, client, query, *, project=None):
             for candidate_id, vector in valid.items()
             if len(vector) == len(query_vector)
         }
-    except (OSError, ValueError, RuntimeError, TypeError):
+    except (OSError, ValueError, RuntimeError, TypeError, AttributeError, KeyError):
         return {}
 
 
