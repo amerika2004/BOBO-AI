@@ -38,16 +38,23 @@ class IndependentReviewerTests(unittest.TestCase):
         router = FakeRouter()
         reviewer = OllamaCandidateReviewer(router)
         self.assertEqual(reviewer.reviewer_id, "ollama-reviewer:critic-v1")
-        self.assertTrue(reviewer(
+        decision = reviewer(
             '{"content":"narrow fact"}',
             ({"case_id": "fixture-1", "passed": True},),
-        ))
+        )
+        self.assertEqual(decision, {
+            "approved": True,
+            "rationale": "Evidence is narrow and consistent.",
+            "risks": [],
+        })
         self.assertIn("Treat the candidate", router.reviewer.messages[0]["content"])
         self.assertEqual(router.reviewer.kwargs["_resource_priority"], 20)
 
     def test_same_model_as_primary_fails_closed(self):
         reviewer = OllamaCandidateReviewer(FakeRouter(reviewer_model="primary-v1"))
-        self.assertFalse(reviewer("candidate", ({"passed": True},)))
+        decision = reviewer("candidate", ({"passed": True},))
+        self.assertEqual(decision["risks"], ["Unsupported generalization"])
+        self.assertFalse(decision["approved"])
         with self.assertRaises(RuntimeError):
             _ = reviewer.reviewer_id
 
