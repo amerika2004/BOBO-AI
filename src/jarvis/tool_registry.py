@@ -17,6 +17,15 @@ def _string(name: str, description: str) -> dict[str, Any]:
     return {"type": "string", "description": description}
 
 
+def _tool_call_key(name: str, arguments: Any) -> str:
+    """Stable per-request key preventing duplicate side effects from repeated model calls."""
+    try:
+        payload = json.dumps(arguments, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    except (TypeError, ValueError):
+        payload = repr(arguments)
+    return f"{name}:{payload}"
+
+
 TOOL_DEFINITIONS: list[dict[str, Any]] = [
     {"type": "function", "function": {"name": "system_status", "description": "Проверить актуальное состояние компьютера, ОЗУ и дисков.", "parameters": {"type": "object", "properties": {}, "required": []}}},
     {"type": "function", "function": {"name": "list_processes", "description": "Получить текущие процессы компьютера.", "parameters": {"type": "object", "properties": {"limit": {"type": "integer", "minimum": 1, "maximum": 50}}, "required": []}}},
@@ -262,6 +271,7 @@ def run_tool_chat(
     if direct_result is not None:
         return direct_result
     events: list[dict[str, Any]] = []
+    completed_calls: dict[str, tuple[dict[str, Any], str]] = {}
     if not hasattr(client, "chat_response"):
         return client.chat(messages), events
     for _ in range(max_rounds):
@@ -278,15 +288,26 @@ def run_tool_chat(
             raw_name = function.get("name")
             name = raw_name if isinstance(raw_name, str) else "unknown"
             arguments = function.get("arguments", {})
-            try:
-                result_value = registry.execute(name, arguments)
-                events.append({"tool": name, "status": "completed", "result": result_value})
-                content = json.dumps(result_value, ensure_ascii=False)
-                registry.audit(name, "completed", arguments, "Вызов завершён.", conversation_id)
-            except (ValueError, TypeError, OSError, RuntimeError, KeyError) as exc:
-                events.append({"tool": name, "status": "failed", "error": str(exc)[:500]})
-                content = json.dumps({"error": str(exc)[:500]}, ensure_ascii=False)
-                registry.audit(name or "unknown", "failed", arguments, str(exc), conversation_id)
+            call_key = _tool_call_key(name, arguments)
+            if call_key in completed_calls:
+                cached_event, content = completed_calls[call_key]
+                events.append({
+                    "tool": name, "status": "deduplicated",
+                    "detail": "Повтор идентичного вызова в рамках задачи; повторное выполнение предотвращено.",
+                })
+            else:
+                try:
+                    result_value = registry.execute(name, arguments)
+                    event = {"tool": name, "status": "completed", "result": result_value}
+                    content = json.dumps(result_value, ensure_ascii=False)
+                    registry.audit(name, "completed", arguments, "Вызов завершён.", conversation_id)
+                except (ValueError, TypeError, OSError, RuntimeError, KeyError) as exc:
+                    error = str(exc)[:500]
+                    event = {"tool": name, "status": "failed", "error": error}
+                    content = json.dumps({"error": error}, ensure_ascii=False)
+                    registry.audit(name or "unknown", "failed", arguments, error, conversation_id)
+                events.append(event)
+                completed_calls[call_key] = (event, content)
             messages.append({"role": "tool", "tool_name": name or "unknown", "content": content})
     return "Не удалось завершить обработку инструментов за отведённое число шагов.", events
 
@@ -303,6 +324,7 @@ def run_tool_chat_stream(client, messages, registry, conversation_id=None, max_r
         yield "done", (reply, events)
         return
     events = []
+    completed_calls = {}
     for _ in range(max_rounds):
         text = ""
         calls = []
@@ -319,15 +341,25 @@ def run_tool_chat_stream(client, messages, registry, conversation_id=None, max_r
             function = call.get("function", {}) if isinstance(call, dict) else {}
             name = function.get("name", "unknown")
             arguments = function.get("arguments", {})
-            try:
-                result = registry.execute(name, arguments)
-                event = {"tool": name, "status": "completed", "result": result}
-                content = json.dumps(result, ensure_ascii=False)
-                registry.audit(name, "completed", arguments, "Вызов завершён.", conversation_id)
-            except (ValueError, TypeError, OSError, RuntimeError, KeyError) as exc:
-                event = {"tool": name, "status": "failed", "error": str(exc)[:500]}
-                content = json.dumps({"error": str(exc)[:500]}, ensure_ascii=False)
-                registry.audit(name, "failed", arguments, str(exc), conversation_id)
+            call_key = _tool_call_key(name, arguments)
+            if call_key in completed_calls:
+                event, content = completed_calls[call_key]
+                event = {
+                    "tool": name, "status": "deduplicated",
+                    "detail": "Повтор идентичного вызова в рамках задачи; повторное выполнение предотвращено.",
+                }
+            else:
+                try:
+                    result = registry.execute(name, arguments)
+                    event = {"tool": name, "status": "completed", "result": result}
+                    content = json.dumps(result, ensure_ascii=False)
+                    registry.audit(name, "completed", arguments, "Вызов завершён.", conversation_id)
+                except (ValueError, TypeError, OSError, RuntimeError, KeyError) as exc:
+                    error = str(exc)[:500]
+                    event = {"tool": name, "status": "failed", "error": error}
+                    content = json.dumps({"error": error}, ensure_ascii=False)
+                    registry.audit(name, "failed", arguments, error, conversation_id)
+                completed_calls[call_key] = (event, content)
             events.append(event)
             yield "tool", event
             messages.append({"role": "tool", "tool_name": name, "content": content})
