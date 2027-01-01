@@ -416,3 +416,13 @@
 - Cognitive retrieval объединяет FTS5/BM25 + title/body lexical score + confidence + optional dense cosine bonus; dense-only candidates могут попасть в top-k даже без lexical overlap.
 - Project and owner filters applied before candidate vector retrieval; stale/superseded/expired records excluded. Chat context passes the configured embedding client; Retrieval Debugger can use it where the API handler exposes one.
 - Added regression test for semantic-only retrieval and vector-cache deletion on explicit forget. Score weights are provisional and require local retrieval benchmark calibration before claiming quality gains.
+
+
+## 2027-01-02 — GOV-004 — Forget propagation tombstones
+
+- Cognitive schema поднята до v7; добавлена таблица cognitive_tombstones, хранящая только owner, record type, SHA-256 source fingerprint, reason digest и timestamp.
+- Explicit candidate/episode forget создаёт tombstones для stable record ID и source provenance (learning entry, dialogue suggestion, task, task step или tool action). Raw source IDs и forgotten content в tombstone не сохраняются.
+- create_candidate() и record_episode() проверяют tombstones до записи и возвращают None для запрещённого повторного импорта; worker учитывает этот результат и не строит links к отсутствующим шагам.
+- Episode forget блокируется, если другие owner-scoped candidate/episode provenance records ссылаются на забываемый episode; зависимые записи требуется удалить явно. Episode graph edges удаляются атомарно.
+- Candidate forget удаляет candidate, graph links, evaluation artifacts и vector derivatives; FTS triggers очищают sparse index. Tombstones сохраняются, поэтому background worker не восстановит candidate из legacy learning entry или dialogue suggestion.
+- Added tests for tombstone persistence, dependency blocking, and worker non-recreation after explicit forget.
