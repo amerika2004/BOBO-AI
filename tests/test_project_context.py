@@ -8,6 +8,12 @@ from jarvis.memory.project_index import refresh, search
 
 
 class ProjectContextTests(unittest.TestCase):
+    def test_unselected_project_does_not_default_to_boboai(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.assertIsNone(project_location(root, None))
+            self.assertEqual(project_location(root, "BoboAI"), root.resolve())
+
     def test_registered_project_is_indexed(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
