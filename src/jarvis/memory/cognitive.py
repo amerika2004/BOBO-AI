@@ -221,7 +221,6 @@ class CognitiveMemory:
                     activated_at TEXT,
                     retired_at TEXT,
                     PRIMARY KEY(owner_id,procedure_key,version),
-                    UNIQUE(owner_id,candidate_id),
                     CHECK (
                         (status='draft' AND evaluation_artifact_id IS NULL
                             AND activated_at IS NULL AND retired_at IS NULL)
@@ -1097,6 +1096,59 @@ class CognitiveMemory:
             }
             self._audit(db, "procedure.version.activated", row["candidate_id"], details, now)
         return {**details, "status": "active"}
+
+    def create_procedure_rollback_version(
+        self, procedure_key: str, target_version: int, *, reason: str,
+    ) -> dict[str, Any]:
+        """Create a fresh draft version from a retained historical procedure snapshot."""
+        key = self._validate_procedure_key(procedure_key)
+        if not isinstance(target_version, int) or isinstance(target_version, bool) or target_version < 1:
+            raise CognitiveMemoryError("rollback target version must be a positive integer")
+        if not isinstance(reason, str) or not reason.strip():
+            raise CognitiveMemoryError("a rollback reason is required")
+        now = self._now()
+        with self._session() as db:
+            db.execute("BEGIN IMMEDIATE")
+            target = db.execute(
+                "SELECT candidate_id,candidate_hash,status FROM cognitive_procedure_versions "
+                "WHERE owner_id=? AND procedure_key=? AND version=?",
+                (self.owner_id, key, target_version),
+            ).fetchone()
+            if target is None:
+                raise CognitiveMemoryError("rollback target version not found")
+            if target["status"] == "active":
+                raise CognitiveMemoryError("rollback target is already active")
+            candidate = db.execute(
+                "SELECT * FROM cognitive_candidates WHERE owner_id=? AND id=?",
+                (self.owner_id, target["candidate_id"]),
+            ).fetchone()
+            if candidate is None or candidate["kind"] != "procedure" or candidate["state"] != "promoted":
+                raise CognitiveMemoryError("rollback target candidate is no longer active and promoted")
+            snapshot = self.candidate_evaluation_text(dict(candidate))
+            digest = hashlib.sha256(snapshot.encode("utf-8")).hexdigest()
+            if digest != target["candidate_hash"]:
+                raise CognitiveMemoryError("rollback target candidate snapshot has changed")
+            version = int(db.execute(
+                "SELECT COALESCE(MAX(version),0)+1 FROM cognitive_procedure_versions "
+                "WHERE owner_id=? AND procedure_key=?",
+                (self.owner_id, key),
+            ).fetchone()[0])
+            db.execute(
+                "INSERT INTO cognitive_procedure_versions("
+                "owner_id,procedure_key,version,candidate_id,candidate_hash,status,created_at"
+                ") VALUES (?,?,?,?,?,'draft',?)",
+                (self.owner_id, key, version, target["candidate_id"], digest, now),
+            )
+            details = {
+                "procedure_key": key, "version": version,
+                "target_version": target_version,
+                "candidate_id": target["candidate_id"],
+                "reason": reason.strip()[:1000],
+            }
+            self._audit(
+                db, "procedure.rollback.requested", target["candidate_id"], details, now,
+            )
+        return {**details, "status": "draft", "candidate_hash": digest}
 
     def retire_procedure(self, procedure_key: str, *, reason: str) -> dict[str, Any]:
         key = self._validate_procedure_key(procedure_key)
