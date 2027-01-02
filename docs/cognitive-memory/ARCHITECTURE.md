@@ -141,4 +141,4 @@ Procedure candidates may be registered as immutable, owner-scoped version record
 
 The database also enforces one active version per owner/procedure key with a partial unique index, immutable version identity, and legal draft→active→retired transitions. These constraints protect the lifecycle even if a future caller bypasses the current service methods.
 
-Rollback is represented by a new draft version copied from a retained historical candidate snapshot, never by reactivating or mutating a retired version. The new version requires a fresh matching evaluation artifact before it can become active.
+Rollback creates a new draft candidate copied from a retained historical snapshot, then registers a new procedure version. The new candidate must pass normal promotion and the new version requires a fresh matching evaluation artifact before it can become active. Retired history is never reactivated or mutated.
