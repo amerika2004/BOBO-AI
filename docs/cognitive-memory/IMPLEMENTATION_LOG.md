@@ -496,3 +496,4 @@
 - Integrated the pass into the background consolidation cycle after ordinary task/learning capture. It never promotes a candidate.
 - Added tests for insufficient recurrence, idempotence, preserved step order, project isolation and invalid bounds.
 - CI validation is pending for the resulting branch head. No local test run is claimed.
+- Follow-up hardening: strategy candidate IDs now bind the supporting task-ID set as well as workflow/project digest. New supporting tasks produce a new immutable evidence snapshot; added regressions for evidence growth and strict argument types. Corrected Ruff TRY004 findings to use `TypeError` for invalid argument types.
