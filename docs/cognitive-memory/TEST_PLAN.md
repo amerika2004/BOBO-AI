@@ -178,3 +178,12 @@ LongMemEval, LoCoMo, PersonaMem и другие внешние наборы ис
 - Missing reviewer identity and reviewer/evaluator identity aliases are rejected before evaluation.
 - Candidate snapshot mutation between evaluation and promotion invalidates the artifact; cross-owner candidate lookup returns no record.
 - The service has no permissive defaults and does not execute candidate text as code; trusted runner adapters must enforce timeouts and resource bounds.
+
+
+## Automatic procedure extraction regressions
+
+- A completed task with at least two valid completed steps stages one owner/project-scoped `procedure` draft with preserved order and source provenance.
+- Repeated consolidation is idempotent; changed step content produces a distinct candidate snapshot rather than mutating the previous draft.
+- A task with fewer than two valid completed steps does not stage a procedure.
+- Forgetting a task-derived procedure prevents subsequent consolidation from re-importing it through source tombstones.
+- Background extraction never promotes or activates a procedure.
