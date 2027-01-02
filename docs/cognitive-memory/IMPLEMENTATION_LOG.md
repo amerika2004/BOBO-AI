@@ -481,3 +481,11 @@
 - Added `CandidatePromotionRejected` carrying the evaluation result; failed attempts leave candidate state as draft. No HTTP promotion endpoint or permissive default runner was introduced.
 - Added unit coverage for successful three-gate promotion, regression failure, and missing/aliased reviewer identity.
 - Adapter timeout/resource isolation and production wiring remain explicit follow-up work; this service must only receive trusted bounded infrastructure callbacks.
+
+
+## 2027-01-02 — Automatic procedural draft extraction
+
+- Completed multi-step tasks (two or more valid completed instructions) now stage an owner-scoped, project-scoped `procedure` draft with ordered steps and bounded content.
+- Candidate IDs include a content digest so a changed workflow stages a distinct revision rather than colliding with a prior snapshot. Provenance binds the draft to its task and completion episode.
+- No candidate is promoted or activated by background consolidation. Replay, regression and independent-review gates remain unchanged.
+- Added regressions for ordered extraction/idempotent consolidation, single-step exclusion and explicit-forget tombstone propagation preventing re-import.
