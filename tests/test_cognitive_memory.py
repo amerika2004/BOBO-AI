@@ -294,6 +294,40 @@ class CognitiveMemoryTests(unittest.TestCase):
             title=memory.title, content=memory.content, provenance=provenance,
         ))
 
+    def test_legacy_memory_forget_is_owner_scoped(self):
+        other_store = MemoryStore(self.path, owner_id="bob")
+        other_memory = other_store.create_memory(
+            "long_term", "Bob's fact", "Alice must not delete this source.",
+        )
+        self.memory.create_candidate(
+            "cross-owner-memory-reference", kind="semantic_fact",
+            title=other_memory.title, content=other_memory.content,
+            provenance={
+                "source_type": "legacy_memory",
+                "source_id": str(other_memory.id),
+            },
+        )
+        result = self.memory.forget_candidate(
+            "cross-owner-memory-reference", reason="Forget Alice candidate",
+        )
+        self.assertEqual(result["source_records_deleted"], 0)
+        self.assertIsNotNone(other_store.get_memory(other_memory.id))
+
+    def test_invalid_legacy_memory_source_id_blocks_candidate_forget(self):
+        self.memory.create_candidate(
+            "invalid-legacy-memory-reference", kind="semantic_fact",
+            title="Malformed provenance", content="Must remain until source is resolvable.",
+            provenance={"source_type": "legacy_memory", "source_id": "not-an-id"},
+        )
+        with self.assertRaisesRegex(CognitiveMemoryError, "source ID is invalid"):
+            self.memory.forget_candidate(
+                "invalid-legacy-memory-reference", reason="Forget malformed source",
+            )
+        self.assertEqual(
+            self.memory.list_candidates("draft")[0]["id"],
+            "invalid-legacy-memory-reference",
+        )
+
     def test_default_owner_candidate_forget_deletes_unowned_legacy_memory(self):
         store = MemoryStore(self.path)
         memory = store.create_memory(
