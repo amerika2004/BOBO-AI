@@ -142,6 +142,9 @@ LongMemEval, LoCoMo, PersonaMem и другие внешние наборы ис
 - Verify that candidate ID tombstones block reuse after explicit forget.
 - Verify that source identity tombstones block re-import under a different candidate ID.
 - Verify that forgotten episodes cannot be recreated by episode ID or source identity.
+- Verify that forgetting a legacy-memory candidate deletes its owner-matched source row and cascades to legacy memory vectors.
+- Verify that deleting a legacy memory atomically removes every cognitive candidate derived from it, evaluation artifacts, procedure versions, graph links and source tombstones; dependent records or malformed provenance must block deletion.
+- Verify that default-profile NULL ownership and named-owner isolation are both preserved during bidirectional forget propagation.
 - Verify that an uninitialized cognitive store can be queried without creating a SQLite file or schema.
 - Verify that cognitive GET routes use non-initializing store access and that owner scope remains enforced.
 
@@ -150,6 +153,8 @@ LongMemEval, LoCoMo, PersonaMem и другие внешние наборы ис
 
 - Boolean-only independent-review callbacks must fail closed; only a bounded structured decision with rationale and risk list can pass.
 - Evaluation artifact verification must reject malformed top-level fields, malformed replay cases, duplicate case IDs, inconsistent replay hashes and malformed reviewer decisions.
+- Candidate snapshots, replay case count, case IDs, per-case text and aggregate fixture payload must obey strict size bounds; oversized replay output must fail closed without being hashed.
+- Any unexpected reviewer-provider exception must fail closed and must not permit promotion.
 - Cognitive context must JSON-encode recalled records and escape `<`, `>` and `&`; stored content containing newlines or a closing data-boundary marker must remain data and must not alter the prompt boundary.
 - Reviewer identity checks must reject primary-model aliases differing only by case, surrounding whitespace or the `:latest` tag.
 
