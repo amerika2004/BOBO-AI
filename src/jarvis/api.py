@@ -2131,7 +2131,14 @@ def make_handler(
             except ValueError as exc:
                 self._send_invalid(exc)
                 return
-            deleted = self.user_memory.delete_memory(item_id) if is_memory else self.user_memory.delete_task(item_id)
+            try:
+                deleted = (
+                    self.user_memory.delete_memory(item_id)
+                    if is_memory else self.user_memory.delete_task(item_id)
+                )
+            except ValueError as exc:
+                self._send_invalid(exc)
+                return
             if not deleted:
                 self._send_json(404, {"error": "item_not_found"})
                 return
