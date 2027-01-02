@@ -1170,31 +1170,64 @@ class CognitiveMemory:
                 "SELECT * FROM cognitive_candidates WHERE owner_id=? AND id=?",
                 (self.owner_id, target["candidate_id"]),
             ).fetchone()
-            if candidate is None or candidate["kind"] != "procedure" or candidate["state"] != "promoted":
-                raise CognitiveMemoryError("rollback target candidate is no longer active and promoted")
+            if (
+                candidate is None or candidate["kind"] != "procedure"
+                or candidate["state"] not in {"promoted", "superseded"}
+            ):
+                raise CognitiveMemoryError("rollback target candidate is unavailable")
             snapshot = self.candidate_evaluation_text(dict(candidate))
-            digest = hashlib.sha256(snapshot.encode("utf-8")).hexdigest()
-            if digest != target["candidate_hash"]:
+            source_digest = hashlib.sha256(snapshot.encode("utf-8")).hexdigest()
+            if source_digest != target["candidate_hash"]:
                 raise CognitiveMemoryError("rollback target candidate snapshot has changed")
             version = int(db.execute(
                 "SELECT COALESCE(MAX(version),0)+1 FROM cognitive_procedure_versions "
                 "WHERE owner_id=? AND procedure_key=?",
                 (self.owner_id, key),
             ).fetchone()[0])
+            rollback_candidate_id = (
+                "procedure-rollback-" + hashlib.sha256(
+                    f"{self.owner_id}:{key}:{target_version}:{now}".encode("utf-8")
+                ).hexdigest()[:24]
+            )
+            provenance = json.loads(candidate["provenance_json"])
+            provenance.update({
+                "rollback_of_candidate_id": target["candidate_id"],
+                "rollback_of_version": target_version,
+                "rollback_reason": reason.strip()[:1000],
+            })
+            db.execute(
+                "INSERT INTO cognitive_candidates("
+                "id,owner_id,kind,title,content,project,state,provenance_json,"
+                "confidence,validation_json,promoted_at,created_at,updated_at,valid_from,valid_until"
+                ") VALUES (?,?,?,?,?,?,'draft',?,?,NULL,NULL,?,?,?,?)",
+                (
+                    rollback_candidate_id, self.owner_id, candidate["kind"],
+                    candidate["title"], candidate["content"], candidate["project"],
+                    self._json(provenance), candidate["confidence"], now, now,
+                    candidate["valid_from"], candidate["valid_until"],
+                ),
+            )
+            rollback_candidate = db.execute(
+                "SELECT * FROM cognitive_candidates WHERE owner_id=? AND id=?",
+                (self.owner_id, rollback_candidate_id),
+            ).fetchone()
+            rollback_snapshot = self.candidate_evaluation_text(dict(rollback_candidate))
+            digest = hashlib.sha256(rollback_snapshot.encode("utf-8")).hexdigest()
             db.execute(
                 "INSERT INTO cognitive_procedure_versions("
                 "owner_id,procedure_key,version,candidate_id,candidate_hash,status,created_at"
                 ") VALUES (?,?,?,?,?,'draft',?)",
-                (self.owner_id, key, version, target["candidate_id"], digest, now),
+                (self.owner_id, key, version, rollback_candidate_id, digest, now),
             )
             details = {
                 "procedure_key": key, "version": version,
                 "target_version": target_version,
-                "candidate_id": target["candidate_id"],
+                "target_candidate_id": target["candidate_id"],
+                "candidate_id": rollback_candidate_id,
                 "reason": reason.strip()[:1000],
             }
             self._audit(
-                db, "procedure.rollback.requested", target["candidate_id"], details, now,
+                db, "procedure.rollback.requested", rollback_candidate_id, details, now,
             )
         return {**details, "status": "draft", "candidate_hash": digest}
 
