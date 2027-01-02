@@ -599,6 +599,22 @@ class CognitiveMemoryTests(unittest.TestCase):
                     "AND version=1"
                 )
 
+    def test_active_procedure_evaluation_evidence_cannot_be_rewritten(self):
+        self.memory.create_candidate(
+            "procedure-evidence", kind="procedure", title="Evidence guard",
+            content="A procedure with immutable evidence.", provenance={"source": "test"},
+        )
+        artifact = self._artifact(self.memory, "procedure-evidence")
+        self.memory.promote_candidate("procedure-evidence", artifact)
+        self.memory.create_procedure_version("evidence.guard", "procedure-evidence")
+        self.memory.activate_procedure_version("evidence.guard", 1, artifact)
+        with self.assertRaises(sqlite3.IntegrityError):
+            with self.memory._session() as db:
+                db.execute(
+                    "UPDATE cognitive_procedure_versions SET evaluation_artifact_id='forged' "
+                    "WHERE owner_id='alice' AND procedure_key='evidence.guard' AND version=1"
+                )
+
     def test_procedure_key_and_version_validation(self):
         self.memory.create_candidate(
             "procedure-key", kind="procedure", title="Key test",
