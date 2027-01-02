@@ -58,11 +58,11 @@
 1. **Promotion safety:** legacy auto-promotion отключён в рабочей ветке. Независимый replay/regression/critic pipeline ещё не реализован, поэтому drafts остаются drafts.
 2. **Temporal semantics:** cognitive candidates теперь поддерживают timezone-normalized `valid_from`/`valid_until`, а retrieval исключает ещё не вступившие в силу и истёкшие записи. Legacy memory record по-прежнему не имеет temporal validity; supersession/contradiction governance требует расширения.
 3. **Episodic semantics:** tool_actions теперь превращаются в отдельные privacy-minimized episodes с tool name/status/argument-key metadata/summary digest; ordered task steps получают causal `followed_by` links. Raw tool arguments и summary не копируются.
-5. **Procedural memory:** отдельного versioned skill/strategy store не обнаружено.
-6. **Retrieval observability:** нет подтверждённого per-result score breakdown/retrieval trace; текущие веса/порог эвристические.
-7. **Context budget:** бюджет символов, а не tokenizer-aware token budget.
-8. **Governance:** owner filtering есть в основных queries, но все auxiliary tables/background worker и cross-profile paths требуют отдельного security audit.
-9. **Forget propagation:** vector FK cascade покрывает hard delete memory rows; нужно отдельно проверить derived indexes, community copies, caches, audit/history records и explicit forget semantics.
+4. **Procedural memory:** отдельного versioned skill/strategy store не обнаружено.
+5. **Retrieval observability:** нет подтверждённого per-result score breakdown/retrieval trace; текущие веса/порог эвристические.
+6. **Context budget:** бюджет символов, а не tokenizer-aware token budget.
+7. **Governance:** owner filtering есть в основных queries, но все auxiliary tables/background worker и cross-profile paths требуют отдельного security audit.
+8. **Forget propagation:** двустороннее удаление legacy memory и её cognitive candidates теперь owner-scoped и атомарно. Открыты conversation_records, community copies, non-SQLite caches/exports и согласованность archive/update lifecycle.
 
 ## 4. Рекомендуемая стратегия
 
