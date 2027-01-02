@@ -547,6 +547,21 @@ class CognitiveMemoryTests(unittest.TestCase):
         self.assertEqual(result["procedure_versions_deleted"], 1)
         self.assertEqual(self.memory.list_procedure_versions(), [])
 
+    def test_procedure_state_transitions_are_database_enforced(self):
+        self.memory.create_candidate(
+            "procedure-state", kind="procedure", title="State guard",
+            content="A guarded procedure.", provenance={"source": "test"},
+        )
+        self.memory.create_procedure_version("guarded.procedure", "procedure-state")
+        with self.assertRaises(Exception):
+            with self.memory._session() as db:
+                db.execute(
+                    "UPDATE cognitive_procedure_versions SET status='retired',"
+                    "retired_at='2027-01-02T00:00:00+00:00' "
+                    "WHERE owner_id='alice' AND procedure_key='guarded.procedure' "
+                    "AND version=1"
+                )
+
     def test_procedure_key_and_version_validation(self):
         self.memory.create_candidate(
             "procedure-key", kind="procedure", title="Key test",
