@@ -194,3 +194,5 @@ LongMemEval, LoCoMo, PersonaMem и другие внешние наборы ис
 - Three or more tasks with the same normalized ordered steps and project create exactly one draft; repeated runs remain idempotent.
 - Similar workflows in different projects must not combine their evidence.
 - Invalid limits and malformed/incomplete step sequences must fail closed or be excluded; background consolidation must never promote the resulting draft.
+- Verify adding a new supporting task creates a new immutable evidence snapshot instead of conflicting with an existing candidate's provenance.
+- Verify non-integer/bool parameter types raise `TypeError`; numeric values outside allowed bounds raise `ValueError`.
