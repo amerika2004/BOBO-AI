@@ -165,3 +165,5 @@ LongMemEval, LoCoMo, PersonaMem и другие внешние наборы ис
 - Direct SQL attempts to skip procedure lifecycle states must fail with an integrity error; a partial unique index must prevent more than one active version per owner/procedure key.
 
 - Verify rollback stages a new monotonically numbered draft from a retained retired version, refuses an active/missing/changed target, and requires a fresh verified artifact before activation.
+
+- Verify superseding an active procedure candidate retires its active version atomically; verify rollback refuses active/draft targets and rejected/superseded candidates cannot be newly versioned.
