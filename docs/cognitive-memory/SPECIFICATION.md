@@ -236,3 +236,12 @@ Security/operations:
 ## 12. Ограничения и честность
 
 Эта спецификация задаёт цель, а не обещает уровень конкретных коммерческих систем. Слова «флагманский», «sleep learning» и «самообучение» не заменяют измерений. Ни один этап не считается готовым по наличию файла, интерфейса или демонстрации; нужны воспроизводимые проверки.
+
+
+### Procedural version storage contract
+
+- A procedure key is owner-scoped and versions are positive, monotonically increasing integers.
+- Version identity (owner, key, version, candidate ID, candidate snapshot hash, creation time) is immutable.
+- Only a promoted procedure candidate with a matching, unexpired persisted replay/regression/independent-review artifact may become active.
+- Activating a version retires the previous active version in the same transaction; retiring the active version requires a reason and creates an audit event.
+- Explicit forget propagates to all version records and associated evaluation artifacts for the candidate.
