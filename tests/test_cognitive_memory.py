@@ -461,7 +461,7 @@ class CognitiveMemoryTests(unittest.TestCase):
                 content="Different content", provenance={"source": "test"},
             )
 
-    def test_schema_upgrades_v1_to_v7_idempotently(self):
+    def test_schema_upgrades_v1_to_v8_idempotently(self):
         with self.memory._session() as db:
             db.execute("DROP TRIGGER trg_cognitive_links_validate_insert")
             db.execute("DELETE FROM cognitive_schema WHERE version >= 2")
@@ -477,7 +477,7 @@ class CognitiveMemoryTests(unittest.TestCase):
                 "SELECT 1 FROM sqlite_master WHERE type='trigger' "
                 "AND name='trg_cognitive_links_validate_insert'"
             ).fetchone()
-        self.assertEqual(versions, [1, 2, 3, 4, 5, 6, 7])
+        self.assertEqual(versions, [1, 2, 3, 4, 5, 6, 7, 8])
         self.assertIsNotNone(trigger)
 
     def test_schema_initialization_is_idempotent(self):
@@ -486,6 +486,79 @@ class CognitiveMemoryTests(unittest.TestCase):
             versions = db.execute("SELECT version FROM cognitive_schema").fetchall()
         self.assertEqual([row[0] for row in versions], [1, 2, 3, 4, 5, 6, 7])
 
+
+    def test_procedure_versions_require_promoted_candidate_and_verified_artifact(self):
+        self.memory.create_candidate(
+            "procedure-v1", kind="procedure", title="Deploy service",
+            content="Deploy the service using the approved release process.",
+            provenance={"source": "test"},
+        )
+        version = self.memory.create_procedure_version("release.deploy", "procedure-v1")
+        self.assertEqual(version["version"], 1)
+        self.assertEqual(version["status"], "draft")
+        with self.assertRaises(CognitiveMemoryError):
+            self.memory.activate_procedure_version(
+                "release.deploy", 1, "missing-artifact",
+            )
+        artifact = self._artifact(self.memory, "procedure-v1")
+        self.memory.promote_candidate("procedure-v1", artifact)
+        active = self.memory.activate_procedure_version(
+            "release.deploy", 1, artifact,
+        )
+        self.assertEqual(active["status"], "active")
+        listed = self.memory.list_procedure_versions("release.deploy", active_only=True)
+        self.assertEqual([item["version"] for item in listed], [1])
+        self.assertTrue(self.memory.verify_audit_chain())
+
+    def test_procedure_activation_retires_previous_version_atomically(self):
+        for candidate_id, text in (
+            ("procedure-old", "Use deployment method A."),
+            ("procedure-new", "Use deployment method B after validation."),
+        ):
+            self.memory.create_candidate(
+                candidate_id, kind="procedure", title="Deployment",
+                content=text, provenance={"source": "test"},
+            )
+        old_artifact = self._artifact(self.memory, "procedure-old")
+        self.memory.promote_candidate("procedure-old", old_artifact)
+        self.memory.create_procedure_version("release.deploy", "procedure-old")
+        self.memory.activate_procedure_version("release.deploy", 1, old_artifact)
+        new_artifact = self._artifact(self.memory, "procedure-new")
+        self.memory.promote_candidate("procedure-new", new_artifact)
+        self.memory.create_procedure_version("release.deploy", "procedure-new")
+        self.memory.activate_procedure_version("release.deploy", 2, new_artifact)
+        versions = self.memory.list_procedure_versions("release.deploy")
+        self.assertEqual(
+            [(item["version"], item["status"]) for item in versions],
+            [(2, "active"), (1, "retired")],
+        )
+
+    def test_procedure_version_identity_is_owner_scoped_and_forget_propagates(self):
+        self.memory.create_candidate(
+            "procedure-private", kind="procedure", title="Private procedure",
+            content="Private deployment procedure.", provenance={"source": "test"},
+        )
+        self.memory.create_procedure_version("private.deploy", "procedure-private")
+        other = CognitiveMemory(self.path, owner_id="bob")
+        self.assertEqual(other.list_procedure_versions(), [])
+        result = self.memory.forget_candidate(
+            "procedure-private", reason="Forget procedure",
+        )
+        self.assertEqual(result["procedure_versions_deleted"], 1)
+        self.assertEqual(self.memory.list_procedure_versions(), [])
+
+    def test_procedure_key_and_version_validation(self):
+        self.memory.create_candidate(
+            "procedure-key", kind="procedure", title="Key test",
+            content="Safe procedure.", provenance={"source": "test"},
+        )
+        with self.assertRaises(CognitiveMemoryError):
+            self.memory.create_procedure_version("../unsafe", "procedure-key")
+        self.memory.create_procedure_version("safe.procedure", "procedure-key")
+        with self.assertRaises(CognitiveMemoryError):
+            self.memory.activate_procedure_version(
+                "safe.procedure", True, "artifact",
+            )
 
     def test_project_scope_includes_global_and_matching_candidates_only(self):
         candidates = (
