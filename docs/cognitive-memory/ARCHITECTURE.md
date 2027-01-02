@@ -69,7 +69,7 @@
 
 - Сначала сохранять SQLite как локальный источник истины; не вводить Postgres/Qdrant без измеренного bottleneck.
 - Не дублировать project index и personal memory: это разные домены с разными scope и политиками.
-- Все новые схемы версионировать; миграции должны быть идемпотентны и проверяться на legacy fixtures. Cognitive schema v7 использует последовательные записи `cognitive_schema` и upgrade path v1→v2→v3→v4→v5→v6→v7; v2 добавляет DB trigger для candidate links, v3 — temporal validity (`valid_from`/`valid_until`), v4 — project scope, v5 — owner-scoped causal/temporal episode links, v6 — owner/model/fingerprint-scoped candidate vector cache с delete propagation, v7 — hashed tombstones для explicit forget propagation.
+- Все новые схемы версионировать; миграции должны быть идемпотентны и проверяться на legacy fixtures. Cognitive schema v8 использует последовательные записи `cognitive_schema` и upgrade path v1→v2→v3→v4→v5→v6→v7; v2 добавляет DB trigger для candidate links, v3 — temporal validity (`valid_from`/`valid_until`), v4 — project scope, v5 — owner-scoped causal/temporal episode links, v6 — owner/model/fingerprint-scoped candidate vector cache с delete propagation, v7 — hashed tombstones для explicit forget propagation.
 - Все retrieval-запросы должны принимать явный scope, а не полагаться на фильтрацию только в UI.
 - Разделить scoring и hard authorization filters. Высокий similarity не может вернуть запрещённую запись.
 - Процедурные записи хранить отдельно от фактов и требовать promotion gate.
@@ -133,3 +133,8 @@ The internal evaluation path is:
 6. Promotion verifies the artifact digest, owner, candidate ID, full snapshot hash, expiry and all pass flags inside the same SQLite transaction as the validated/promoted state transition.
 
 Evaluation artifact rows reject UPDATE at the database layer. The reviewer rationale and bounded risk list are included in the canonical artifact digest; any material risk blocks the independent-review gate. Cognitive retrieval uses an FTS5 index maintained by insert/update/delete triggers, with owner and lifecycle filters applied in SQL before results are ranked; explicit forgetting removes the FTS row in the same SQLite transaction. Explicit candidate forgetting deletes associated evaluation artifacts. The HTTP API does not expose promotion or evaluation triggering. Injected replay/regression callbacks remain trusted internal adapters; a separate model name alone is not proof of true model independence, so production reviewer isolation and regression orchestration remain open acceptance gates.
+
+
+### Procedural version lifecycle (schema v8)
+
+Procedure candidates may be registered as immutable, owner-scoped version records. A procedure key has monotonically increasing integer versions. Records bind a candidate snapshot hash and, on activation, a verified evaluation artifact. Only promoted procedure candidates can activate; activation retires the previous active version atomically. Retired versions remain available for audit/history. Candidate forget removes associated procedure-version records and evaluation artifacts. This lifecycle does not yet generate procedures automatically or expose management endpoints.
