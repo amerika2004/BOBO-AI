@@ -609,6 +609,15 @@ class CognitiveMemoryTests(unittest.TestCase):
         self.assertEqual(result["procedure_versions_deleted"], 1)
         self.assertEqual(self.memory.list_procedure_versions(), [])
 
+    def test_procedure_candidate_cannot_be_registered_twice_for_same_key(self):
+        self.memory.create_candidate(
+            "procedure-duplicate", kind="procedure", title="Duplicate guard",
+            content="One candidate, one initial version.", provenance={"source": "test"},
+        )
+        self.memory.create_procedure_version("duplicate.guard", "procedure-duplicate")
+        with self.assertRaises(CognitiveMemoryError):
+            self.memory.create_procedure_version("duplicate.guard", "procedure-duplicate")
+
     def test_procedure_state_transitions_are_database_enforced(self):
         self.memory.create_candidate(
             "procedure-state", kind="procedure", title="State guard",
