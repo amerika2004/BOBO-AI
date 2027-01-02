@@ -691,7 +691,16 @@ class CognitiveMemory:
                 raise CognitiveMemoryError("cannot invalidate task because candidate provenance is invalid") from exc
             if not isinstance(provenance, dict):
                 raise CognitiveMemoryError("cannot invalidate task because candidate provenance is invalid")
-            if provenance.get("source_type") == "task_procedure" and str(provenance.get("source_id")) == task_id:
+            source_type = provenance.get("source_type")
+            source_matches = (
+                source_type == "task_procedure"
+                and str(provenance.get("source_id")) == task_id
+            ) or (
+                source_type == "repeated_task_strategy"
+                and isinstance(provenance.get("task_ids"), list)
+                and task_id in provenance["task_ids"]
+            )
+            if source_matches:
                 candidate_ids.append(row["id"])
         for candidate_id in candidate_ids:
             connection.execute(
@@ -708,6 +717,11 @@ class CognitiveMemory:
                 "UPDATE cognitive_procedure_versions SET status='retired',retired_at=? "
                 "WHERE owner_id=? AND candidate_id=? AND status='active'",
                 (now, self.owner_id, candidate_id),
+            )
+            connection.execute(
+                "DELETE FROM cognitive_procedure_versions WHERE owner_id=? "
+                "AND candidate_id=? AND status='draft'",
+                (self.owner_id, candidate_id),
             )
         episode_rows = connection.execute(
             "SELECT id,provenance_json FROM cognitive_episodes WHERE owner_id=? AND task_id=?",
