@@ -1454,8 +1454,10 @@ class CognitiveMemory:
             if provenance.get("source_type") == "legacy_memory":
                 source_id = provenance.get("source_id")
                 try:
-                    if isinstance(source_id, bool):
-                        raise TypeError("boolean memory ID")
+                    if isinstance(source_id, bool) or not isinstance(source_id, (str, int)):
+                        raise TypeError("memory ID must be an integer or digit string")
+                    if isinstance(source_id, str) and not source_id.strip().isdecimal():
+                        raise ValueError("memory ID string must contain only digits")
                     memory_id = int(source_id)
                     if memory_id < 1:
                         raise ValueError("memory ID must be positive")
