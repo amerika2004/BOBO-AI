@@ -488,4 +488,11 @@
 - Completed multi-step tasks (two or more valid completed instructions) now stage an owner-scoped, project-scoped `procedure` draft with ordered steps and bounded content.
 - Candidate IDs include a content digest so a changed workflow stages a distinct revision rather than colliding with a prior snapshot. Provenance binds the draft to its task and completion episode.
 - No candidate is promoted or activated by background consolidation. Replay, regression and independent-review gates remain unchanged.
-- Added regressions for ordered extraction/idempotent consolidation, single-step exclusion and explicit-forget tombstone propagation preventing re-import.
+- Added regressions for ordered extraction/idempotent consolidation, single-step exclusion and explicit-forget tombstone propagation preventing re-import. 
+
+## 2027-01-02 — Repeated successful strategy discovery
+
+- Added `memory/strategy_consolidation.py`: groups completed task workflows by exact normalized ordered step sequence and project; requires at least three distinct task IDs by default; records task/episode provenance and stages a stable owner-scoped procedure draft.
+- Integrated the pass into the background consolidation cycle after ordinary task/learning capture. It never promotes a candidate.
+- Added tests for insufficient recurrence, idempotence, preserved step order, project isolation and invalid bounds.
+- CI validation is pending for the resulting branch head. No local test run is claimed.
