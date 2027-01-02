@@ -352,3 +352,100 @@ class ReplayEvaluationPipeline:
                 and not payload["reviewer_decision"]["risks"]
             )
         )
+
+
+@dataclass(frozen=True, slots=True)
+class CandidatePromotionResult:
+    """Immutable outcome of one fully gated candidate promotion attempt."""
+
+    evaluation: EvaluationResult
+    promotion: dict[str, str]
+
+
+class CandidatePromotionRejected(RuntimeError):
+    """Evaluation completed but one or more promotion gates failed."""
+
+    def __init__(self, result: EvaluationResult) -> None:
+        self.result = result
+        failed = [
+            name for name, passed in (
+                ("replay", result.replay_passed),
+                ("regression", result.regression_passed),
+                ("independent_review", result.independent_review_passed),
+            ) if not passed
+        ]
+        super().__init__("candidate promotion rejected: " + ", ".join(failed))
+
+
+class CandidatePromotionService:
+    """Run trusted bounded gates and atomically promote an unchanged draft.
+
+    Replay and regression callbacks are infrastructure adapters, not model
+    generated code. They must enforce their own execution/time/resource limits.
+    The service deliberately has no permissive defaults and never auto-accepts
+    a candidate when an adapter is missing or malformed.
+    """
+
+    def __init__(
+        self,
+        memory: object,
+        *,
+        replay: Callable[[str, str], str],
+        regression: Callable[[], bool],
+        reviewer: Callable[[str, tuple[dict[str, object], ...]], bool | dict[str, object]],
+        evaluator_version: str = "trusted-replay-v1",
+        ttl_seconds: int = 3600,
+    ) -> None:
+        if not callable(replay) or not callable(regression) or not callable(reviewer):
+            raise ValueError("trusted replay, regression and reviewer adapters are required")
+        if not isinstance(evaluator_version, str) or not evaluator_version.strip():
+            raise ValueError("evaluator_version is required")
+        if (not isinstance(ttl_seconds, int) or isinstance(ttl_seconds, bool)
+                or not 1 <= ttl_seconds <= 604800):
+            raise ValueError("ttl_seconds must be between 1 and 604800")
+        reviewer_id = getattr(reviewer, "reviewer_id", None)
+        if not isinstance(reviewer_id, str) or not reviewer_id.strip():
+            raise ValueError("reviewer adapter must expose a distinct reviewer_id")
+        if reviewer_id.strip().casefold() == evaluator_version.strip().casefold():
+            raise ValueError("reviewer and evaluator identities must be distinct")
+        if not all(hasattr(memory, name) for name in (
+            "path", "owner_id", "get_candidate", "candidate_evaluation_text", "promote_candidate",
+        )):
+            raise ValueError("a cognitive memory store is required")
+        self.memory = memory
+        self.replay = replay
+        self.regression = regression
+        self.reviewer = reviewer
+        self.reviewer_id = reviewer_id.strip()
+        self.evaluator_version = evaluator_version.strip()
+        self.ttl_seconds = ttl_seconds
+
+    def promote(self, candidate_id: str, cases: Sequence[ReplayCase]) -> CandidatePromotionResult:
+        """Evaluate a current draft and promote only its exact unchanged snapshot."""
+        if not isinstance(candidate_id, str) or not candidate_id.strip():
+            raise ValueError("candidate_id is required")
+        candidate = self.memory.get_candidate(candidate_id.strip())
+        if candidate is None or candidate.get("state") != "draft":
+            raise ValueError("only an owned draft candidate can be evaluated for promotion")
+        snapshot = self.memory.candidate_evaluation_text(candidate)
+        pipeline = ReplayEvaluationPipeline(
+            self.memory.path,
+            owner_id=self.memory.owner_id,
+            evaluator_version=self.evaluator_version,
+        )
+        evaluation = pipeline.evaluate(
+            candidate_id.strip(), snapshot, cases,
+            replay=self.replay,
+            regression=self.regression,
+            independent_review=self.reviewer,
+            reviewer_id=self.reviewer_id,
+            ttl_seconds=self.ttl_seconds,
+        )
+        if not (
+            evaluation.replay_passed
+            and evaluation.regression_passed
+            and evaluation.independent_review_passed
+        ):
+            raise CandidatePromotionRejected(evaluation)
+        promotion = self.memory.promote_candidate(candidate_id.strip(), evaluation.artifact_id)
+        return CandidatePromotionResult(evaluation=evaluation, promotion=promotion)
