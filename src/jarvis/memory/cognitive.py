@@ -1276,7 +1276,7 @@ class CognitiveMemory:
         return {"id": candidate_id, "state": "rejected"}
 
     def supersede_candidate(self, candidate_id: str, superseded_id: str, *,
-                            reason: str) -> dict[str, str]:
+                            reason: str) -> dict[str, Any]:
         if not isinstance(candidate_id, str) or not candidate_id.strip():
             raise CognitiveMemoryError("replacement candidate id is required")
         if not isinstance(superseded_id, str) or not superseded_id.strip():
