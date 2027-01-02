@@ -1455,7 +1455,7 @@ class CognitiveMemory:
                 source_id = provenance.get("source_id")
                 try:
                     if isinstance(source_id, bool):
-                        raise ValueError("boolean memory ID")
+                        raise TypeError("boolean memory ID")
                     memory_id = int(source_id)
                     if memory_id < 1:
                         raise ValueError("memory ID must be positive")
