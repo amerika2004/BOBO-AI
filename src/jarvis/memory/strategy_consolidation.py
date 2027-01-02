@@ -101,11 +101,11 @@ def consolidate_repeated_strategies(
         if len(evidence["task_ids"]) < minimum_tasks:
             continue
         sequence_digest = hashlib.sha256(
-            "\\0".join(normalized).encode()
+            "\0".join(normalized).encode()
         ).hexdigest()
         project_key = project or "global"
         evidence_digest = hashlib.sha256(
-            "\\0".join(sorted(evidence["task_ids"])).encode()
+            "\0".join(sorted(evidence["task_ids"])).encode()
         ).hexdigest()
         candidate_id = "strategy:" + hashlib.sha256(
             f"{cognitive.owner_id}:{project_key}:{sequence_digest}:{evidence_digest}".encode()
@@ -117,7 +117,7 @@ def consolidate_repeated_strategies(
             candidate_id,
             kind="procedure",
             title="Repeated successful workflow strategy",
-            content="\\n".join(
+            content="\n".join(
                 f"{index}. {instruction}"
                 for index, instruction in enumerate(normalized, start=1)
             ),
