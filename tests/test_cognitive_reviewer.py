@@ -101,6 +101,10 @@ class IndependentReviewerTests(unittest.TestCase):
         unavailable = OllamaCandidateReviewer(FakeRouter(error=RuntimeError("offline")))
         self.assertFalse(unavailable("candidate", ({"passed": True},)))
 
+    def test_unexpected_provider_exception_fails_closed(self):
+        reviewer = OllamaCandidateReviewer(FakeRouter(error=TypeError("provider failure")))
+        self.assertFalse(reviewer("candidate", ({"passed": True},)))
+
     def test_input_limits_fail_closed(self):
         reviewer = OllamaCandidateReviewer(FakeRouter(), max_candidate_chars=256)
         self.assertFalse(reviewer("x" * 257, ({"passed": True},)))
