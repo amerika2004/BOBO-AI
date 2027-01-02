@@ -434,3 +434,10 @@
 - Cognitive read APIs construct the store with `initialize=False`; list/retrieval methods return empty results when the cognitive schema has not yet been initialized. A GET request therefore does not create or migrate the cognitive database.
 - Added regression tests for source-ID tombstones, candidate-ID tombstones and read-only behavior against a nonexistent cognitive database.
 - GitHub Actions was not observed for the latest commits at the time of this update; no current-head CI pass is claimed.
+
+## 2027-01-02 — Strict evaluation evidence
+
+- Independent reviewer callbacks must return a bounded structured decision (`approved`, `rationale`, `risks`). Bare booleans fail closed and cannot create passing review evidence.
+- Artifact verification now validates the exact top-level payload schema, replay-case structure and hash shapes, replay outcome consistency, reviewer-decision structure and stored gate values in addition to owner/candidate binding, expiry and digest.
+- Updated evaluation fixtures to use structured decisions and added a regression test proving that a boolean reviewer result is rejected.
+- This hardens the persisted evidence boundary; it does not create a production evaluator orchestrator or enable HTTP promotion.
