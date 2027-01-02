@@ -36,7 +36,11 @@ class ReplayEvaluationTests(unittest.TestCase):
             [ReplayCase("case-1", "input", f"{candidate_text}:input")],
             replay=replay,
             regression=lambda: regression_result,
-            independent_review=lambda candidate, outcomes: review_result,
+            independent_review=lambda candidate, outcomes: {
+                "approved": review_result,
+                "rationale": "Test reviewer decision.",
+                "risks": [],
+            },
             reviewer_id="critic-v1",
         )
         return result, observed
@@ -79,7 +83,11 @@ class ReplayEvaluationTests(unittest.TestCase):
                         expected if expected is not None else f"{candidate}:{value}"
                     ),
                     regression=lambda result=regression_result: result,
-                    independent_review=lambda candidate, outcomes, result=review_result: result,
+                    independent_review=lambda candidate, outcomes, result=review_result: {
+                        "approved": result,
+                        "rationale": "Test reviewer decision.",
+                        "risks": [],
+                    },
                     reviewer_id="critic-v1",
                 )
                 self.assertFalse(
@@ -186,6 +194,23 @@ class ReplayEvaluationTests(unittest.TestCase):
                 reviewer_id="runner-v1",
             )
 
+
+    def test_boolean_reviewer_decision_fails_closed(self):
+        result = self.pipeline.evaluate(
+            "boolean-review",
+            "candidate",
+            [ReplayCase("case", "input", "expected")],
+            replay=lambda candidate, value: "expected",
+            regression=lambda: True,
+            independent_review=lambda candidate, outcomes: True,
+            reviewer_id="critic-v2",
+        )
+        self.assertFalse(result.independent_review_passed)
+        self.assertTrue(self.pipeline.verify(
+            result.artifact_id,
+            candidate_id="boolean-review",
+            candidate_text="candidate",
+        ))
 
     def test_structured_reviewer_decision_is_persisted_and_verified(self):
         result = self.pipeline.evaluate(
