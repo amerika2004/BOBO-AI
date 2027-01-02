@@ -221,10 +221,28 @@ class CognitiveMemory:
                     activated_at TEXT,
                     retired_at TEXT,
                     PRIMARY KEY(owner_id,procedure_key,version),
-                    UNIQUE(owner_id,candidate_id)
+                    UNIQUE(owner_id,candidate_id),
+                    CHECK (
+                        (status='draft' AND evaluation_artifact_id IS NULL
+                            AND activated_at IS NULL AND retired_at IS NULL)
+                        OR (status='active' AND evaluation_artifact_id IS NOT NULL
+                            AND activated_at IS NOT NULL AND retired_at IS NULL)
+                        OR (status='retired' AND retired_at IS NOT NULL)
+                    )
                 );
                 CREATE INDEX IF NOT EXISTS idx_cognitive_procedure_active
                     ON cognitive_procedure_versions(owner_id,status,procedure_key,version);
+                CREATE UNIQUE INDEX IF NOT EXISTS idx_cognitive_one_active_procedure
+                    ON cognitive_procedure_versions(owner_id,procedure_key) WHERE status='active';
+                CREATE TRIGGER IF NOT EXISTS trg_cognitive_procedure_status_transition
+                BEFORE UPDATE OF status ON cognitive_procedure_versions
+                WHEN NOT (
+                    (OLD.status='draft' AND NEW.status='active')
+                    OR (OLD.status='active' AND NEW.status='retired')
+                )
+                BEGIN
+                    SELECT RAISE(ABORT, 'invalid procedure version state transition');
+                END;
                 CREATE TRIGGER IF NOT EXISTS trg_cognitive_procedure_identity_immutable
                 BEFORE UPDATE OF owner_id,procedure_key,version,candidate_id,candidate_hash,created_at
                 ON cognitive_procedure_versions
@@ -386,6 +404,22 @@ class CognitiveMemory:
                     (7, now),
                 )
             if current < 8:
+                db.execute(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS idx_cognitive_one_active_procedure "
+                    "ON cognitive_procedure_versions(owner_id,procedure_key) "
+                    "WHERE status='active'"
+                )
+                db.execute("""
+                    CREATE TRIGGER IF NOT EXISTS trg_cognitive_procedure_status_transition
+                    BEFORE UPDATE OF status ON cognitive_procedure_versions
+                    WHEN NOT (
+                        (OLD.status='draft' AND NEW.status='active')
+                        OR (OLD.status='active' AND NEW.status='retired')
+                    )
+                    BEGIN
+                        SELECT RAISE(ABORT, 'invalid procedure version state transition');
+                    END
+                """)
                 db.execute(
                     "INSERT INTO cognitive_schema(version, applied_at) VALUES (?, ?)",
                     (8, now),
