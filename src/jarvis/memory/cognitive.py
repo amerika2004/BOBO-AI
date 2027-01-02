@@ -1108,7 +1108,7 @@ class CognitiveMemory:
         with self._session() as db:
             db.execute("BEGIN IMMEDIATE")
             row = db.execute(
-                "SELECT v.*,c.state,c.kind,c.title,c.content,c.project,c.provenance_json,"
+                "SELECT v.*,c.id AS id,c.state,c.kind,c.title,c.content,c.project,c.provenance_json,"
                 "c.confidence,c.valid_from,c.valid_until FROM cognitive_procedure_versions v "
                 "JOIN cognitive_candidates c ON c.id=v.candidate_id AND c.owner_id=v.owner_id "
                 "WHERE v.owner_id=? AND v.procedure_key=? AND v.version=?",
