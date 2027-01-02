@@ -16,7 +16,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-SCHEMA_VERSION = 7
+SCHEMA_VERSION = 8
 CANDIDATE_STATES = {"draft", "validated", "promoted", "rejected", "superseded"}
 CANDIDATE_KINDS = {"semantic_fact", "preference", "constraint", "procedure"}
 
@@ -209,6 +209,28 @@ class CognitiveMemory:
                     created_at TEXT NOT NULL,
                     PRIMARY KEY(owner_id,record_type,fingerprint)
                 );
+                CREATE TABLE IF NOT EXISTS cognitive_procedure_versions (
+                    owner_id TEXT NOT NULL,
+                    procedure_key TEXT NOT NULL,
+                    version INTEGER NOT NULL CHECK(version > 0),
+                    candidate_id TEXT NOT NULL,
+                    candidate_hash TEXT NOT NULL,
+                    evaluation_artifact_id TEXT,
+                    status TEXT NOT NULL CHECK(status IN ('draft','active','retired')),
+                    created_at TEXT NOT NULL,
+                    activated_at TEXT,
+                    retired_at TEXT,
+                    PRIMARY KEY(owner_id,procedure_key,version),
+                    UNIQUE(owner_id,candidate_id)
+                );
+                CREATE INDEX IF NOT EXISTS idx_cognitive_procedure_active
+                    ON cognitive_procedure_versions(owner_id,status,procedure_key,version);
+                CREATE TRIGGER IF NOT EXISTS trg_cognitive_procedure_identity_immutable
+                BEFORE UPDATE OF owner_id,procedure_key,version,candidate_id,candidate_hash,created_at
+                ON cognitive_procedure_versions
+                BEGIN
+                    SELECT RAISE(ABORT, 'procedure version identity is immutable');
+                END;
                 CREATE TABLE IF NOT EXISTS cognitive_audit (
                     sequence INTEGER PRIMARY KEY AUTOINCREMENT,
                     owner_id TEXT NOT NULL,
@@ -362,6 +384,11 @@ class CognitiveMemory:
                 db.execute(
                     "INSERT INTO cognitive_schema(version, applied_at) VALUES (?, ?)",
                     (7, now),
+                )
+            if current < 8:
+                db.execute(
+                    "INSERT INTO cognitive_schema(version, applied_at) VALUES (?, ?)",
+                    (8, now),
                 )
             self._initialize_fts(db)
 
@@ -932,6 +959,165 @@ class CognitiveMemory:
             )
             self._audit(db, "candidate.promoted", candidate_id, validation, now)
         return {"id": candidate_id, "state": "promoted"}
+
+    @staticmethod
+    def _validate_procedure_key(procedure_key: str) -> str:
+        if not isinstance(procedure_key, str):
+            raise CognitiveMemoryError("procedure key must be a string")
+        normalized = procedure_key.strip()
+        if not normalized or len(normalized) > 160:
+            raise CognitiveMemoryError("procedure key must contain 1 to 160 characters")
+        if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9._:/-]*", normalized):
+            raise CognitiveMemoryError("procedure key contains unsupported characters")
+        return normalized
+
+    def create_procedure_version(
+        self, procedure_key: str, candidate_id: str,
+    ) -> dict[str, Any]:
+        """Register an immutable draft version for an owned procedure candidate."""
+        key = self._validate_procedure_key(procedure_key)
+        if not isinstance(candidate_id, str) or not candidate_id.strip():
+            raise CognitiveMemoryError("candidate id is required")
+        now = self._now()
+        with self._session() as db:
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute(
+                "SELECT * FROM cognitive_candidates WHERE id=? AND owner_id=?",
+                (candidate_id, self.owner_id),
+            ).fetchone()
+            if row is None or row["kind"] != "procedure":
+                raise CognitiveMemoryError("an owned procedure candidate is required")
+            exists = db.execute(
+                "SELECT 1 FROM cognitive_procedure_versions "
+                "WHERE owner_id=? AND candidate_id=?",
+                (self.owner_id, candidate_id),
+            ).fetchone()
+            if exists:
+                raise CognitiveMemoryError("candidate already has a procedure version")
+            version = int(db.execute(
+                "SELECT COALESCE(MAX(version),0)+1 FROM cognitive_procedure_versions "
+                "WHERE owner_id=? AND procedure_key=?",
+                (self.owner_id, key),
+            ).fetchone()[0])
+            snapshot = self.candidate_evaluation_text(dict(row))
+            candidate_hash = hashlib.sha256(snapshot.encode("utf-8")).hexdigest()
+            db.execute(
+                "INSERT INTO cognitive_procedure_versions("
+                "owner_id,procedure_key,version,candidate_id,candidate_hash,status,created_at"
+                ") VALUES (?,?,?,?,?,'draft',?)",
+                (self.owner_id, key, version, candidate_id, candidate_hash, now),
+            )
+            details = {"procedure_key": key, "version": version, "candidate_id": candidate_id}
+            self._audit(db, "procedure.version.created", candidate_id, details, now)
+        return {**details, "status": "draft", "candidate_hash": candidate_hash}
+
+    def activate_procedure_version(
+        self, procedure_key: str, version: int, artifact_id: str,
+    ) -> dict[str, Any]:
+        """Atomically activate a promoted procedure version with matching evaluation evidence."""
+        key = self._validate_procedure_key(procedure_key)
+        if not isinstance(version, int) or isinstance(version, bool) or version < 1:
+            raise CognitiveMemoryError("procedure version must be a positive integer")
+        if not isinstance(artifact_id, str) or not artifact_id.strip():
+            raise CognitiveMemoryError("evaluation artifact id is required")
+        from jarvis.memory.evaluation import ReplayEvaluationPipeline
+
+        pipeline = ReplayEvaluationPipeline(self.path, owner_id=self.owner_id)
+        now = self._now()
+        with self._session() as db:
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute(
+                "SELECT v.*,c.state,c.kind,c.title,c.content,c.project,c.provenance_json,"
+                "c.confidence,c.valid_from,c.valid_until FROM cognitive_procedure_versions v "
+                "JOIN cognitive_candidates c ON c.id=v.candidate_id AND c.owner_id=v.owner_id "
+                "WHERE v.owner_id=? AND v.procedure_key=? AND v.version=?",
+                (self.owner_id, key, version),
+            ).fetchone()
+            if row is None:
+                raise CognitiveMemoryError("procedure version not found")
+            if row["status"] != "draft" or row["state"] != "promoted" or row["kind"] != "procedure":
+                raise CognitiveMemoryError("only a draft version of a promoted procedure can activate")
+            candidate = dict(row)
+            snapshot = self.candidate_evaluation_text(candidate)
+            digest = hashlib.sha256(snapshot.encode("utf-8")).hexdigest()
+            if digest != row["candidate_hash"] or not pipeline.verify(
+                artifact_id, candidate_id=row["candidate_id"], candidate_text=snapshot,
+            ):
+                raise CognitiveMemoryError("procedure activation requires matching verified evaluation")
+            db.execute(
+                "UPDATE cognitive_procedure_versions SET status='retired',retired_at=? "
+                "WHERE owner_id=? AND procedure_key=? AND status='active'",
+                (now, self.owner_id, key),
+            )
+            cursor = db.execute(
+                "UPDATE cognitive_procedure_versions SET status='active',"
+                "evaluation_artifact_id=?,activated_at=? WHERE owner_id=? "
+                "AND procedure_key=? AND version=? AND status='draft'",
+                (artifact_id, now, self.owner_id, key, version),
+            )
+            if cursor.rowcount != 1:
+                raise CognitiveMemoryError("procedure version activation lost its state race")
+            details = {
+                "procedure_key": key, "version": version,
+                "candidate_id": row["candidate_id"], "artifact_id": artifact_id,
+            }
+            self._audit(db, "procedure.version.activated", row["candidate_id"], details, now)
+        return {**details, "status": "active"}
+
+    def retire_procedure(self, procedure_key: str, *, reason: str) -> dict[str, Any]:
+        key = self._validate_procedure_key(procedure_key)
+        if not isinstance(reason, str) or not reason.strip():
+            raise CognitiveMemoryError("a retirement reason is required")
+        now = self._now()
+        with self._session() as db:
+            db.execute("BEGIN IMMEDIATE")
+            cursor = db.execute(
+                "UPDATE cognitive_procedure_versions SET status='retired',retired_at=? "
+                "WHERE owner_id=? AND procedure_key=? AND status='active'",
+                (now, self.owner_id, key),
+            )
+            if cursor.rowcount != 1:
+                raise CognitiveMemoryError("no active owned procedure version exists")
+            row = db.execute(
+                "SELECT version,candidate_id FROM cognitive_procedure_versions "
+                "WHERE owner_id=? AND procedure_key=? AND status='retired' "
+                "ORDER BY retired_at DESC,version DESC LIMIT 1",
+                (self.owner_id, key),
+            ).fetchone()
+            details = {
+                "procedure_key": key, "version": row["version"],
+                "candidate_id": row["candidate_id"], "reason": reason.strip()[:1000],
+            }
+            self._audit(db, "procedure.version.retired", row["candidate_id"], details, now)
+        return {**details, "status": "retired"}
+
+    def list_procedure_versions(
+        self, procedure_key: str | None = None, *, active_only: bool = False,
+        limit: int = 100,
+    ) -> list[dict[str, Any]]:
+        if not 1 <= limit <= 500:
+            raise CognitiveMemoryError("limit must be between 1 and 500")
+        if procedure_key is not None:
+            procedure_key = self._validate_procedure_key(procedure_key)
+        if not self._schema_available:
+            return []
+        clauses = ["owner_id=?"]
+        params: list[Any] = [self.owner_id]
+        if procedure_key is not None:
+            clauses.append("procedure_key=?")
+            params.append(procedure_key)
+        if active_only:
+            clauses.append("status='active'")
+        params.append(limit)
+        with self._session() as db:
+            rows = db.execute(
+                "SELECT procedure_key,version,candidate_id,candidate_hash,"
+                "evaluation_artifact_id,status,created_at,activated_at,retired_at "
+                "FROM cognitive_procedure_versions WHERE " + " AND ".join(clauses) +
+                " ORDER BY procedure_key,version DESC LIMIT ?",
+                params,
+            ).fetchall()
+        return [dict(row) for row in rows]
 
     def reject_candidate(self, candidate_id: str, reason: str) -> dict[str, str]:
         if not isinstance(candidate_id, str) or not candidate_id.strip():
