@@ -30,6 +30,94 @@ class CognitiveMemoryTests(unittest.TestCase):
             self.assertEqual(memory.list_episode_links("missing"), [])
             self.assertFalse(path.exists())
 
+    def test_candidate_promotion_service_runs_all_gates_and_promotes_exact_draft(self):
+        from jarvis.memory.evaluation import CandidatePromotionService
+
+        self.memory.create_candidate(
+            "service-candidate", kind="semantic_fact", title="Deployment policy",
+            content="Use a tested deployment procedure.", provenance={"source": "test"},
+        )
+
+        class Reviewer:
+            reviewer_id = "independent-reviewer-v1"
+
+            def __call__(self, text, outcomes):
+                return {
+                    "approved": True,
+                    "rationale": "Evidence is narrow and internally consistent.",
+                    "risks": [],
+                }
+
+        service = CandidatePromotionService(
+            self.memory,
+            replay=lambda candidate, value: candidate + ":" + value,
+            regression=lambda: True,
+            reviewer=Reviewer(),
+        )
+        result = service.promote(
+            "service-candidate",
+            [ReplayCase("case-1", "input", self.memory.candidate_evaluation_text(
+                self.memory.get_candidate("service-candidate")
+            ) + ":input")],
+        )
+        self.assertEqual(result.promotion, {"id": "service-candidate", "state": "promoted"})
+        self.assertTrue(result.evaluation.replay_passed)
+        self.assertTrue(result.evaluation.regression_passed)
+        self.assertTrue(result.evaluation.independent_review_passed)
+
+    def test_candidate_promotion_service_fails_closed_when_regression_fails(self):
+        from jarvis.memory.evaluation import CandidatePromotionRejected, CandidatePromotionService
+
+        self.memory.create_candidate(
+            "service-regression-fail", kind="semantic_fact", title="Unsafe change",
+            content="A candidate that must not be promoted.", provenance={"source": "test"},
+        )
+
+        class Reviewer:
+            reviewer_id = "independent-reviewer-v1"
+
+            def __call__(self, text, outcomes):
+                return {"approved": True, "rationale": "Looks acceptable.", "risks": []}
+
+        candidate = self.memory.get_candidate("service-regression-fail")
+        snapshot = self.memory.candidate_evaluation_text(candidate)
+        service = CandidatePromotionService(
+            self.memory,
+            replay=lambda text, value: text + value,
+            regression=lambda: False,
+            reviewer=Reviewer(),
+        )
+        with self.assertRaises(CandidatePromotionRejected) as raised:
+            service.promote(
+                "service-regression-fail",
+                [ReplayCase("case-1", "input", snapshot + "input")],
+            )
+        self.assertFalse(raised.exception.result.regression_passed)
+        self.assertEqual(
+            self.memory.get_candidate("service-regression-fail")["state"], "draft"
+        )
+
+    def test_candidate_promotion_service_rejects_missing_or_alias_reviewer(self):
+        from jarvis.memory.evaluation import CandidatePromotionService
+
+        with self.assertRaises(ValueError):
+            CandidatePromotionService(
+                self.memory, replay=lambda text, value: value,
+                regression=lambda: True, reviewer=lambda text, outcomes: True,
+            )
+
+        class Reviewer:
+            reviewer_id = "trusted-replay-v1"
+
+            def __call__(self, text, outcomes):
+                return {"approved": True, "rationale": "OK", "risks": []}
+
+        with self.assertRaises(ValueError):
+            CandidatePromotionService(
+                self.memory, replay=lambda text, value: value,
+                regression=lambda: True, reviewer=Reviewer(),
+            )
+
     def _artifact(self, memory, candidate_id, *, regression=True, review=True):
         candidate = next(
             item for item in memory.list_candidates() if item["id"] == candidate_id
