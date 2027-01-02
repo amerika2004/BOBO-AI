@@ -426,3 +426,11 @@
 - Episode forget блокируется, если другие owner-scoped candidate/episode provenance records ссылаются на забываемый episode; зависимые записи требуется удалить явно. Episode graph edges удаляются атомарно.
 - Candidate forget удаляет candidate, pending legacy learning-entry/dialogue-suggestion source rows, graph links, evaluation artifacts и vector derivatives; episode forget удаляет tool_action source row. FTS triggers очищают sparse index. Tombstones сохраняются, поэтому background worker не восстановит candidate из legacy learning entry или dialogue suggestion.
 - Added tests for tombstone persistence, dependency blocking, and worker non-recreation after explicit forget.
+
+## 2027-01-02 — Forget propagation and read-path hardening
+
+- Candidate creation now checks owner-scoped forget tombstones before insertion. Re-import is blocked both when a forgotten candidate ID is reused and when a new candidate ID points to a previously forgotten source identity.
+- Candidate forget responses now expose an explicit `deleted: true` result alongside the lifecycle state and cleanup counters.
+- Cognitive read APIs construct the store with `initialize=False`; list/retrieval methods return empty results when the cognitive schema has not yet been initialized. A GET request therefore does not create or migrate the cognitive database.
+- Added regression tests for source-ID tombstones, candidate-ID tombstones and read-only behavior against a nonexistent cognitive database.
+- GitHub Actions was not observed for the latest commits at the time of this update; no current-head CI pass is claimed.
