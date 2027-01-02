@@ -397,7 +397,7 @@ class CandidatePromotionService:
         ttl_seconds: int = 3600,
     ) -> None:
         if not callable(replay) or not callable(regression) or not callable(reviewer):
-            raise ValueError("trusted replay, regression and reviewer adapters are required")
+            raise TypeError("trusted replay, regression and reviewer adapters must be callable")
         if not isinstance(evaluator_version, str) or not evaluator_version.strip():
             raise ValueError("evaluator_version is required")
         if (not isinstance(ttl_seconds, int) or isinstance(ttl_seconds, bool)
