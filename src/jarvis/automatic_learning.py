@@ -250,7 +250,8 @@ def run_cycle(path) -> None:
         owners = {row[0] for row in db.execute(
             "SELECT owner_id FROM tasks UNION SELECT owner FROM learning_entries "
             "UNION SELECT owner FROM memory_suggestions "
-            "UNION SELECT owner_id FROM tool_actions"
+            "UNION SELECT owner_id FROM tool_actions "
+            "UNION SELECT owner_id FROM memories WHERE archived_at IS NULL"
         )}
     for owner in owners:
         consolidate(MemoryStore(path, owner_id=owner or None))
