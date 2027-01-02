@@ -466,3 +466,4 @@
 - Added SQLite-level invariants: one active version per owner/key, immutable identity columns and legal draft→active→retired state transitions. Added a direct database regression for an invalid transition.
 
 - Added audited rollback staging from a retained historical version into a new draft version; rollback activation still requires a fresh matching persisted evaluation artifact. Added a full version-1→2→3 rollback regression.
+- SQLite also freezes evaluation-artifact/activation fields after activation and retirement timestamps after retirement; a regression rejects direct artifact rewriting.
