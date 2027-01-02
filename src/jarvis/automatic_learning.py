@@ -14,6 +14,7 @@ import threading
 from jarvis import learning, task_execution
 from jarvis.memory import MemoryStore, suggestions
 from jarvis.memory.cognitive import CognitiveMemory
+from jarvis.memory.strategy_consolidation import consolidate_repeated_strategies
 
 
 def _stable_id(owner_id: str, namespace: str, source_id: object) -> str:
@@ -209,6 +210,10 @@ def consolidate(store: MemoryStore) -> None:
             confidence=0.5,
         )
         existing.add(candidate_id)
+
+    # Repeated, identical workflows across distinct completed tasks are stronger
+    # evidence than a single trajectory, but still remain draft-only candidates.
+    consolidate_repeated_strategies(store, cognitive)
 
 
 def run_cycle(path) -> None:
