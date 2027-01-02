@@ -57,7 +57,7 @@
 
 1. **Promotion safety:** legacy auto-promotion отключён в рабочей ветке. Независимый replay/regression/critic pipeline ещё не реализован, поэтому drafts остаются drafts.
 2. **Temporal semantics:** cognitive candidates теперь поддерживают timezone-normalized `valid_from`/`valid_until`, а retrieval исключает ещё не вступившие в силу и истёкшие записи. Legacy memory record по-прежнему не имеет temporal validity; supersession/contradiction governance требует расширения.
-4. **Episodic semantics:** tool_actions теперь превращаются в отдельные privacy-minimized episodes с tool name/status/argument-key metadata/summary digest; ordered task steps получают causal `followed_by` links. Raw tool arguments и summary не копируются.
+3. **Episodic semantics:** tool_actions теперь превращаются в отдельные privacy-minimized episodes с tool name/status/argument-key metadata/summary digest; ordered task steps получают causal `followed_by` links. Raw tool arguments и summary не копируются.
 5. **Procedural memory:** отдельного versioned skill/strategy store не обнаружено.
 6. **Retrieval observability:** нет подтверждённого per-result score breakdown/retrieval trace; текущие веса/порог эвристические.
 7. **Context budget:** бюджет символов, а не tokenizer-aware token budget.
