@@ -136,3 +136,11 @@ LongMemEval, LoCoMo, PersonaMem и другие внешние наборы ис
 8. проверить отсутствие секретов, приватных payload и несанкционированных данных в diff.
 
 Если окружение недоступно, явно отметить проверку как не выполненную, а не как PASS.
+
+## Forget and read-only regressions
+
+- Verify that candidate ID tombstones block reuse after explicit forget.
+- Verify that source identity tombstones block re-import under a different candidate ID.
+- Verify that forgotten episodes cannot be recreated by episode ID or source identity.
+- Verify that an uninitialized cognitive store can be queried without creating a SQLite file or schema.
+- Verify that cognitive GET routes use non-initializing store access and that owner scope remains enforced.
