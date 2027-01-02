@@ -122,7 +122,9 @@ class ReplayEvaluationPipeline:
             raise ValueError("candidate_id is required")
         if not isinstance(candidate_text, str) or not candidate_text.strip():
             raise ValueError("candidate_text is required")
-        if not cases or len(cases) > 500:
+        if len(candidate_text) > 64000:
+            raise ValueError("candidate_text must not exceed 64000 characters")
+        if not isinstance(cases, Sequence) or not cases or len(cases) > 500:
             raise ValueError("between 1 and 500 replay cases are required")
         if not all(
             isinstance(case, ReplayCase)
@@ -130,9 +132,17 @@ class ReplayEvaluationPipeline:
             and bool(case.case_id.strip())
             and isinstance(case.input_text, str)
             and isinstance(case.expected_output, str)
+            and 0 < len(case.case_id.strip()) <= 128
+            and len(case.input_text) <= 16000
+            and len(case.expected_output) <= 16000
             for case in cases
         ):
-            raise ValueError("replay cases require string IDs, inputs and expected outputs")
+            raise ValueError(
+                "replay cases require IDs up to 128 characters and inputs/outputs "
+                "up to 16000 characters"
+            )
+        if sum(len(case.input_text) + len(case.expected_output) for case in cases) > 1_000_000:
+            raise ValueError("combined replay input and expected output must not exceed 1 MB")
         ids = [case.case_id for case in cases]
         if len(set(ids)) != len(ids):
             raise ValueError("replay case IDs must be unique")
@@ -149,7 +159,9 @@ class ReplayEvaluationPipeline:
         outcomes = []
         for case in cases:
             actual = replay(candidate_text, case.input_text)
-            passed = isinstance(actual, str) and actual == case.expected_output
+            if not isinstance(actual, str) or len(actual) > 16000:
+                actual = None
+            passed = actual is not None and actual == case.expected_output
             outcomes.append({
                 "case_id": case.case_id,
                 "input_hash": _digest(case.input_text),
