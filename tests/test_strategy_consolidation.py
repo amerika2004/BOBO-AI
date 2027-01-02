@@ -86,6 +86,34 @@ class RepeatedStrategyConsolidationTests(unittest.TestCase):
             )
         self.assertEqual(self.memory.list_candidates(), [])
 
+    def test_new_evidence_creates_a_new_immutable_snapshot(self):
+        tasks = [self._task(1), self._task(2), self._task(3)]
+        self.store.iter_tasks = lambda: tasks
+        with patch(
+            "jarvis.memory.strategy_consolidation.task_execution.get_steps",
+            return_value=self._steps(),
+        ):
+            self.assertEqual(
+                consolidate_repeated_strategies(self.store, self.memory), 1
+            )
+            tasks.append(self._task(4))
+            self.assertEqual(
+                consolidate_repeated_strategies(self.store, self.memory), 1
+            )
+        candidates = self.memory.list_candidates(limit=10)
+        self.assertEqual(len(candidates), 2)
+        self.assertTrue(all(item["state"] == "draft" for item in candidates))
+
+    def test_rejects_invalid_argument_types(self):
+        with self.assertRaises(TypeError):
+            consolidate_repeated_strategies(
+                self.store, self.memory, minimum_tasks="3"
+            )
+        with self.assertRaises(TypeError):
+            consolidate_repeated_strategies(
+                self.store, self.memory, task_limit=3.5
+            )
+
     def test_rejects_unsafe_bounds(self):
         with self.assertRaises(ValueError):
             consolidate_repeated_strategies(
