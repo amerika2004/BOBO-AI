@@ -45,7 +45,11 @@ class CognitiveMemoryTests(unittest.TestCase):
             )],
             replay=lambda text, value: text + ":" + value,
             regression=lambda: regression,
-            independent_review=lambda text, outcomes: review,
+            independent_review=lambda text, outcomes: {
+                "approved": review,
+                "rationale": "Test reviewer decision.",
+                "risks": [],
+            },
             reviewer_id="independent-test-critic-v1",
         )
         return result.artifact_id
