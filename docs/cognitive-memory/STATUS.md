@@ -147,3 +147,27 @@
 - GitHub Actions push run `53298113640` и pull-request run `53298117434` завершились **SUCCESS** на этом head. В обоих прогонах прошли JavaScript syntax, Ruff, полный Python unit suite и PowerShell parsing.
 - Это подтверждает исправление CI-дефекта сериализации повторяющихся процедур на актуальном head; предыдущий неуспешный прогон остаётся зафиксирован как историческая находка и не скрывается.
 - Локальный Windows release gate по-прежнему не запускался в этой сессии. PR #16 остаётся Draft; `main` не изменялась и merge не выполнялся.
+
+
+## Оценка общей готовности (2 января 2027)
+
+**Ориентировочная готовность проекта когнитивной памяти: 50%.** Это оценка завершённости согласованного объёма работ, а не процент успешных тестов и не утверждение о production-ready состоянии. Оценка консервативная: базовая архитектура и существенная часть storage/retrieval уже реализованы, но runtime governance, controlled migration, полноценный sleep learning, operator tooling и recursive harness пока не закончены.
+
+| Направление | Готовность направления | Что уже есть | Что блокирует завершение |
+|---|---:|---|---|
+| Архитектурный аудит и целевая спецификация | 70% | Аудит legacy memory, схема слоёв, threat/privacy boundaries, миграционный план | Полный аудит всех API/worker paths и сверка всей legacy data lifecycle |
+| Foundation / episodic / semantic / procedural storage | 80% | SQLite schema v8, owner/project scope, provenance, temporal validity, episodes, causal links, candidates, procedure versions | Полный entity resolution/conflict model, production migration and lifecycle hardening |
+| Hybrid retrieval | 70% | FTS5/BM25, lexical, optional dense vectors, one-hop graph expansion, trace, chat integration | Empirical calibration, broader graph retrieval, retrieval benchmarks/utilization metrics |
+| Governance / evaluation / safety | 50% | Hash-chain audit, tombstones, fail-closed reviewer, immutable evidence artifacts, three-gate promotion service | Production-bounded adapters, protected regression corpus, full trust/poisoning/anomaly policy and observability |
+| Consolidation / learning | 50% | Episodic capture, draft-only source learning, task procedure extraction, repeated strategy consolidation | Fast/slow loop orchestration, conflict-aware distillation, scheduled sleep consolidation, end-to-end validation |
+| Operator UI / observability | 35% | Candidate/episode views, retrieval debugger, forget/reject actions, candidate relationship inspector | Interactive graph view, audit/security panels, promotion/version lifecycle UX, metrics dashboards |
+| Controlled legacy migration | 10% | Read-only inventory/dry-run and mapping/rollback plan | Idempotent import, verification, shadow rollout, cutover and rollback rehearsal |
+| Parameter learning / PEFT / recursive harness | 0–10% | Requirements and safety boundaries documented | Isolated training pipeline, held-out evaluation, anti-regression and harness patch workflow |
+
+Процент нельзя читать как «память уже безопасна и автономна на 50%». Ключевой release gate остаётся закрытым до подключения production evaluator/reviewer adapters с лимитами ресурсов, защищённого regression corpus, полной проверки удаления/изоляции и controlled migration. Автоматическое повышение кандидатов в фоне отключено.
+
+### Новое в Knowledge Graph UI
+
+- Добавлен owner-scoped GET /cognitive-memory/candidate-links?candidate_id=....
+- В карточках кандидатов появилась кнопка просмотра входящих/исходящих связей; названия связанных кандидатов выводятся через textContent, неизвестные/удалённые ID отображаются как ID.
+- Это инспектор связей, а не полноценная визуальная карта графа. Полноценный интерактивный Knowledge Graph остаётся незавершённым.
