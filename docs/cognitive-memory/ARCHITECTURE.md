@@ -62,7 +62,7 @@
 5. **Retrieval observability:** нет подтверждённого per-result score breakdown/retrieval trace; текущие веса/порог эвристические.
 6. **Context budget:** бюджет символов, а не tokenizer-aware token budget.
 7. **Governance:** owner filtering есть в основных queries, но все auxiliary tables/background worker и cross-profile paths требуют отдельного security audit.
-8. **Forget propagation:** двустороннее удаление legacy memory и её cognitive candidates теперь owner-scoped и атомарно. Открыты conversation_records, community copies, non-SQLite caches/exports и согласованность archive/update lifecycle.
+8. **Forget propagation:** hard delete legacy memory и её cognitive candidates owner-scoped и атомарен. Edit/archive также атомарно supersede все derived draft/promoted candidates, удаляют привязанные evaluation artifacts и аудируются; каждая новая source revision получает отдельный draft ID, поэтому restore не реактивирует старое доказательство. Открыты conversation_records, community copies, non-SQLite caches/exports и полная cross-store forget policy.
 
 ## 4. Рекомендуемая стратегия
 
