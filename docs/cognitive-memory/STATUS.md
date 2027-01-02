@@ -95,3 +95,5 @@
 - Added audited rollback staging: selecting a retained retired version creates a new draft version with the old candidate snapshot; it must pass a fresh evaluation artifact before activation. Rollback does not reactivate or mutate historical rows.
 
 - Superseding a promoted procedure candidate automatically retires its active procedure version in the same transaction and records the count in the supersession audit event. Retired versions can only be rollback targets; rejected/superseded candidates cannot be registered as new procedure versions.
+
+- Rollback now clones the retained historical procedure into a fresh draft candidate with explicit lineage, rather than reusing a superseded candidate. The cloned candidate must independently pass candidate promotion and the new procedure version must pass a fresh artifact check before activation.
