@@ -543,3 +543,14 @@
 - Existing suggestions.review_suggestion() atomicity was re-confirmed: BEGIN IMMEDIATE covers owner/pending claim, memory write and status transition; concurrent double-accept test ensures one write. Architecture documentation was corrected to reflect this implemented behavior.
 - CI validation: GitHub Actions run 53308728857 on implementation commit 894b3d77da436bd326e66648b5c8baf582dfd51a completed SUCCESS: JavaScript syntax, Ruff, 395 Python tests, and PowerShell parsing all passed.
 - Local BoboAI runtime/database smoke tests have not been run. Production replay/regression adapters and protected regression corpus remain unconnected; no automatic promotion was enabled.
+
+## 2027-01-02 — Atomic invalidation of derived knowledge on source edits/archive
+
+- Added a transaction-aware CognitiveMemory invalidation operation. It validates owner-scoped legacy-memory provenance, supersedes every derived draft/promoted candidate, clears validation metadata and persisted evaluation artifacts, and appends a hash-chained audit event with a reason digest.
+- MemoryStore.update_memory now performs source read/validation/update and cognitive invalidation under one BEGIN IMMEDIATE transaction. No-op updates do not invalidate candidates. Timestamp precision is monotonic to microseconds.
+- MemoryStore.set_memory_archived applies the same atomic invalidation on archive and restore. Archived source rows remain stored; restore does not reactivate old candidate/evaluation evidence.
+- Automatic consolidation now includes the source revision timestamp in the stable candidate ID. After restore or edit, the worker can stage a new draft snapshot without colliding with a superseded prior revision. Tombstones remain source-scoped and continue to block re-import after explicit forget.
+- Legacy deletion now detects any existing cognitive schema and upgrades older schemas before applying the full forget contract, rather than relying on latest-column detection.
+- Added regressions for edited source restaging, archive/restore lifecycle, promoted candidate retrieval revocation, evaluation artifact deletion, and owner isolation.
+- GitHub Actions run 53314386007 on head d2977acc2717af6cf481f579740d917e4506713f completed SUCCESS: Ruff, 399 Python tests, JavaScript syntax, and PowerShell parsing.
+- User-provided local regression checks on the previous head passed: Ruff and 95 targeted tests. The current head still requires a local targeted run and a safe runtime/database smoke test; no automatic promotion was enabled.
