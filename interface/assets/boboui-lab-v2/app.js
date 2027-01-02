@@ -610,6 +610,43 @@
         const provenance = document.createElement('small');
         provenance.textContent = 'Источник: ' + (item.provenance.source_ref || item.provenance.source_type || 'не указан');
         card.append(title, meta, body, provenance);
+        const graphButton = document.createElement('button');
+        graphButton.type = 'button';
+        graphButton.textContent = 'Показать связи';
+        const graphDetails = document.createElement('div');
+        graphDetails.hidden = true;
+        graphButton.addEventListener('click', async () => {
+          if (!graphDetails.hidden) {
+            graphDetails.hidden = true;
+            graphButton.textContent = 'Показать связи';
+            return;
+          }
+          graphButton.disabled = true;
+          try {
+            const graph = await api('/cognitive-memory/candidate-links?candidate_id=' + encodeURIComponent(item.id));
+            graphDetails.replaceChildren();
+            if (!graph.items.length) {
+              const empty = document.createElement('small');
+              empty.textContent = 'Связей пока нет.';
+              graphDetails.append(empty);
+            } else {
+              for (const link of graph.items) {
+                const line = document.createElement('p');
+                const otherId = link.source_id === item.id ? link.target_id : link.source_id;
+                const other = candidateData.items.find(candidate => candidate.id === otherId);
+                line.textContent = link.relation + ' · ' + (other ? other.title : otherId);
+                graphDetails.append(line);
+              }
+            }
+            graphDetails.hidden = false;
+            graphButton.textContent = 'Скрыть связи';
+          } catch (error) {
+            status.textContent = t('loading_error').replace('{error}', error.message);
+          } finally {
+            graphButton.disabled = false;
+          }
+        });
+        card.append(graphButton, graphDetails);
         if (item.state === 'draft') {
           const reject = document.createElement('button');
           reject.type = 'button';
