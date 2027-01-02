@@ -215,6 +215,57 @@ class AutomaticLearningTests(unittest.TestCase):
                 str(memory.id),
             )
 
+    def test_editing_promoted_legacy_memory_revokes_retrieval_and_evaluation(self):
+        from jarvis.memory.evaluation import CandidatePromotionService, ReplayCase
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "memory.sqlite3"
+            store = MemoryStore(path, owner_id="one")
+            memory = store.create_memory(
+                "long_term", "Policy", "Old approved policy", confidence=1.0,
+            )
+            automatic_learning.consolidate(store)
+            cognitive = CognitiveMemory(path, owner_id="one")
+            candidate = cognitive.list_candidates()[0]
+
+            class Reviewer:
+                reviewer_id = "separate-reviewer-v1"
+
+                def __call__(self, text, outcomes):
+                    return {
+                        "approved": True,
+                        "rationale": "The source snapshot is internally consistent.",
+                        "risks": [],
+                    }
+
+            service = CandidatePromotionService(
+                cognitive,
+                replay=lambda snapshot, value: snapshot + ":" + value,
+                regression=lambda: True,
+                reviewer=Reviewer(),
+            )
+            snapshot = cognitive.candidate_evaluation_text(candidate)
+            result = service.promote(
+                candidate["id"],
+                [ReplayCase("source-revision", "input", snapshot + ":input")],
+            )
+            self.assertEqual(result.promotion["state"], "promoted")
+            self.assertEqual(len(cognitive.retrieve_promoted("approved policy")), 1)
+
+            store.update_memory(memory.id, content="New policy")
+
+            self.assertEqual(
+                cognitive.get_candidate(candidate["id"])["state"], "superseded",
+            )
+            self.assertEqual(cognitive.retrieve_promoted("approved policy"), [])
+            with store._session() as db:
+                artifacts = db.execute(
+                    "SELECT COUNT(*) FROM cognitive_evaluations "
+                    "WHERE owner_id=? AND candidate_id=?",
+                    ("one", candidate["id"]),
+                ).fetchone()[0]
+            self.assertEqual(artifacts, 0)
+
     def test_legacy_memory_archive_and_restore_invalidate_each_source_revision(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "memory.sqlite3"
