@@ -142,7 +142,7 @@ class ReplayEvaluationPipeline:
             raise ValueError("ttl_seconds must be between 1 and 604800")
         if not isinstance(reviewer_id, str) or not reviewer_id.strip():
             raise ValueError("reviewer_id is required")
-        if reviewer_id.strip() == self.evaluator_version:
+        if reviewer_id.strip().casefold() == self.evaluator_version.casefold():
             raise ValueError("independent reviewer must have a distinct identity")
 
         candidate_hash = _digest(candidate_text)
@@ -336,7 +336,8 @@ class ReplayEvaluationPipeline:
             is bool(row["independent_review_passed"])
             and isinstance(payload.get("reviewer_id"), str)
             and bool(payload["reviewer_id"].strip())
-            and payload["reviewer_id"] != row["evaluator_version"]
+            and payload["reviewer_id"].strip().casefold()
+            != row["evaluator_version"].strip().casefold()
             and isinstance(payload.get("reviewer_decision"), dict)
             and isinstance(payload["reviewer_decision"].get("approved"), bool)
             and isinstance(payload["reviewer_decision"].get("rationale"), str)
