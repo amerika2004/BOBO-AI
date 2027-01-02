@@ -62,6 +62,17 @@ class IndependentReviewerTests(unittest.TestCase):
         )
         self.assertFalse(reviewer("candidate", ({"passed": True},)))
 
+    def test_model_identity_comparison_ignores_case_and_whitespace(self):
+        reviewer = OllamaCandidateReviewer(
+            FakeRouter(
+                primary_model="Primary-V1",
+                reviewer_model=" primary-v1:latest ",
+            )
+        )
+        self.assertFalse(reviewer("candidate", ({"passed": True},)))
+        with self.assertRaises(RuntimeError):
+            _ = reviewer.reviewer_id
+
     def test_material_risks_are_preserved_for_evaluation_gate(self):
         reviewer = OllamaCandidateReviewer(FakeRouter(decision={
             "approved": True,
