@@ -168,6 +168,31 @@ def consolidate(store: MemoryStore) -> None:
 
     existing = {item["id"] for item in cognitive.list_candidates(limit=500)}
     active_memories = list(store.iter_memories())
+
+    # Explicitly saved long-term memories are user-authored evidence. Stage them
+    # as owner-scoped drafts so they can enter the same review/governance path as
+    # other semantic knowledge; never promote them in the background.
+    for memory in active_memories:
+        candidate_id = _stable_id(cognitive.owner_id, "memory", memory.id)
+        if candidate_id in existing:
+            continue
+        cognitive.create_candidate(
+            candidate_id,
+            kind="semantic_fact",
+            title=memory.title,
+            content=memory.content,
+            project=memory.project,
+            provenance={
+                "source_type": "legacy_memory",
+                "source_id": str(memory.id),
+                "memory_kind": memory.kind,
+                "source": memory.source,
+                "tags": list(memory.tags),
+            },
+            confidence=memory.confidence,
+        )
+        existing.add(candidate_id)
+
     for entry in learning.list_entries(store, "pending", limit=500):
         if entry["kind"] != "knowledge":
             continue
