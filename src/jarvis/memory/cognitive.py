@@ -1070,8 +1070,8 @@ class CognitiveMemory:
                 )
             exists = db.execute(
                 "SELECT 1 FROM cognitive_procedure_versions "
-                "WHERE owner_id=? AND candidate_id=?",
-                (self.owner_id, candidate_id),
+                "WHERE owner_id=? AND procedure_key=? AND candidate_id=?",
+                (self.owner_id, key, candidate_id),
             ).fetchone()
             if exists:
                 raise CognitiveMemoryError("candidate already has a procedure version")
