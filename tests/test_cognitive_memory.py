@@ -484,7 +484,7 @@ class CognitiveMemoryTests(unittest.TestCase):
         CognitiveMemory(self.path, owner_id="alice")
         with self.memory._session() as db:
             versions = db.execute("SELECT version FROM cognitive_schema").fetchall()
-        self.assertEqual([row[0] for row in versions], [1, 2, 3, 4, 5, 6, 7])
+        self.assertEqual([row[0] for row in versions], [1, 2, 3, 4, 5, 6, 7, 8])
 
 
     def test_procedure_versions_require_promoted_candidate_and_verified_artifact(self):
