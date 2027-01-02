@@ -93,3 +93,5 @@
 - SQLite additionally enforces a single active version per owner/procedure key, valid draft→active→retired transitions, and immutable version identity; the application-level transaction is not the only guard.
 
 - Added audited rollback staging: selecting a retained retired version creates a new draft version with the old candidate snapshot; it must pass a fresh evaluation artifact before activation. Rollback does not reactivate or mutate historical rows.
+
+- Superseding a promoted procedure candidate automatically retires its active procedure version in the same transaction and records the count in the supersession audit event. Retired versions can only be rollback targets; rejected/superseded candidates cannot be registered as new procedure versions.
