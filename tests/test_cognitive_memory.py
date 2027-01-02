@@ -534,6 +534,31 @@ class CognitiveMemoryTests(unittest.TestCase):
             [(2, "active"), (1, "retired")],
         )
 
+    def test_superseding_procedure_retires_its_active_version(self):
+        for candidate_id, body in (
+            ("procedure-current", "Current approved deployment process."),
+            ("procedure-replacement", "Replacement approved deployment process."),
+        ):
+            self.memory.create_candidate(
+                candidate_id, kind="procedure", title="Deployment process",
+                content=body, provenance={"source": "test"},
+            )
+            self._promote(candidate_id)
+        artifact = self._artifact(self.memory, "procedure-current")
+        self.memory.create_procedure_version("deployment.process", "procedure-current")
+        self.memory.activate_procedure_version("deployment.process", 1, artifact)
+        result = self.memory.supersede_candidate(
+            "procedure-replacement", "procedure-current",
+            reason="Replacement procedure passed validation",
+        )
+        self.assertEqual(result["procedure_versions_retired"], 1)
+        versions = self.memory.list_procedure_versions("deployment.process")
+        self.assertEqual(versions[0]["status"], "retired")
+        with self.assertRaises(CognitiveMemoryError):
+            self.memory.create_procedure_version(
+                "deployment.process", "procedure-current",
+            )
+
     def test_procedure_rollback_creates_new_gated_version(self):
         self.memory.create_candidate(
             "procedure-stable", kind="procedure", title="Stable deploy",
