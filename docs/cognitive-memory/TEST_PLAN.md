@@ -152,3 +152,12 @@ LongMemEval, LoCoMo, PersonaMem и другие внешние наборы ис
 - Evaluation artifact verification must reject malformed top-level fields, malformed replay cases, duplicate case IDs, inconsistent replay hashes and malformed reviewer decisions.
 - Cognitive context must JSON-encode recalled records and escape `<`, `>` and `&`; stored content containing newlines or a closing data-boundary marker must remain data and must not alter the prompt boundary.
 - Reviewer identity checks must reject primary-model aliases differing only by case, surrounding whitespace or the `:latest` tag.
+
+
+## Procedural lifecycle regressions
+
+- Verify v1→v8 migration and idempotence.
+- Verify only owned procedure candidates can be versioned and version keys are validated.
+- Verify activation requires a promoted procedure candidate and a matching persisted evaluation artifact.
+- Verify activating a new version retires the previous active version atomically.
+- Verify owner isolation and candidate forget propagation to procedure versions.
