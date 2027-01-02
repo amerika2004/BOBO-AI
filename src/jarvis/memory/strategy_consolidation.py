@@ -45,11 +45,11 @@ def consolidate_repeated_strategies(
     sequence. No user-facing execution path is changed by this operation.
     """
     if isinstance(minimum_tasks, bool) or not isinstance(minimum_tasks, int):
-        raise ValueError("minimum_tasks must be an integer")
+        raise TypeError("minimum_tasks must be an integer")
     if minimum_tasks < 2:
         raise ValueError("minimum_tasks must be at least 2")
     if isinstance(task_limit, bool) or not isinstance(task_limit, int):
-        raise ValueError("task_limit must be an integer")
+        raise TypeError("task_limit must be an integer")
     if not 1 <= task_limit <= 5000:
         raise ValueError("task_limit must be between 1 and 5000")
 
