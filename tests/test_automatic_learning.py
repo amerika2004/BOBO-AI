@@ -324,6 +324,66 @@ class AutomaticLearningTests(unittest.TestCase):
             )
             self.assertEqual(second_memory.content, "Owner two")
 
+    def test_editing_completed_task_invalidates_episodes_and_procedure_snapshot(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "memory.sqlite3"
+            store = MemoryStore(path, owner_id="one")
+            task = store.create_task("Original workflow", project="Project Alpha")
+            task_execution.set_steps(store, task.id, ["Inspect inputs", "Verify output"])
+            with store._session() as db:
+                db.execute("UPDATE task_steps SET status='completed' WHERE task_id=?", (task.id,))
+            store.update_task(task.id, status="completed")
+            automatic_learning.consolidate(store)
+            cognitive = CognitiveMemory(path, owner_id="one")
+            old_episode_ids = {item["id"] for item in cognitive.list_episodes()}
+            old_procedure = next(
+                item for item in cognitive.list_candidates() if item["kind"] == "procedure"
+            )
+
+            store.update_task(task.id, title="Revised workflow")
+
+            self.assertEqual(
+                cognitive.list_episodes(),
+                [],
+            )
+            self.assertEqual(
+                cognitive.get_candidate(old_procedure["id"])["state"],
+                "superseded",
+            )
+            automatic_learning.consolidate(store)
+            new_procedure = next(
+                item for item in cognitive.list_candidates()
+                if item["kind"] == "procedure" and item["state"] == "draft"
+            )
+            self.assertNotEqual(new_procedure["id"], old_procedure["id"])
+            self.assertTrue(old_episode_ids)
+
+    def test_deleting_completed_task_removes_derived_episodes_and_supersedes_draft(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "memory.sqlite3"
+            store = MemoryStore(path, owner_id="one")
+            task = store.create_task("Temporary workflow")
+            task_execution.set_steps(store, task.id, ["Read input", "Validate result"])
+            with store._session() as db:
+                db.execute("UPDATE task_steps SET status='completed' WHERE task_id=?", (task.id,))
+            store.update_task(task.id, status="completed")
+            automatic_learning.consolidate(store)
+            cognitive = CognitiveMemory(path, owner_id="one")
+            procedure = next(
+                item for item in cognitive.list_candidates() if item["kind"] == "procedure"
+            )
+
+            self.assertTrue(store.delete_task(task.id))
+
+            self.assertEqual(cognitive.list_episodes(), [])
+            self.assertEqual(cognitive.get_candidate(procedure["id"])["state"], "superseded")
+            automatic_learning.consolidate(store)
+            self.assertEqual(
+                [item for item in cognitive.list_candidates()
+                 if item["kind"] == "procedure" and item["state"] == "draft"],
+                [],
+            )
+
     def test_single_step_task_does_not_create_procedure_candidate(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "memory.sqlite3"
