@@ -447,3 +447,9 @@
 - Chat context now serializes recalled cognitive records as compact JSON inside an explicit untrusted-data boundary.
 - JSON string delimiters and control characters prevent recalled text from injecting new prompt lines or closing the data boundary; content remains bounded by the existing context budget.
 - Added a regression test with an embedded closing-tag and newline payload.
+
+
+## 2027-01-02 — Reviewer identity normalization
+
+- Reviewer and primary model identities are normalized for whitespace, case and the `:latest` tag before independence checks. This closes simple alias bypasses in the local reviewer boundary.
+- Added regression coverage for mixed-case and whitespace-padded aliases.
