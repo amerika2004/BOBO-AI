@@ -1,6 +1,7 @@
 """Tests for repeated successful workflow consolidation."""
 from __future__ import annotations
 
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -66,7 +67,7 @@ class RepeatedStrategyConsolidationTests(unittest.TestCase):
         self.assertEqual(candidate["kind"], "procedure")
         self.assertEqual(candidate["state"], "draft")
         self.assertEqual(candidate["project"], "project-a")
-        self.assertEqual(candidate["provenance"]["independent_task_count"], 3)
+        self.assertEqual(json.loads(candidate["provenance_json"])["independent_task_count"], 3)
         self.assertEqual(
             candidate["content"], "1. Inspect repository\n2. Run tests"
         )
