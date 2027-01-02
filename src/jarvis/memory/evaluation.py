@@ -318,7 +318,7 @@ class ReplayEvaluationPipeline:
             and payload.get("replay_passed") is all(
                 case["passed"] for case in cases
             )
-            _digest(row["artifact_json"]) == row["artifact_hash"]
+            and _digest(row["artifact_json"]) == row["artifact_hash"]
             == artifact_id
             and payload.get("owner_id") == self.owner_id
             and payload.get("candidate_id") == candidate_id
