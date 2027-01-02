@@ -523,6 +523,8 @@ class CognitiveMemory:
     def list_episodes(self, *, limit: int = 100) -> list[dict[str, Any]]:
         if not 1 <= limit <= 500:
             raise CognitiveMemoryError("limit must be between 1 and 500")
+        if not self._schema_available:
+            return []
         with self._session() as db:
             rows = db.execute(
                 "SELECT id,session_id,task_id,event_type,occurred_at,payload_json,"
@@ -714,6 +716,8 @@ class CognitiveMemory:
     def list_episode_links(self, episode_id: str) -> list[dict[str, str]]:
         if not isinstance(episode_id, str) or not episode_id.strip():
             raise CognitiveMemoryError("episode id is required")
+        if not self._schema_available:
+            return []
         with self._session() as db:
             exists = db.execute(
                 "SELECT 1 FROM cognitive_episodes WHERE id=? AND owner_id=?",
@@ -1131,6 +1135,8 @@ class CognitiveMemory:
             raise CognitiveMemoryError("invalid candidate state")
         if not 1 <= limit <= 500:
             raise CognitiveMemoryError("limit must be between 1 and 500")
+        if not self._schema_available:
+            return []
         with self._session() as db:
             rows = db.execute(
                 "SELECT id,kind,title,content,project,state,confidence,provenance_json,"
