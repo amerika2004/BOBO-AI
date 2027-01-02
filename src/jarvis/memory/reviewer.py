@@ -34,9 +34,10 @@ class OllamaCandidateReviewer:
     def reviewer_id(self) -> str:
         reviewer = self.model_router.provider("reviewer")
         primary = self.model_router.primary
-        if _normalized_model_name(reviewer.model) == _normalized_model_name(primary.model):
+        reviewer_name = _normalized_model_name(reviewer.model)
+        if reviewer_name == _normalized_model_name(primary.model):
             raise RuntimeError("independent reviewer must use a model distinct from primary")
-        return f"ollama-reviewer:{reviewer.model}"
+        return f"ollama-reviewer:{reviewer_name}"
 
     def __call__(
         self,
