@@ -173,7 +173,12 @@ def consolidate(store: MemoryStore) -> None:
     # as owner-scoped drafts so they can enter the same review/governance path as
     # other semantic knowledge; never promote them in the background.
     for memory in active_memories:
-        candidate_id = _stable_id(cognitive.owner_id, "memory", memory.id)
+        # Each source revision gets a fresh draft identity. Edits/archive changes
+        # supersede the previous derived candidate before this worker stages the new
+        # snapshot, so an old promoted copy can never remain active.
+        candidate_id = _stable_id(
+            cognitive.owner_id, "memory", f"{memory.id}:{memory.updated_at}",
+        )
         if candidate_id in existing:
             continue
         cognitive.create_candidate(
