@@ -80,7 +80,7 @@ class OllamaCandidateReviewer:
             decision = reviewer.structured_chat(
                 messages, _REVIEW_SCHEMA, response_tokens=512, _resource_priority=20
             )
-        except Exception:
+        except Exception:  # noqa: BLE001
             # Provider and transport implementations may raise different
             # exception types; reviewer unavailability must never fail open.
             return False
