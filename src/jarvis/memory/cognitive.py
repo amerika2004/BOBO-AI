@@ -226,7 +226,8 @@ class CognitiveMemory:
                             AND activated_at IS NULL AND retired_at IS NULL)
                         OR (status='active' AND evaluation_artifact_id IS NOT NULL
                             AND activated_at IS NOT NULL AND retired_at IS NULL)
-                        OR (status='retired' AND retired_at IS NOT NULL)
+                        OR (status='retired' AND evaluation_artifact_id IS NOT NULL
+                            AND activated_at IS NOT NULL AND retired_at IS NOT NULL)
                     )
                 );
                 CREATE INDEX IF NOT EXISTS idx_cognitive_procedure_active
@@ -241,6 +242,25 @@ class CognitiveMemory:
                 )
                 BEGIN
                     SELECT RAISE(ABORT, 'invalid procedure version state transition');
+                END;
+                CREATE TRIGGER IF NOT EXISTS trg_cognitive_procedure_activation_fields_immutable
+                BEFORE UPDATE OF evaluation_artifact_id,activated_at ON cognitive_procedure_versions
+                WHEN NOT (
+                    OLD.status='draft' AND NEW.status='active'
+                    AND OLD.evaluation_artifact_id IS NULL AND OLD.activated_at IS NULL
+                    AND NEW.evaluation_artifact_id IS NOT NULL AND NEW.activated_at IS NOT NULL
+                )
+                BEGIN
+                    SELECT RAISE(ABORT, 'procedure activation evidence is immutable');
+                END;
+                CREATE TRIGGER IF NOT EXISTS trg_cognitive_procedure_retirement_immutable
+                BEFORE UPDATE OF retired_at ON cognitive_procedure_versions
+                WHEN NOT (
+                    OLD.status='active' AND NEW.status='retired'
+                    AND OLD.retired_at IS NULL AND NEW.retired_at IS NOT NULL
+                )
+                BEGIN
+                    SELECT RAISE(ABORT, 'procedure retirement timestamp is immutable');
                 END;
                 CREATE TRIGGER IF NOT EXISTS trg_cognitive_procedure_identity_immutable
                 BEFORE UPDATE OF owner_id,procedure_key,version,candidate_id,candidate_hash,created_at
@@ -417,6 +437,29 @@ class CognitiveMemory:
                     )
                     BEGIN
                         SELECT RAISE(ABORT, 'invalid procedure version state transition');
+                    END
+                """)
+                db.execute("""
+                    CREATE TRIGGER IF NOT EXISTS trg_cognitive_procedure_activation_fields_immutable
+                    BEFORE UPDATE OF evaluation_artifact_id,activated_at ON cognitive_procedure_versions
+                    WHEN NOT (
+                        OLD.status='draft' AND NEW.status='active'
+                        AND OLD.evaluation_artifact_id IS NULL AND OLD.activated_at IS NULL
+                        AND NEW.evaluation_artifact_id IS NOT NULL AND NEW.activated_at IS NOT NULL
+                    )
+                    BEGIN
+                        SELECT RAISE(ABORT, 'procedure activation evidence is immutable');
+                    END
+                """)
+                db.execute("""
+                    CREATE TRIGGER IF NOT EXISTS trg_cognitive_procedure_retirement_immutable
+                    BEFORE UPDATE OF retired_at ON cognitive_procedure_versions
+                    WHEN NOT (
+                        OLD.status='active' AND NEW.status='retired'
+                        AND OLD.retired_at IS NULL AND NEW.retired_at IS NOT NULL
+                    )
+                    BEGIN
+                        SELECT RAISE(ABORT, 'procedure retirement timestamp is immutable');
                     END
                 """)
                 db.execute(
