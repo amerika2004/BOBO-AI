@@ -328,6 +328,21 @@ class CognitiveMemoryTests(unittest.TestCase):
             "invalid-legacy-memory-reference",
         )
 
+    def test_non_integer_legacy_memory_source_id_is_rejected(self):
+        self.memory.create_candidate(
+            "float-legacy-memory-reference", kind="semantic_fact",
+            title="Malformed numeric provenance", content="Must not truncate a float ID.",
+            provenance={"source_type": "legacy_memory", "source_id": 1.5},
+        )
+        with self.assertRaisesRegex(CognitiveMemoryError, "source ID is invalid"):
+            self.memory.forget_candidate(
+                "float-legacy-memory-reference", reason="Reject malformed source ID",
+            )
+        self.assertEqual(
+            self.memory.list_candidates("draft")[0]["id"],
+            "float-legacy-memory-reference",
+        )
+
     def test_default_owner_candidate_forget_deletes_unowned_legacy_memory(self):
         store = MemoryStore(self.path)
         memory = store.create_memory(
