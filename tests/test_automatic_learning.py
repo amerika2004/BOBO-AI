@@ -55,7 +55,7 @@ class AutomaticLearningTests(unittest.TestCase):
             self.assertEqual(procedure["project"], "Project Alpha")
             self.assertEqual(
                 procedure["content"],
-                "1. Inspect inputs\\n2. Verify output",
+                "1. Inspect inputs\n2. Verify output",
             )
             self.assertEqual(len(episodes), 4)
             tool_episode = next(
