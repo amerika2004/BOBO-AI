@@ -578,6 +578,10 @@ class CognitiveMemoryTests(unittest.TestCase):
         self.memory.promote_candidate("procedure-regression", fast_artifact)
         self.memory.create_procedure_version("release.deploy", "procedure-regression")
         self.memory.activate_procedure_version("release.deploy", 2, fast_artifact)
+        with self.assertRaises(CognitiveMemoryError):
+            self.memory.create_procedure_rollback_version(
+                "release.deploy", 2, reason="Cannot roll back to the active version",
+            )
 
         self.memory.supersede_candidate(
             "procedure-regression", "procedure-stable",
