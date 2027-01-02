@@ -472,3 +472,12 @@
 - Supersession now retires any active procedure version bound to the superseded candidate atomically. Rollback staging only accepts a retained retired target, and version registration is limited to draft/promoted procedure candidates. Procedure list limits reject booleans/non-integers.
 
 - Hardened rollback: it creates a new draft candidate copied from a retained historical snapshot, preserves lineage in provenance, checks forget tombstones, and requires the new candidate to pass promotion before its new version can activate. This supports rollback even after the original candidate has been superseded without mutating terminal candidate state.
+
+
+## 2027-01-02 — Trusted candidate promotion service
+
+- Added owner-scoped `CognitiveMemory.get_candidate()` to retrieve one exact candidate without depending on the first page of a bounded list.
+- Added `CandidatePromotionService` with mandatory injected replay, regression and structured independent-review adapters. It snapshots the complete candidate, persists immutable evaluation evidence, fails closed on any failed gate and invokes atomic promotion only for the unchanged draft.
+- Added `CandidatePromotionRejected` carrying the evaluation result; failed attempts leave candidate state as draft. No HTTP promotion endpoint or permissive default runner was introduced.
+- Added unit coverage for successful three-gate promotion, regression failure, and missing/aliased reviewer identity.
+- Adapter timeout/resource isolation and production wiring remain explicit follow-up work; this service must only receive trusted bounded infrastructure callbacks.
