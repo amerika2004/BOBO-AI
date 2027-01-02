@@ -57,9 +57,12 @@ def consolidate(store: MemoryStore) -> None:
             trust=0.8,
         )
         previous_step_id = None
-        for step in steps:
-            if step.get("status") != "completed":
-                continue
+        completed_steps = sorted(
+            (step for step in steps if step.get("status") == "completed"),
+            key=lambda step: step.get("position", -1),
+        )
+        procedure_steps: list[tuple[int, str]] = []
+        for step in completed_steps:
             position = step["position"]
             instruction = step["instruction"]
             step_episode_id = _stable_id(
@@ -93,10 +96,49 @@ def consolidate(store: MemoryStore) -> None:
                     previous_step_id, recorded_step_id, relation="followed_by",
                 )
             previous_step_id = recorded_step_id
+            if (
+                isinstance(position, int) and not isinstance(position, bool)
+                and isinstance(instruction, str)
+                and 0 < len(instruction.strip()) <= 1000
+            ):
+                procedure_steps.append((position, instruction.strip()))
         if previous_step_id is not None and task_episode_recorded is not None:
             cognitive.link_episodes(
                 previous_step_id, task_episode_recorded, relation="followed_by",
             )
+
+        # Completed multi-step workflows become reviewable procedural drafts.
+        # Never promote them here: replay, regression and independent review
+        # remain mandatory before they can affect active behavior.
+        if len(procedure_steps) >= 2:
+            procedure_steps.sort(key=lambda item: item[0])
+            procedure_content = "\\n".join(
+                f"{index}. {instruction}"
+                for index, (_, instruction) in enumerate(procedure_steps, start=1)
+            )
+            if len(procedure_content) <= 6000:
+                procedure_digest = hashlib.sha256(
+                    procedure_content.encode("utf-8")
+                ).hexdigest()
+                procedure_id = _stable_id(
+                    cognitive.owner_id, "procedure",
+                    f"{task.id}:{task.completed_at}:{procedure_digest}",
+                )
+                cognitive.create_candidate(
+                    procedure_id,
+                    kind="procedure",
+                    title=f"Procedure: {task.title}",
+                    content=procedure_content,
+                    project=getattr(task, "project", None),
+                    provenance={
+                        "source_type": "task_procedure",
+                        "source_id": task.id,
+                        "completed_at": task.completed_at,
+                        "step_count": len(procedure_steps),
+                        "evidence_episode_id": task_episode_recorded,
+                    },
+                    confidence=0.45,
+                )
 
     for action in store.list_tool_actions(limit=500):
         action_id = action["id"]
