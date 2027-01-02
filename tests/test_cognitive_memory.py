@@ -534,6 +534,42 @@ class CognitiveMemoryTests(unittest.TestCase):
             [(2, "active"), (1, "retired")],
         )
 
+    def test_procedure_rollback_creates_new_gated_version(self):
+        self.memory.create_candidate(
+            "procedure-stable", kind="procedure", title="Stable deploy",
+            content="Deploy using the stable release procedure.",
+            provenance={"source": "test"},
+        )
+        self.memory.create_candidate(
+            "procedure-regression", kind="procedure", title="Fast deploy",
+            content="Deploy using the experimental fast procedure.",
+            provenance={"source": "test"},
+        )
+        stable_artifact = self._artifact(self.memory, "procedure-stable")
+        self.memory.promote_candidate("procedure-stable", stable_artifact)
+        self.memory.create_procedure_version("release.deploy", "procedure-stable")
+        self.memory.activate_procedure_version("release.deploy", 1, stable_artifact)
+        fast_artifact = self._artifact(self.memory, "procedure-regression")
+        self.memory.promote_candidate("procedure-regression", fast_artifact)
+        self.memory.create_procedure_version("release.deploy", "procedure-regression")
+        self.memory.activate_procedure_version("release.deploy", 2, fast_artifact)
+
+        rollback = self.memory.create_procedure_rollback_version(
+            "release.deploy", 1, reason="Regression observed in version 2",
+        )
+        self.assertEqual(rollback["version"], 3)
+        self.assertEqual(rollback["candidate_id"], "procedure-stable")
+        fresh_artifact = self._artifact(self.memory, "procedure-stable")
+        self.memory.activate_procedure_version(
+            "release.deploy", 3, fresh_artifact,
+        )
+        versions = self.memory.list_procedure_versions("release.deploy")
+        self.assertEqual(
+            [(item["version"], item["status"]) for item in versions],
+            [(3, "active"), (2, "retired"), (1, "retired")],
+        )
+        self.assertTrue(self.memory.verify_audit_chain())
+
     def test_procedure_version_identity_is_owner_scoped_and_forget_propagates(self):
         self.memory.create_candidate(
             "procedure-private", kind="procedure", title="Private procedure",
