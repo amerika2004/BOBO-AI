@@ -1585,6 +1585,8 @@ class CognitiveMemory:
     def list_candidate_links(self, candidate_id: str) -> list[dict[str, str]]:
         if not isinstance(candidate_id, str) or not candidate_id.strip():
             raise CognitiveMemoryError("candidate id is required")
+        if not self._schema_available:
+            return []
         with self._session() as db:
             exists = db.execute(
                 "SELECT 1 FROM cognitive_candidates WHERE id=? AND owner_id=?",
