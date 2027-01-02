@@ -1186,7 +1186,7 @@ class CognitiveMemory:
             ).fetchone()[0])
             rollback_candidate_id = (
                 "procedure-rollback-" + hashlib.sha256(
-                    f"{self.owner_id}:{key}:{target_version}:{now}".encode("utf-8")
+                    f"{self.owner_id}:{key}:{target_version}:{now}".encode()
                 ).hexdigest()[:24]
             )
             try:
