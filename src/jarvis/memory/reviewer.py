@@ -15,6 +15,12 @@ _REVIEW_SCHEMA = {
 }
 
 
+def _normalized_model_name(value: object) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise RuntimeError("reviewer and primary model names must be configured")
+    return value.strip().casefold().removesuffix(":latest")
+
+
 class OllamaCandidateReviewer:
     """Use a separately configured Ollama model as a fail-closed candidate critic."""
 
@@ -28,7 +34,7 @@ class OllamaCandidateReviewer:
     def reviewer_id(self) -> str:
         reviewer = self.model_router.provider("reviewer")
         primary = self.model_router.primary
-        if reviewer.model.removesuffix(":latest") == primary.model.removesuffix(":latest"):
+        if _normalized_model_name(reviewer.model) == _normalized_model_name(primary.model):
             raise RuntimeError("independent reviewer must use a model distinct from primary")
         return f"ollama-reviewer:{reviewer.model}"
 
@@ -46,7 +52,7 @@ class OllamaCandidateReviewer:
         try:
             reviewer = self.model_router.provider("reviewer")
             primary = self.model_router.primary
-            if reviewer.model.removesuffix(":latest") == primary.model.removesuffix(":latest"):
+            if _normalized_model_name(reviewer.model) == _normalized_model_name(primary.model):
                 return False
             messages = [
                 {
