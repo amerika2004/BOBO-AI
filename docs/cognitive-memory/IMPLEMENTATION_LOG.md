@@ -497,3 +497,11 @@
 - Added tests for insufficient recurrence, idempotence, preserved step order, project isolation and invalid bounds.
 - CI validation is pending for the resulting branch head. No local test run is claimed.
 - Follow-up hardening: strategy candidate IDs now bind the supporting task-ID set as well as workflow/project digest. New supporting tasks produce a new immutable evidence snapshot; added regressions for evidence growth and strict argument types. Corrected Ruff TRY004 findings to use `TypeError` for invalid argument types.
+
+## 2027-01-02 — Audit verification hardening
+
+**Finding:** `verify_audit_chain()` correctly detected digest/hash mismatches, but malformed `details_json` raised a JSON decoding exception instead of returning a verification failure. Callers therefore had to distinguish corruption exceptions from a normal failed integrity check.
+
+**Change:** Audit verification now fails closed and returns `False` for malformed/non-decodable audit detail payloads. Added a regression test that corrupts a stored audit payload and asserts verification returns `False`. Database access errors remain visible rather than being silently treated as valid/invalid audit content.
+
+**Validation:** GitHub Actions for head `0f4fd6a02871c84464f24cda4752580924ce95d0` was still running when this entry was drafted. No local Windows test run is claimed.
