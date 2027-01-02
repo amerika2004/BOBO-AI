@@ -167,3 +167,5 @@ LongMemEval, LoCoMo, PersonaMem и другие внешние наборы ис
 - Verify rollback stages a new monotonically numbered draft from a retained retired version, refuses an active/missing/changed target, and requires a fresh verified artifact before activation.
 
 - Verify superseding an active procedure candidate retires its active version atomically; verify rollback refuses active/draft targets and rejected/superseded candidates cannot be newly versioned.
+
+- Verify rollback from a superseded historical candidate clones a new draft candidate, preserves provenance lineage, checks tombstones, requires fresh candidate promotion and then requires a fresh artifact for procedure activation.
