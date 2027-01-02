@@ -246,4 +246,4 @@ Security/operations:
 - Activating a version retires the previous active version in the same transaction; retiring the active version requires a reason and creates an audit event.
 - Explicit forget propagates to all version records and associated evaluation artifacts for the candidate.
 
-Rollback must create a new draft version referencing an unchanged, retained historical procedure candidate. A fresh evaluation artifact is required before activation; retired history is never reactivated or rewritten.
+Rollback creates a fresh draft procedure candidate copied from a retained historical snapshot, with explicit provenance lineage. The new candidate must pass normal candidate promotion, and its new procedure version must pass a fresh evaluation artifact before activation; retired history is never reactivated or rewritten.
