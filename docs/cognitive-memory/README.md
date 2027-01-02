@@ -36,3 +36,6 @@
 **Безопасность миграции:** сначала фиксируются schema/data migration и rollback strategy; миграции должны быть версионированы, идемпотентны, проверять целостность и сохранять owner/profile boundaries. Никакое массовое удаление или необратимое преобразование пользовательских данных не выполняется без отдельного безопасного механизма.
 
 **Текущая точка:** в рабочей ветке создана versioned cognitive schema v2, legacy auto-accept заменён на capture/staging-only worker, добавлены owner-scoped read/reject API, базовая Learning UI и read-only legacy migration inventory. Независимый evaluator/replay pipeline, полная миграция legacy данных, hybrid retrieval и полный release gate ещё не завершены.
+
+
+Current cognitive schema: v8. Schema v8 adds governed, owner-scoped procedural version records; existing candidate data is not auto-promoted or auto-converted.
