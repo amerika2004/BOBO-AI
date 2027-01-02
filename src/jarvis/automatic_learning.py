@@ -112,7 +112,7 @@ def consolidate(store: MemoryStore) -> None:
         # remain mandatory before they can affect active behavior.
         if len(procedure_steps) >= 2:
             procedure_steps.sort(key=lambda item: item[0])
-            procedure_content = "\\n".join(
+            procedure_content = "\n".join(
                 f"{index}. {instruction}"
                 for index, (_, instruction) in enumerate(procedure_steps, start=1)
             )
