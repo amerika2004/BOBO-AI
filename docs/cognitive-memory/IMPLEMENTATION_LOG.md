@@ -522,3 +522,11 @@
 - На head `77ca92ef4d4e485f36e03966c0a8f8336c5707ba` завершились успешными оба независимых workflow run: push `53298113640` и pull_request `53298117434`.
 - В обоих прогонах прошли JavaScript syntax, Ruff, полный Python unit suite и PowerShell parsing. Предыдущая ошибка процедуры с буквальными разделителями устранена; regression test проверяет реальное многострочное содержимое.
 - Локальный Windows release gate не запускался; успешный CI не подменяет его. PR #16 остаётся Draft, `main` не затрагивалась.
+
+
+## 2027-01-02 — Candidate relationship explorer
+
+- Added owner-scoped read-only GET /cognitive-memory/candidate-links?candidate_id=..., backed by CognitiveMemory.list_candidate_links() and the authenticated session owner.
+- Candidate cards now expose a relationship inspector that renders relation names and counterpart titles using DOM textContent; it does not interpret candidate content as HTML.
+- This is a small Knowledge Graph inspection capability, not a full graph visualization or graph editing interface.
+- CI is required on the resulting branch head; no local Windows run is claimed.
