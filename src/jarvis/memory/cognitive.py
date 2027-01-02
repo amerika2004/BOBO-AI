@@ -1284,6 +1284,10 @@ class CognitiveMemory:
                 "AND (source_id=? OR target_id=?)",
                 (self.owner_id, candidate_id, candidate_id),
             ).rowcount
+            procedure_versions = db.execute(
+                "DELETE FROM cognitive_procedure_versions WHERE owner_id=? AND candidate_id=?",
+                (self.owner_id, candidate_id),
+            ).rowcount
             evaluation_table = db.execute(
                 "SELECT 1 FROM sqlite_master WHERE type='table' "
                 "AND name='cognitive_evaluations'"
@@ -1304,6 +1308,7 @@ class CognitiveMemory:
                     "reason_sha256": reason_digest,
                     "links_deleted": links,
                     "evaluation_artifacts_deleted": artifacts,
+                    "procedure_versions_deleted": procedure_versions,
                     "tombstones_created": len(tombstones),
                     "source_records_deleted": source_records_deleted,
                 }, now,
@@ -1311,6 +1316,7 @@ class CognitiveMemory:
         return {
             "id": candidate_id, "state": "forgotten", "deleted": True,
             "links_deleted": links, "evaluation_artifacts_deleted": artifacts,
+            "procedure_versions_deleted": procedure_versions,
             "tombstones_created": len(tombstones),
             "source_records_deleted": source_records_deleted,
         }
