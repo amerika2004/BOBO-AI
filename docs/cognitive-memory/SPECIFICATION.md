@@ -245,3 +245,5 @@ Security/operations:
 - Only a promoted procedure candidate with a matching, unexpired persisted replay/regression/independent-review artifact may become active.
 - Activating a version retires the previous active version in the same transaction; retiring the active version requires a reason and creates an audit event.
 - Explicit forget propagates to all version records and associated evaluation artifacts for the candidate.
+
+Rollback must create a new draft version referencing an unchanged, retained historical procedure candidate. A fresh evaluation artifact is required before activation; retired history is never reactivated or rewritten.
