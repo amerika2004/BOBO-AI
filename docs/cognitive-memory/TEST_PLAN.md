@@ -196,3 +196,11 @@ LongMemEval, LoCoMo, PersonaMem и другие внешние наборы ис
 - Invalid limits and malformed/incomplete step sequences must fail closed or be excluded; background consolidation must never promote the resulting draft.
 - Verify adding a new supporting task creates a new immutable evidence snapshot instead of conflicting with an existing candidate's provenance.
 - Verify non-integer/bool parameter types raise `TypeError`; numeric values outside allowed bounds raise `ValueError`.
+
+
+## Candidate relationship inspector
+
+- Candidate-link API requires an authenticated owner and returns only that owner's incoming/outgoing links.
+- Missing/foreign candidate IDs must not reveal relationship records.
+- UI renders relation names and candidate titles as text, never as HTML; deleted or unavailable counterparts are represented by opaque IDs.
+- Graph inspection is read-only and does not create or mutate links.
