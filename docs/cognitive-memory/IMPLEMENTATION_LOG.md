@@ -505,3 +505,13 @@
 **Change:** Audit verification now fails closed and returns `False` for malformed/non-decodable audit detail payloads. Added a regression test that corrupts a stored audit payload and asserts verification returns `False`. Database access errors remain visible rather than being silently treated as valid/invalid audit content.
 
 **Validation:** GitHub Actions for head `0f4fd6a02871c84464f24cda4752580924ce95d0` was still running when this entry was drafted. No local Windows test run is claimed.
+
+## 2027-01-02 — CI-discovered procedure serialization defect
+
+**Finding:** Full Windows CI on `89b445573364f46bfb9e2900853d3b36de6b71b4` ran 380 tests and exposed one failure in repeated-strategy consolidation. Procedure content contained literal backslash-`n` sequences rather than newline characters. The strategy/evidence digest separators likewise used literal backslash-`0` text instead of a NUL separator.
+
+**Impact:** This affected the stored SOP representation and canonical digest construction, so it was a product defect rather than an assertion-only issue.
+
+**Change:** Replaced the escaped textual separators with actual Python newline and NUL escape sequences. The existing test asserting the exact multiline procedure content now exercises the corrected behavior.
+
+**Validation:** On the failing head, JavaScript syntax and Ruff passed; Python unit tests failed with 1 failure / 380 tests / 25 skipped, and PowerShell parsing was skipped after the failure. A new full CI run was started for commit `235a2e6af6c289a35ab66d730ed53e1e18591944`; results were pending at the time of this entry. No local test run is claimed.
