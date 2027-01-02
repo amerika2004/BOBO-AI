@@ -113,3 +113,10 @@
 - Candidate identity includes the normalized procedure content digest, so changed workflows stage a distinct revision rather than silently mutating an existing draft.
 - Extraction never promotes or activates a procedure. Existing replay, regression and independent-review gates remain mandatory.
 - Explicit forget creates a source tombstone keyed to the task procedure source, preventing the background worker from recreating the forgotten draft. Single-step tasks do not become procedures.
+
+## Repeated strategy consolidation
+
+- Added a second, stricter consolidation pass that groups completed workflows by exact normalized ordered steps and project scope.
+- A shared procedure draft is staged only after the same workflow appears in at least three distinct completed tasks. One-off procedures remain available as task-specific evidence drafts; repeated-strategy drafts represent cross-task recurrence.
+- Provenance records the distinct task and completion-episode references plus the consolidation rule. Stable content-derived identity makes the pass idempotent; project boundaries are never merged.
+- This remains draft-only and does not imply statistical causality or correctness. Replay, regression and independent review are still required before activation.
