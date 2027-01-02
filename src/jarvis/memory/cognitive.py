@@ -668,6 +668,82 @@ class CognitiveMemory:
             for row in rows
         ]
 
+    def invalidate_task_source(
+        self, task_id: str, *, reason: str, connection: sqlite3.Connection,
+        occurred_at: str,
+    ) -> dict[str, int]:
+        """Invalidate every derived task episode and candidate inside the source transaction."""
+        if not isinstance(task_id, str) or not task_id.strip():
+            raise CognitiveMemoryError("task id is required")
+        if not isinstance(reason, str) or not reason.strip():
+            raise CognitiveMemoryError("invalidation reason is required")
+        reason_digest = hashlib.sha256(reason.strip().encode("utf-8")).hexdigest()
+        now = _normalize_validity(occurred_at, "occurred_at")
+        rows = connection.execute(
+            "SELECT id,provenance_json FROM cognitive_candidates WHERE owner_id=?",
+            (self.owner_id,),
+        ).fetchall()
+        candidate_ids: list[str] = []
+        for row in rows:
+            try:
+                provenance = json.loads(row["provenance_json"])
+            except (TypeError, json.JSONDecodeError) as exc:
+                raise CognitiveMemoryError("cannot invalidate task because candidate provenance is invalid") from exc
+            if not isinstance(provenance, dict):
+                raise CognitiveMemoryError("cannot invalidate task because candidate provenance is invalid")
+            if provenance.get("source_type") == "task_procedure" and str(provenance.get("source_id")) == task_id:
+                candidate_ids.append(row["id"])
+        for candidate_id in candidate_ids:
+            connection.execute(
+                "UPDATE cognitive_candidates SET state='superseded',validation_json=NULL,"
+                "promoted_at=NULL,updated_at=? WHERE id=? AND owner_id=? "
+                "AND state IN ('draft','validated','promoted')",
+                (now, candidate_id, self.owner_id),
+            )
+            connection.execute(
+                "DELETE FROM cognitive_evaluations WHERE owner_id=? AND candidate_id=?",
+                (self.owner_id, candidate_id),
+            )
+            connection.execute(
+                "UPDATE cognitive_procedure_versions SET status='retired',retired_at=? "
+                "WHERE owner_id=? AND candidate_id=? AND status='active'",
+                (now, self.owner_id, candidate_id),
+            )
+        episode_rows = connection.execute(
+            "SELECT id,provenance_json FROM cognitive_episodes WHERE owner_id=? AND task_id=?",
+            (self.owner_id, task_id),
+        ).fetchall()
+        episode_ids = [row["id"] for row in episode_rows]
+        for row in episode_rows:
+            try:
+                provenance = json.loads(row["provenance_json"])
+            except (TypeError, json.JSONDecodeError) as exc:
+                raise CognitiveMemoryError("cannot invalidate task because episode provenance is invalid") from exc
+            if not isinstance(provenance, dict):
+                raise CognitiveMemoryError("cannot invalidate task because episode provenance is invalid")
+            for fingerprint in _tombstone_fingerprints("episode", row["id"], provenance):
+                connection.execute(
+                    "INSERT OR IGNORE INTO cognitive_tombstones(owner_id,record_type,fingerprint,reason_digest,created_at) "
+                    "VALUES (?,'episode',?,?,?)",
+                    (self.owner_id, fingerprint, reason_digest, now),
+                )
+        if episode_ids:
+            placeholders = ",".join("?" for _ in episode_ids)
+            connection.execute(
+                "DELETE FROM cognitive_episode_links WHERE owner_id=? AND "
+                f"(source_id IN ({placeholders}) OR target_id IN ({placeholders}))",
+                (self.owner_id, *episode_ids, *episode_ids),
+            )
+            connection.execute(
+                "DELETE FROM cognitive_episodes WHERE owner_id=? AND id IN (" + placeholders + ")",
+                (self.owner_id, *episode_ids),
+            )
+        self._audit(connection, "task.source_invalidated", task_id, {
+            "reason_digest": reason_digest, "candidates_superseded": len(candidate_ids),
+            "episodes_deleted": len(episode_ids),
+        }, now)
+        return {"candidates_superseded": len(candidate_ids), "episodes_deleted": len(episode_ids)}
+
     def forget_episode(self, episode_id: str, *, reason: str) -> dict[str, Any]:
         """Hard-delete one episode and its links after checking provenance dependencies."""
         if not isinstance(episode_id, str) or not episode_id.strip():
