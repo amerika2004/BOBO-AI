@@ -145,6 +145,9 @@ LongMemEval, LoCoMo, PersonaMem и другие внешние наборы ис
 - Verify that forgetting a legacy-memory candidate deletes its owner-matched source row and cascades to legacy memory vectors.
 - Verify that deleting a legacy memory atomically removes every cognitive candidate derived from it, evaluation artifacts, procedure versions, graph links and source tombstones; dependent records or malformed provenance must block deletion.
 - Verify that default-profile NULL ownership and named-owner isolation are both preserved during bidirectional forget propagation.
+- Verify that editing a legacy memory atomically supersedes all owner-matched derived candidates and invalidates persisted evaluation evidence.
+- Verify that archive and restore each invalidate the previous derived candidate revision; consolidation stages a new draft only after restore.
+- Verify that editing one owner's legacy memory cannot supersede another owner's candidates.
 - Verify that an uninitialized cognitive store can be queried without creating a SQLite file or schema.
 - Verify that cognitive GET routes use non-initializing store access and that owner scope remains enforced.
 
