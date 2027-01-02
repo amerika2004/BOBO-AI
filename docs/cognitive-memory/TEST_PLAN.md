@@ -161,3 +161,5 @@ LongMemEval, LoCoMo, PersonaMem и другие внешние наборы ис
 - Verify activation requires a promoted procedure candidate and a matching persisted evaluation artifact.
 - Verify activating a new version retires the previous active version atomically.
 - Verify owner isolation and candidate forget propagation to procedure versions.
+
+- Direct SQL attempts to skip procedure lifecycle states must fail with an integrity error; a partial unique index must prevent more than one active version per owner/procedure key.
