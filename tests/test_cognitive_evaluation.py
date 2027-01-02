@@ -195,6 +195,54 @@ class ReplayEvaluationTests(unittest.TestCase):
             )
 
 
+    def test_verify_rejects_inconsistent_replay_case_even_with_valid_digest(self):
+        candidate_text = "candidate with forged replay case"
+        created = datetime.now().astimezone()
+        expires_at = (created + timedelta(hours=1)).isoformat()
+        payload = {
+            "owner_id": "alice",
+            "candidate_id": "forged-case",
+            "candidate_hash": hashlib.sha256(candidate_text.encode()).hexdigest(),
+            "evaluator_version": "runner-v1",
+            "reviewer_id": "critic-v1",
+            "reviewer_decision": {
+                "approved": True,
+                "rationale": "Reviewer decision is structurally valid.",
+                "risks": [],
+            },
+            "replay_passed": True,
+            "regression_passed": True,
+            "independent_review_passed": True,
+            "cases": [{
+                "case_id": "case-1",
+                "input_hash": "a" * 64,
+                "expected_hash": "b" * 64,
+                "actual_hash": "c" * 64,
+                "passed": True,
+            }],
+            "expires_at": expires_at,
+        }
+        artifact_json = json.dumps(
+            payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"),
+        )
+        artifact_hash = hashlib.sha256(artifact_json.encode()).hexdigest()
+        with closing(sqlite3.connect(self.database)) as db, db:
+            db.execute(
+                "INSERT INTO cognitive_evaluations("
+                "artifact_id,owner_id,candidate_id,candidate_hash,evaluator_version,"
+                "replay_passed,regression_passed,independent_review_passed,"
+                "artifact_json,artifact_hash,created_at,expires_at"
+                ") VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                (
+                    artifact_hash, "alice", "forged-case", payload["candidate_hash"],
+                    "runner-v1", 1, 1, 1, artifact_json, artifact_hash,
+                    created.isoformat(), expires_at,
+                ),
+            )
+        self.assertFalse(self.pipeline.verify(
+            artifact_hash, candidate_id="forged-case", candidate_text=candidate_text,
+        ))
+
     def test_boolean_reviewer_decision_fails_closed(self):
         result = self.pipeline.evaluate(
             "boolean-review",
