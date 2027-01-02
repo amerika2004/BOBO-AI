@@ -328,5 +328,66 @@ class ReplayEvaluationTests(unittest.TestCase):
         ))
 
 
+    def test_candidate_snapshot_size_is_bounded(self):
+        with self.assertRaisesRegex(ValueError, "64000"):
+            self.pipeline.evaluate(
+                "oversized-candidate",
+                "x" * 64001,
+                [ReplayCase("case", "input", "expected")],
+                replay=lambda candidate, value: "expected",
+                regression=lambda: True,
+                independent_review=lambda candidate, outcomes: {
+                    "approved": True, "rationale": "Looks good.", "risks": [],
+                },
+                reviewer_id="critic-v1",
+            )
+
+    def test_replay_case_fields_and_aggregate_payload_are_bounded(self):
+        base = {
+            "candidate_id": "bounded-cases",
+            "candidate_text": "candidate",
+            "replay": lambda candidate, value: "expected",
+            "regression": lambda: True,
+            "independent_review": lambda candidate, outcomes: {
+                "approved": True, "rationale": "Looks good.", "risks": [],
+            },
+            "reviewer_id": "critic-v1",
+        }
+        with self.assertRaisesRegex(ValueError, "16000"):
+            self.pipeline.evaluate(
+                **base, cases=[ReplayCase("case", "x" * 16001, "expected")],
+            )
+        with self.assertRaisesRegex(ValueError, "1 MB"):
+            self.pipeline.evaluate(
+                **base,
+                cases=[
+                    ReplayCase(f"case-{index}", "x" * 10000, "y" * 10000)
+                    for index in range(51)
+                ],
+            )
+        with self.assertRaisesRegex(ValueError, "128"):
+            self.pipeline.evaluate(
+                **base, cases=[ReplayCase("c" * 129, "input", "expected")],
+            )
+
+    def test_oversized_replay_output_fails_closed_without_hashing_it(self):
+        result = self.pipeline.evaluate(
+            "oversized-output",
+            "candidate",
+            [ReplayCase("case", "input", "expected")],
+            replay=lambda candidate, value: "x" * 16001,
+            regression=lambda: True,
+            independent_review=lambda candidate, outcomes: {
+                "approved": True, "rationale": "Looks good.", "risks": [],
+            },
+            reviewer_id="critic-v1",
+        )
+        self.assertFalse(result.replay_passed)
+        self.assertTrue(self.pipeline.verify(
+            result.artifact_id,
+            candidate_id="oversized-output",
+            candidate_text="candidate",
+        ))
+
 if __name__ == "__main__":
     unittest.main()
