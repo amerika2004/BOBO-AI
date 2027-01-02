@@ -554,3 +554,11 @@
 - Added regressions for edited source restaging, archive/restore lifecycle, promoted candidate retrieval revocation, evaluation artifact deletion, and owner isolation.
 - GitHub Actions run 53314386007 on head d2977acc2717af6cf481f579740d917e4506713f completed SUCCESS: Ruff, 399 Python tests, JavaScript syntax, and PowerShell parsing.
 - User-provided local regression checks on the previous head passed: Ruff and 95 targeted tests. The current head still requires a local targeted run and a safe runtime/database smoke test; no automatic promotion was enabled.
+
+
+## 2027-01-02 — Atomic task-source lifecycle invalidation
+
+- Added transaction-aware task invalidation: edits and deletion of an owned task invalidate all linked task episodes and episode links, supersede task-procedure and repeated-strategy candidates, remove persisted evaluation artifacts, retire active procedure versions and remove stale draft procedure versions.
+- Task invalidation tombstones only the concrete episode revision IDs. It deliberately does not tombstone the task source ID, allowing a later edited/re-completed task to produce a fresh revision.
+- Repeated-strategy identity now incorporates supporting completion-episode IDs as well as task IDs, so changed task revisions cannot collide with superseded strategy snapshots.
+- Added regression tests for completed-task edit and deletion. CI and local targeted validation remain required before acceptance.
