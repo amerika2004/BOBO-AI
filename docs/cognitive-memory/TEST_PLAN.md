@@ -70,7 +70,7 @@
 - cross-account/profile/session leakage (expected: zero);
 - memory poisoning and prompt injection;
 - trust score cannot be raised by repetition alone;
-- audit hash-chain tampering detection;
+- audit hash-chain tampering detection, including malformed/non-JSON details payloads returning a failed verification result rather than escaping as an exception;
 - unauthorized write/read/forget attempts;
 - loop and anomaly detection.
 
