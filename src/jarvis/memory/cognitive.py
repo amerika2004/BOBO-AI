@@ -1543,6 +1543,79 @@ class CognitiveMemory:
             "source_records_deleted": source_records_deleted,
         }
 
+    def invalidate_legacy_memory_source(
+        self, memory_id: int, *, reason: str, connection: sqlite3.Connection,
+        occurred_at: str,
+    ) -> int:
+        """Supersede every derived candidate when its legacy source changes.
+
+        The caller owns an active write transaction that also mutates the source
+        memory row. Keeping both operations on the same connection prevents stale
+        promoted knowledge from surviving an edit or archive transition.
+        """
+        if not isinstance(memory_id, int) or isinstance(memory_id, bool) or memory_id < 1:
+            raise CognitiveMemoryError("legacy memory id must be a positive integer")
+        if not isinstance(reason, str) or not reason.strip():
+            raise CognitiveMemoryError("an invalidation reason is required")
+        if not isinstance(connection, sqlite3.Connection):
+            raise CognitiveMemoryError("an active SQLite connection is required")
+        if not isinstance(occurred_at, str) or not occurred_at.strip():
+            raise CognitiveMemoryError("an invalidation timestamp is required")
+
+        rows = connection.execute(
+            "SELECT id,state,provenance_json FROM cognitive_candidates WHERE owner_id=?",
+            (self.owner_id,),
+        ).fetchall()
+        matched: list[tuple[str, str]] = []
+        for row in rows:
+            try:
+                provenance = json.loads(row["provenance_json"])
+            except (TypeError, json.JSONDecodeError) as exc:
+                raise CognitiveMemoryError(
+                    "cannot invalidate legacy memory because candidate provenance is invalid"
+                ) from exc
+            if not isinstance(provenance, dict):
+                raise CognitiveMemoryError(
+                    "cannot invalidate legacy memory because candidate provenance is invalid"
+                )
+            if (
+                provenance.get("source_type") == "legacy_memory"
+                and str(provenance.get("source_id")) == str(memory_id)
+            ):
+                matched.append((row["id"], row["state"]))
+
+        if not matched:
+            return 0
+        evaluation_table = connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' "
+            "AND name='cognitive_evaluations'"
+        ).fetchone()
+        reason_digest = hashlib.sha256(reason.strip().encode("utf-8")).hexdigest()
+        invalidated = 0
+        for candidate_id, state in matched:
+            if state in {"draft", "validated", "promoted"}:
+                connection.execute(
+                    "UPDATE cognitive_candidates SET state='superseded',"
+                    "validation_json=NULL,updated_at=? WHERE id=? AND owner_id=?",
+                    (occurred_at, candidate_id, self.owner_id),
+                )
+                invalidated += 1
+            if evaluation_table is not None:
+                connection.execute(
+                    "DELETE FROM cognitive_evaluations WHERE owner_id=? AND candidate_id=?",
+                    (self.owner_id, candidate_id),
+                )
+            self._audit(
+                connection, "candidate.source_invalidated", candidate_id,
+                {
+                    "memory_id": memory_id,
+                    "previous_state": state,
+                    "reason_digest": reason_digest,
+                },
+                occurred_at,
+            )
+        return invalidated
+
     def forget_legacy_memory_source(
         self, memory_id: int, *, reason: str,
     ) -> dict[str, Any]:
