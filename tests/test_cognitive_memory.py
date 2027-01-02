@@ -1,6 +1,7 @@
 """Tests for governed cognitive memory foundation."""
 from __future__ import annotations
 
+import sqlite3
 import tempfile
 import unittest
 from pathlib import Path
@@ -553,7 +554,7 @@ class CognitiveMemoryTests(unittest.TestCase):
             content="A guarded procedure.", provenance={"source": "test"},
         )
         self.memory.create_procedure_version("guarded.procedure", "procedure-state")
-        with self.assertRaises(Exception):
+        with self.assertRaises(sqlite3.IntegrityError):
             with self.memory._session() as db:
                 db.execute(
                     "UPDATE cognitive_procedure_versions SET status='retired',"
