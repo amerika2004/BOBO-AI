@@ -579,12 +579,17 @@ class CognitiveMemoryTests(unittest.TestCase):
         self.memory.create_procedure_version("release.deploy", "procedure-regression")
         self.memory.activate_procedure_version("release.deploy", 2, fast_artifact)
 
+        self.memory.supersede_candidate(
+            "procedure-regression", "procedure-stable",
+            reason="The previous procedure was superseded before rollback",
+        )
         rollback = self.memory.create_procedure_rollback_version(
             "release.deploy", 1, reason="Regression observed in version 2",
         )
         self.assertEqual(rollback["version"], 3)
-        self.assertEqual(rollback["candidate_id"], "procedure-stable")
-        fresh_artifact = self._artifact(self.memory, "procedure-stable")
+        self.assertNotEqual(rollback["candidate_id"], "procedure-stable")
+        fresh_artifact = self._artifact(self.memory, rollback["candidate_id"])
+        self.memory.promote_candidate(rollback["candidate_id"], fresh_artifact)
         self.memory.activate_procedure_version(
             "release.deploy", 3, fresh_artifact,
         )
