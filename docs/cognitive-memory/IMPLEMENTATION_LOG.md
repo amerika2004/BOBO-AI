@@ -453,3 +453,12 @@
 
 - Reviewer and primary model identities are normalized for whitespace, case and the `:latest` tag before independence checks. This closes simple alias bypasses in the local reviewer boundary.
 - Added regression coverage for mixed-case and whitespace-padded aliases.
+
+
+## 2027-01-02 — Governed procedural versioning
+
+- Added schema v8 `cognitive_procedure_versions` with owner-scoped monotonic version numbering, immutable identity, candidate snapshot hashes and draft/active/retired lifecycle.
+- Added explicit version registration, artifact-gated activation, atomic previous-version retirement, audited retirement and owner-scoped listing.
+- Candidate forget now removes linked procedure-version rows together with evaluation artifacts.
+- Added migration, activation, rollover, owner-isolation, key-validation and forget-propagation tests.
+- No HTTP/UI activation endpoint or automatic procedure extraction was added; activation remains a trusted local API operation guarded by persisted evaluation evidence.
