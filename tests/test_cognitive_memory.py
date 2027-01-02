@@ -19,6 +19,16 @@ class CognitiveMemoryTests(unittest.TestCase):
         self.path = Path(self.temp.name) / "memory.sqlite3"
         self.memory = CognitiveMemory(self.path, owner_id="alice")
 
+    def test_uninitialized_read_store_does_not_create_database_or_schema(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "not-created.sqlite3"
+            memory = CognitiveMemory(path, owner_id="alice", initialize=False)
+            self.assertEqual(memory.list_candidates(), [])
+            self.assertEqual(memory.list_episodes(), [])
+            self.assertEqual(memory.retrieve_promoted("deployment policy"), [])
+            self.assertEqual(memory.list_episode_links("missing"), [])
+            self.assertFalse(path.exists())
+
     def _artifact(self, memory, candidate_id, *, regression=True, review=True):
         candidate = next(
             item for item in memory.list_candidates() if item["id"] == candidate_id
