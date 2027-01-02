@@ -1061,8 +1061,13 @@ class CognitiveMemory:
                 "SELECT * FROM cognitive_candidates WHERE id=? AND owner_id=?",
                 (candidate_id, self.owner_id),
             ).fetchone()
-            if row is None or row["kind"] != "procedure":
-                raise CognitiveMemoryError("an owned procedure candidate is required")
+            if (
+                row is None or row["kind"] != "procedure"
+                or row["state"] not in {"draft", "promoted"}
+            ):
+                raise CognitiveMemoryError(
+                    "an owned draft or promoted procedure candidate is required"
+                )
             exists = db.execute(
                 "SELECT 1 FROM cognitive_procedure_versions "
                 "WHERE owner_id=? AND candidate_id=?",
@@ -1159,8 +1164,8 @@ class CognitiveMemory:
             ).fetchone()
             if target is None:
                 raise CognitiveMemoryError("rollback target version not found")
-            if target["status"] == "active":
-                raise CognitiveMemoryError("rollback target is already active")
+            if target["status"] != "retired":
+                raise CognitiveMemoryError("rollback target must be a retained retired version")
             candidate = db.execute(
                 "SELECT * FROM cognitive_candidates WHERE owner_id=? AND id=?",
                 (self.owner_id, target["candidate_id"]),
@@ -1224,7 +1229,10 @@ class CognitiveMemory:
         self, procedure_key: str | None = None, *, active_only: bool = False,
         limit: int = 100,
     ) -> list[dict[str, Any]]:
-        if not 1 <= limit <= 500:
+        if (
+            not isinstance(limit, int) or isinstance(limit, bool)
+            or not 1 <= limit <= 500
+        ):
             raise CognitiveMemoryError("limit must be between 1 and 500")
         if procedure_key is not None:
             procedure_key = self._validate_procedure_key(procedure_key)
@@ -1306,8 +1314,17 @@ class CognitiveMemory:
                 "VALUES (?,?,?,'supersedes',?)",
                 (self.owner_id, candidate_id, superseded_id, now),
             )
+            retired_versions = db.execute(
+                "UPDATE cognitive_procedure_versions SET status='retired',retired_at=? "
+                "WHERE owner_id=? AND candidate_id=? AND status='active'",
+                (now, self.owner_id, superseded_id),
+            ).rowcount
+            details["procedure_versions_retired"] = retired_versions
             self._audit(db, "candidate.superseded", superseded_id, details, now)
-        return {"id": superseded_id, "state": "superseded"}
+        return {
+            "id": superseded_id, "state": "superseded",
+            "procedure_versions_retired": retired_versions,
+        }
 
     def forget_candidate(self, candidate_id: str, *, reason: str) -> dict[str, Any]:
         """Hard-delete an owned candidate and its graph edges, retaining a minimal audit event."""
