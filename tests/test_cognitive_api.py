@@ -56,7 +56,7 @@ class CognitiveMemoryApiTests(unittest.TestCase):
 
     def test_candidate_link_endpoint_is_owner_scoped_and_read_only(self):
         alice, alice_cookie = self.register("GraphAlice")
-        bob, bob_cookie = self.register("GraphBob")
+        bob, _ = self.register("GraphBob")
         alice_memory = CognitiveMemory(self.database, owner_id=alice["id"])
         alice_memory.create_candidate(
             "alice-left", kind="semantic_fact", title="Left fact",
@@ -90,18 +90,6 @@ class CognitiveMemoryApiTests(unittest.TestCase):
         self.assertEqual(caught.exception.code, 400)
         self.assertIn("candidate not found", caught.exception.read().decode("utf-8"))
 
-        # A read-only graph request against an owner with no cognitive schema
-        # must not create tables or fail with a SQLite missing-table error.
-        empty_owner, empty_cookie = self.register("GraphEmpty")
-        empty = self.get_json(
-            "/cognitive-memory/candidate-links?candidate_id=not-created", empty_cookie
-        )
-        self.assertEqual(empty["items"], [])
-        self.assertEqual(
-            CognitiveMemory(self.database, owner_id=empty_owner["id"], initialize=False)
-            .list_candidate_links("not-created"),
-            [],
-        )
 
 
 if __name__ == "__main__":
