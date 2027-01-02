@@ -147,6 +147,19 @@ class CognitiveMemoryTests(unittest.TestCase):
         artifact_id = self._artifact(self.memory, candidate_id)
         return self.memory.promote_candidate(candidate_id, artifact_id)
 
+    def test_audit_verification_fails_closed_on_malformed_json(self):
+        self.memory.record_episode(
+            "audit-corruption", event_type="task.completed", payload={},
+            provenance={"source": "test"},
+            occurred_at="2027-01-02T00:00:00Z",
+        )
+        with self.memory._session() as db:
+            db.execute(
+                "UPDATE cognitive_audit SET details_json=? WHERE owner_id=?",
+                ("{malformed", "alice"),
+            )
+        self.assertFalse(self.memory.verify_audit_chain())
+
     def test_episode_is_owner_scoped_and_audited(self):
         self.memory.record_episode(
             "ep-1", event_type="tool.completed",
