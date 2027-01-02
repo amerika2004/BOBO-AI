@@ -151,3 +151,4 @@ LongMemEval, LoCoMo, PersonaMem и другие внешние наборы ис
 - Boolean-only independent-review callbacks must fail closed; only a bounded structured decision with rationale and risk list can pass.
 - Evaluation artifact verification must reject malformed top-level fields, malformed replay cases, duplicate case IDs, inconsistent replay hashes and malformed reviewer decisions.
 - Cognitive context must JSON-encode recalled records and escape `<`, `>` and `&`; stored content containing newlines or a closing data-boundary marker must remain data and must not alter the prompt boundary.
+- Reviewer identity checks must reject primary-model aliases differing only by case, surrounding whitespace or the `:latest` tag.
