@@ -28,6 +28,7 @@ class CognitiveMemoryTests(unittest.TestCase):
             self.assertEqual(memory.list_episodes(), [])
             self.assertEqual(memory.retrieve_promoted("deployment policy"), [])
             self.assertEqual(memory.list_episode_links("missing"), [])
+            self.assertEqual(memory.list_candidate_links("missing"), [])
             self.assertFalse(path.exists())
 
     def test_candidate_promotion_service_runs_all_gates_and_promotes_exact_draft(self):
