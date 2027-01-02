@@ -4,6 +4,10 @@
 - Статус: целевая спецификация, не описание уже реализованного состояния
 - Область: память, обучение на опыте, консолидация, governance, наблюдаемость
 
+## Целостность доказательств для promotion
+
+Продвижение кандидата допускается только при наличии сохранённого evaluation artifact, привязанного к каноническому снимку идентификатора, типа, заголовка, содержимого, provenance, confidence и временной валидности кандидата. Перед сменой состояния в одной транзакции проверяются digest артефакта и результаты всех обязательных gates. Артефакты имеют срок действия, защищены от UPDATE на уровне SQLite и удаляются при явном забывании исходного кандидата. Reviewer должен использовать отдельную модель; production-grade изоляция, orchestration и операционная политика остаются отдельными критериями приёмки.
+
 ## 1. Цель
 
 Создать управляемую когнитивную подсистему BoboAI. Память — не один векторный индекс и не пассивное хранилище, а жизненный цикл операций: capture → validate → store → retrieve → use → evaluate → consolidate → revise/forget. Система должна улучшать выполнение повторяющихся задач, сохранять происхождение знаний, защищаться от отравления памяти и не ухудшать подтверждённые возможности агента.
@@ -34,10 +38,10 @@
 - timestamp и temporal validity (valid_from / valid_until или эквивалент);
 - provenance: источник, канал (текст/речь/зрение/действие/tool), автор/компонент и ссылка на исходное событие;
 - confidence и trust metadata;
-- outcome, связи с задачей/шагом/артефактом;
+- outcome, связи с задачей/шагом/артефактом; owner-scoped episode relations `followed_by`, `caused_by`, `part_of`, `related_to`;
 - append-only историю событий; исправления и supersession не должны бесследно переписывать историю.
 
-Сырые траектории не превращаются автоматически в исполняемые инструкции.
+Сырые траектории не превращаются автоматически в исполняемые инструкции. Tool episodes сохраняют имя инструмента, outcome, argument-key metadata и hash безопасного summary; raw arguments и raw summary не копируются в когнитивную память.
 
 ### 2.3. Слой 2 — семантическая память
 
@@ -81,7 +85,7 @@ ReasoningBank-подобный подход означает извлечени�
 
 ## 3. Retrieval
 
-Гибридный pipeline: sparse keyword + dense semantic + graph/relational traversal. Retrieval обязан учитывать scope, тип памяти, временную актуальность, provenance и доверие.
+Гибридный pipeline: sparse keyword/BM25 + dense semantic cosine + graph/relational traversal. Dense cache keyed by owner/candidate/model/fingerprint, refreshed asynchronously in bounded batches and deleted with its candidate. Retrieval обязан учитывать scope, тип памяти, временную актуальность, provenance и доверие. Cognitive candidates могут быть global или привязаны к project; retrieval в активном проекте включает global и текущий project, но исключает соседние проекты. Supersession не должна менять lifecycle кандидатов из другого project scope.
 
 Стартовая формула для экспериментов:
 
@@ -128,7 +132,7 @@ Judge не является источником истины. Его вывод
 - **Natural decay:** затухание salience с reinforcement при подтверждённом использовании.
 - **Supersession:** новый факт помечает старый как superseded; история и provenance сохраняются.
 - **TTL:** ограниченный срок хранения для данных, которым он назначен политикой.
-- **Forced forget:** проверяемая операция по запросу пользователя или security policy, с распространением на индексы, кеши и производные записи согласно правилам удаления.
+- **Forced forget:** проверяемая операция по запросу пользователя или security policy, с распространением на индексы, кеши и производные записи согласно правилам удаления. Cognitive forget удаляет derived vectors/FTS/graph/evaluation artifacts, очищает pending legacy sources или tool-action source rows, а hashed owner-scoped tombstones блокируют повторный импорт.
 
 Чувствительные данные не должны сохраняться без необходимости. Safety-critical правила защищены от автоматического decay, но не от законного/явного удаления: удаление должно корректно разрешать конфликт между безопасностью, правами пользователя и политикой продукта, а не оставлять тайные копии.
 
@@ -222,7 +226,7 @@ Security/operations:
 | Решение | Преимущества | Цена/риск | Политика |
 |---|---|---|---|
 | SQLite + FTS5 | Уже используется, локально, просто, транзакционно | Ограничения на конкурентную нагрузку и масштабирование | Предпочтительный стартовый backend |
-| Dense vectors | Семантический recall | Модель эмбеддингов, индекс/кеш, latency | Использовать существующий Ollama embedding path |
+| Dense vectors | Семантический recall | Модель эмбеддингов, индекс/кеш, latency | Реализован owner/model/fingerprint cache на существующем Ollama embedding path; веса fusion требуют benchmark calibration |
 | Graph в SQLite/relational | Отношения и traversal без нового сервиса | Сложнее запросы и схема | Сначала проверить достаточность relational graph |
 | Отдельный graph DB / vector DB | Масштабирование специализированных запросов | Операционная сложность, синхронизация, lock-in | Только после измерений |
 | Scaffold learning | Быстро, прозрачно, обратимо | Не меняет базовые веса | Первый обучающий контур |
@@ -232,3 +236,14 @@ Security/operations:
 ## 12. Ограничения и честность
 
 Эта спецификация задаёт цель, а не обещает уровень конкретных коммерческих систем. Слова «флагманский», «sleep learning» и «самообучение» не заменяют измерений. Ни один этап не считается готовым по наличию файла, интерфейса или демонстрации; нужны воспроизводимые проверки.
+
+
+### Procedural version storage contract
+
+- A procedure key is owner-scoped and versions are positive, monotonically increasing integers.
+- Version identity (owner, key, version, candidate ID, candidate snapshot hash, creation time) is immutable.
+- Only a promoted procedure candidate with a matching, unexpired persisted replay/regression/independent-review artifact may become active.
+- Activating a version retires the previous active version in the same transaction; retiring the active version requires a reason and creates an audit event.
+- Explicit forget propagates to all version records and associated evaluation artifacts for the candidate.
+
+Rollback creates a fresh draft procedure candidate copied from a retained historical snapshot, with explicit provenance lineage. The new candidate must pass normal candidate promotion, and its new procedure version must pass a fresh evaluation artifact before activation; retired history is never reactivated or rewritten.

@@ -102,26 +102,55 @@ def list_suggestions(store):
 
 
 def review_suggestion(store, suggestion_id, action, replace_id=None):
+    """Atomically review a suggestion and apply its memory change exactly once."""
     _initialize(store)
     if action not in {"accept", "reject"}:
         raise ValueError("Unknown review action")
+    owner = store.owner_id or ""
     with store._session() as db:
+        db.execute("BEGIN IMMEDIATE")
         row = db.execute(
             "SELECT * FROM memory_suggestions WHERE id=? AND owner=? AND status='pending'",
-            (suggestion_id, store.owner_id or "")).fetchone()
-    if row is None:
-        return False
-    if action == "accept":
-        if replace_id is not None:
-            existing = store.get_memory(int(replace_id))
-            if existing is None or existing.kind != row["kind"]:
-                raise ValueError("Related memory not found or has a different type")
-            store.update_memory(existing.id, title=row["title"], content=row["content"],
-                                source="Диалог пользователя: " + row["quote"])
-        else:
-            store.create_memory(row["kind"], row["title"], row["content"],
-                                source="Диалог пользователя: " + row["quote"])
-    with store._session() as db:
-        db.execute("UPDATE memory_suggestions SET status=? WHERE id=? AND owner=?",
-                   (action, suggestion_id, store.owner_id or ""))
+            (suggestion_id, owner),
+        ).fetchone()
+        if row is None:
+            return False
+
+        if action == "accept":
+            title = store._clean_text(row["title"], "title")
+            content = store._clean_text(row["content"], "content")
+            source = store._clean_text(
+                "Диалог пользователя: " + row["quote"], "source"
+            )
+            if replace_id is not None:
+                try:
+                    memory_id = int(replace_id)
+                except (TypeError, ValueError) as exc:
+                    raise ValueError("Related memory id must be an integer") from exc
+                existing = db.execute(
+                    "SELECT kind FROM memories WHERE id=? AND owner_id IS ?",
+                    (memory_id, store.owner_id),
+                ).fetchone()
+                if existing is None or existing["kind"] != row["kind"]:
+                    raise ValueError("Related memory not found or has a different type")
+                db.execute(
+                    "UPDATE memories SET title=?,content=?,source=?,updated_at=? "
+                    "WHERE id=? AND owner_id IS ?",
+                    (title, content, source, store._now(), memory_id, store.owner_id),
+                )
+            else:
+                db.execute(
+                    "INSERT INTO memories(owner_id,kind,title,content,source,confidence,"
+                    "tags,created_at,updated_at) VALUES (?,?,?,?,?,1.0,'[]',?,?)",
+                    (store.owner_id, row["kind"], title, content, source,
+                     store._now(), store._now()),
+                )
+
+        cursor = db.execute(
+            "UPDATE memory_suggestions SET status=? "
+            "WHERE id=? AND owner=? AND status='pending'",
+            (action, suggestion_id, owner),
+        )
+        if cursor.rowcount != 1:
+            raise RuntimeError("Suggestion review lost its pending-state claim")
     return True

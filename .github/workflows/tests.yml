@@ -2,9 +2,14 @@ name: BoboAI checks
 
 on:
   push:
-    branches: [main]
+    branches: [main, cognitive-memory-modernization]
   pull_request:
     branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: boboai-checks-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read

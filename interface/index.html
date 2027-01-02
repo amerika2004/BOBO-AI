@@ -142,12 +142,30 @@
     </section>
     <section id="learning-view" class="view panel" hidden>
       <h1 data-i18n="title_learning">Обучение</h1>
-      <p data-i18n="learning_desc">Знания из исследований и опыт задач обрабатываются автоматически. Здесь отображается история обработки.</p>
+      <p data-i18n="learning_desc">Система собирает подтверждённые источниками предложения и эпизоды задач. Черновики не попадают в активную память без проверки.</p>
       <div class="device-toolbar">
         <select id="learning-filter" aria-label="Статус"><option value="pending" data-i18n="pending_review">На проверке</option><option value="accepted" data-i18n="accepted">Принятые</option><option value="rejected" data-i18n="rejected">Отклонённые</option><option value="" data-i18n="all">Все</option></select>
         <button id="learning-refresh" data-i18n="refresh">Обновить</button>
       </div>
       <p id="learning-status" aria-live="polite"></p><div id="learning-items"></div>
+      <section class="task-monitor" aria-labelledby="cognitive-memory-title">
+        <div class="task-monitor-heading">
+          <div><h2 id="cognitive-memory-title">Когнитивная память</h2>
+            <p>Эпизоды и кандидаты, ожидающие проверки. Черновики не становятся активными знаниями автоматически.</p></div>
+          <button id="cognitive-refresh" type="button">Обновить</button>
+        </div>
+        <p id="cognitive-status" aria-live="polite"></p>
+        <div class="device-toolbar">
+          <label for="cognitive-query">Проверка поиска по активной памяти</label>
+          <input id="cognitive-query" type="search" placeholder="Введите запрос для retrieval debugger">
+          <input id="cognitive-project" type="text" placeholder="Проект (необязательно)">
+          <button id="cognitive-retrieve" type="button">Проверить retrieval</button>
+        </div>
+        <p id="cognitive-retrieval-status" aria-live="polite"></p>
+        <div id="cognitive-retrieval-results"></div>
+        <div id="cognitive-candidates"></div>
+        <div id="cognitive-episodes"></div>
+      </section>
     </section>
     <section id="vision-view" class="view panel vision-workspace" hidden>
       <header class="vision-heading">

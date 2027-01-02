@@ -88,6 +88,28 @@ class AdvancedMemoryTests(unittest.TestCase):
         self.assertEqual(list_suggestions(self.store), [])
         self.assertFalse(review_suggestion(self.store, suggestions[0]["id"], "accept"))
 
+    def test_suggestion_review_is_atomic_under_concurrent_accepts(self):
+        from concurrent.futures import ThreadPoolExecutor
+
+        with patch("jarvis.memory.suggestions.threading.Thread", ImmediateThread):
+            suggest_from_dialogue(self.store, self.model, "Я люблю короткие ответы")
+        suggestion_id = list_suggestions(self.store)[0]["id"]
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            results = list(pool.map(
+                lambda _: review_suggestion(self.store, suggestion_id, "accept"),
+                range(2),
+            ))
+        self.assertEqual(sorted(results), [False, True])
+        self.assertEqual(len(list(self.store.iter_memories())), 1)
+
+    def test_rejecting_suggestion_does_not_create_memory(self):
+        with patch("jarvis.memory.suggestions.threading.Thread", ImmediateThread):
+            suggest_from_dialogue(self.store, self.model, "Я люблю короткие ответы")
+        suggestion_id = list_suggestions(self.store)[0]["id"]
+        self.assertTrue(review_suggestion(self.store, suggestion_id, "reject"))
+        self.assertEqual(list(self.store.iter_memories()), [])
+        self.assertFalse(review_suggestion(self.store, suggestion_id, "reject"))
+
     def test_stream_yields_text_and_completion(self):
         registry = SimpleNamespace(definitions=[])
         events = list(run_tool_chat_stream(self.model, [], registry))

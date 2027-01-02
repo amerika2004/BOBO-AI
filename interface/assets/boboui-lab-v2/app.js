@@ -535,7 +535,193 @@
         list.append(card);
       }
     } catch (error) { status.textContent = t('loading_error').replace('{error}', error.message); }
+    await loadCognitiveMemory();
   }
+  async function debugCognitiveRetrieval() {
+    const query = $('cognitive-query').value.trim();
+    const status = $('cognitive-retrieval-status');
+    const results = $('cognitive-retrieval-results');
+    if (!query) { status.textContent = 'Введите поисковый запрос.'; return; }
+    status.textContent = t('loading');
+    results.replaceChildren();
+    try {
+      const project = $('cognitive-project').value.trim();
+      const params = 'q=' + encodeURIComponent(query) + '&limit=10'
+        + (project ? '&project=' + encodeURIComponent(project) : '');
+      const data = await api('/cognitive-memory/retrieve?' + params);
+      for (const item of data.items) {
+        const card = document.createElement('article'); card.className = 'panel-item';
+        const title = document.createElement('strong'); title.textContent = item.title;
+        const meta = document.createElement('small');
+        const score = Number(item.retrieval_score);
+        meta.textContent = item.retrieval_reason + ' · score ' + (Number.isFinite(score) ? score.toFixed(3) : 'n/a')
+          + (item.bm25_rank ? ' · BM25 rank ' + item.bm25_rank : '')
+          + (item.dense_similarity !== null && item.dense_similarity !== undefined
+            ? ' · dense cosine ' + item.dense_similarity : '')
+          + ' · ' + item.kind + (item.project ? ' · ' + item.project : ' · global');
+        const body = document.createElement('p'); body.textContent = item.content;
+        const trace = document.createElement('small');
+        const components = item.score_components || {};
+        const scoreDetail = components.graph_seed_weight
+          ? ' · graph weight ' + components.graph_seed_weight + ' · seed score ' + components.seed_score
+          : ' · title/body hits ' + (components.title_term_hits || 0) + '/' + (components.body_term_hits || 0)
+            + ' · confidence ×' + (components.confidence_multiplier || 0)
+            + ' · BM25 bonus ' + (components.bm25_rank_bonus || 0);
+        trace.textContent = 'Matched: ' + (Array.isArray(item.matched_terms) ? item.matched_terms.join(', ') : '')
+          + scoreDetail
+          + (item.via_candidate_id ? ' · via ' + item.via_candidate_id + ' (' + item.via_relation + ')' : '');
+        card.append(title, meta, body, trace);
+        results.append(card);
+      }
+      status.textContent = 'Найдено активных кандидатов: ' + data.items.length;
+      if (!data.items.length) {
+        const empty = document.createElement('p'); empty.textContent = 'Подходящих активных записей нет.';
+        results.append(empty);
+      }
+    } catch (error) {
+      status.textContent = t('loading_error').replace('{error}', error.message);
+    }
+  }
+  $('cognitive-retrieve').addEventListener('click', debugCognitiveRetrieval);
+  $('cognitive-query').addEventListener('keydown', event => {
+    if (event.key === 'Enter') { event.preventDefault(); debugCognitiveRetrieval(); }
+  });
+  async function loadCognitiveMemory() {
+    const status = $('cognitive-status');
+    status.textContent = t('loading');
+    try {
+      const [candidateData, episodeData] = await Promise.all([
+        api('/cognitive-memory/candidates?limit=100'),
+        api('/cognitive-memory/episodes?limit=100')
+      ]);
+      const candidates = $('cognitive-candidates');
+      const episodes = $('cognitive-episodes');
+      candidates.replaceChildren();
+      episodes.replaceChildren();
+      const heading = document.createElement('h3');
+      heading.textContent = 'Кандидаты знаний';
+      candidates.append(heading);
+      for (const item of candidateData.items) {
+        const card = document.createElement('article'); card.className = 'panel-item';
+        const title = document.createElement('strong'); title.textContent = item.title;
+        const meta = document.createElement('small');
+        meta.textContent = item.kind + ' · ' + item.state + ' · confidence ' + item.confidence + (item.project ? ' · project ' + item.project : ' · global');
+        const body = document.createElement('p'); body.textContent = item.content;
+        const provenance = document.createElement('small');
+        provenance.textContent = 'Источник: ' + (item.provenance.source_ref || item.provenance.source_type || 'не указан');
+        card.append(title, meta, body, provenance);
+        const graphButton = document.createElement('button');
+        graphButton.type = 'button';
+        graphButton.textContent = 'Показать связи';
+        const graphDetails = document.createElement('div');
+        graphDetails.hidden = true;
+        graphButton.addEventListener('click', async () => {
+          if (!graphDetails.hidden) {
+            graphDetails.hidden = true;
+            graphButton.textContent = 'Показать связи';
+            return;
+          }
+          graphButton.disabled = true;
+          try {
+            const graph = await api('/cognitive-memory/candidate-links?candidate_id=' + encodeURIComponent(item.id));
+            graphDetails.replaceChildren();
+            if (!graph.items.length) {
+              const empty = document.createElement('small');
+              empty.textContent = 'Связей пока нет.';
+              graphDetails.append(empty);
+            } else {
+              for (const link of graph.items) {
+                const line = document.createElement('p');
+                const otherId = link.source_id === item.id ? link.target_id : link.source_id;
+                const other = candidateData.items.find(candidate => candidate.id === otherId);
+                line.textContent = link.relation + ' · ' + (other ? other.title : otherId);
+                graphDetails.append(line);
+              }
+            }
+            graphDetails.hidden = false;
+            graphButton.textContent = 'Скрыть связи';
+          } catch (error) {
+            status.textContent = t('loading_error').replace('{error}', error.message);
+          } finally {
+            graphButton.disabled = false;
+          }
+        });
+        card.append(graphButton, graphDetails);
+        if (item.state === 'draft') {
+          const reject = document.createElement('button');
+          reject.type = 'button';
+          reject.textContent = 'Отклонить';
+          reject.addEventListener('click', async () => {
+            reject.disabled = true;
+            try {
+              await api('/cognitive-memory/candidates/' + encodeURIComponent(item.id) + '/reject',
+                'POST', {reason: 'Отклонено при пользовательской проверке'});
+              await loadCognitiveMemory();
+            } catch (error) {
+              status.textContent = t('loading_error').replace('{error}', error.message);
+              reject.disabled = false;
+            }
+          });
+          card.append(reject);
+        }
+        const forgetCandidate = document.createElement('button');
+        forgetCandidate.type = 'button';
+        forgetCandidate.textContent = 'Забыть кандидат';
+        forgetCandidate.addEventListener('click', async () => {
+          if (!confirm('Удалить кандидата, его связи, evaluation artifacts и derived vectors? Источник не будет импортирован повторно.')) return;
+          forgetCandidate.disabled = true;
+          try {
+            await api('/cognitive-memory/candidates/' + encodeURIComponent(item.id) + '/forget',
+              'POST', {reason: 'Пользователь запросил удаление из Memory UI'});
+            await loadCognitiveMemory();
+          } catch (error) {
+            status.textContent = t('loading_error').replace('{error}', error.message);
+            forgetCandidate.disabled = false;
+          }
+        });
+        card.append(forgetCandidate);
+        candidates.append(card);
+      }
+      if (!candidateData.items.length) {
+        const empty = document.createElement('p'); empty.textContent = 'Кандидатов пока нет.'; candidates.append(empty);
+      }
+      const episodeHeading = document.createElement('h3');
+      episodeHeading.textContent = 'Последние эпизоды';
+      episodes.append(episodeHeading);
+      for (const item of episodeData.items) {
+        const card = document.createElement('article'); card.className = 'panel-item';
+        const title = document.createElement('strong'); title.textContent = item.event_type;
+        const meta = document.createElement('small');
+        meta.textContent = item.occurred_at + (item.outcome ? ' · ' + item.outcome : '') + (item.links && item.links.length ? ' · links ' + item.links.length : '');
+        const body = document.createElement('p');
+        const payload = JSON.parse(item.payload_json);
+        body.textContent = payload.title || payload.tool_name || payload.task_id || JSON.stringify(payload);
+        const forget = document.createElement('button');
+        forget.type = 'button';
+        forget.textContent = 'Забыть эпизод';
+        forget.addEventListener('click', async () => {
+          if (!confirm('Удалить эпизод и его связи? Зависимые записи потребуют отдельного удаления.')) return;
+          forget.disabled = true;
+          try {
+            await api('/cognitive-memory/episodes/' + encodeURIComponent(item.id) + '/forget',
+              'POST', {reason: 'Пользователь запросил удаление из Memory UI'});
+            await loadCognitiveMemory();
+          } catch (error) {
+            status.textContent = t('loading_error').replace('{error}', error.message);
+            forget.disabled = false;
+          }
+        });
+        card.append(title, meta, body, forget); episodes.append(card);
+      }
+      if (!episodeData.items.length) {
+        const empty = document.createElement('p'); empty.textContent = 'Эпизодов пока нет.'; episodes.append(empty);
+      }
+      status.textContent = 'Черновиков: ' + candidateData.items.length + ' · эпизодов: ' + episodeData.items.length;
+    } catch (error) {
+      status.textContent = t('loading_error').replace('{error}', error.message);
+    }
+  }
+  $('cognitive-refresh').onclick = loadCognitiveMemory;
   $('learning-filter').onchange = loadLearning;
   $('learning-refresh').onclick = loadLearning;
   $('project-index-refresh').onclick = async () => {

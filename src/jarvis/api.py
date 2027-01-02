@@ -23,6 +23,7 @@ from jarvis.accounts import AccountError, AccountStore
 from jarvis.build_info import REVISION
 from jarvis.config import Settings
 from jarvis.memory import MemoryStore
+from jarvis.memory.cognitive import CognitiveMemory
 from jarvis.memory.commands import resolve_memory_command
 from jarvis.memory.context import chat_context
 from jarvis.memory.suggestions import list_suggestions, review_suggestion, suggest_from_dialogue
@@ -564,6 +565,83 @@ def make_handler(
                 try:
                     items = community.list_shared(self.user_memory, query.get("q", [""])[0])
                 except (ValueError, TypeError) as exc:
+                    self._send_invalid(exc)
+                    return
+                self._send_json(200, {"items": items})
+                return
+            if request.path == "/cognitive-memory/retrieve":
+                query = parse_qs(request.query)
+                try:
+                    search_text = query.get("q", [""])[0]
+                    project = query.get("project", [None])[0]
+                    limit = int(query.get("limit", [5])[0])
+                    cognitive = CognitiveMemory(
+                        self.user_memory.path,
+                        owner_id=self.user_memory.owner_id or "default",
+                        initialize=False,
+                    )
+                    items = cognitive.retrieve_promoted(
+                        search_text, limit=limit, project=project,
+                        embedding_client=embedding_client,
+                    )
+                    for item in items:
+                        item["provenance"] = json.loads(item.pop("provenance_json"))
+                except (ValueError, TypeError, __import__("sqlite3").Error) as exc:
+                    self._send_invalid(exc)
+                    return
+                self._send_json(
+                    200, {"query": search_text, "project": project, "items": items}
+                )
+                return
+            if request.path == "/cognitive-memory/candidate-links":
+                query = parse_qs(request.query)
+                try:
+                    candidate_id = query.get("candidate_id", [""])[0]
+                    cognitive = CognitiveMemory(
+                        self.user_memory.path,
+                        owner_id=self.user_memory.owner_id or "default",
+                        initialize=False,
+                    )
+                    items = cognitive.list_candidate_links(candidate_id)
+                except (ValueError, TypeError, __import__("sqlite3").Error) as exc:
+                    self._send_invalid(exc)
+                    return
+                self._send_json(200, {"items": items})
+                return
+            if request.path == "/cognitive-memory/episode-links":
+                query = parse_qs(request.query)
+                try:
+                    episode_id = query.get("episode_id", [""])[0]
+                    cognitive = CognitiveMemory(
+                        self.user_memory.path,
+                        owner_id=self.user_memory.owner_id or "default",
+                        initialize=False,
+                    )
+                    items = cognitive.list_episode_links(episode_id)
+                except (ValueError, TypeError, __import__("sqlite3").Error) as exc:
+                    self._send_invalid(exc)
+                    return
+                self._send_json(200, {"items": items})
+                return
+            if request.path in {"/cognitive-memory/episodes", "/cognitive-memory/candidates"}:
+                query = parse_qs(request.query)
+                try:
+                    limit = int(query.get("limit", [100])[0])
+                    cognitive = CognitiveMemory(
+                        self.user_memory.path,
+                        owner_id=self.user_memory.owner_id or "default",
+                        initialize=False,
+                    )
+                    if request.path.endswith("/episodes"):
+                        items = cognitive.list_episodes(limit=limit)
+                    else:
+                        state = query.get("state", [None])[0]
+                        items = cognitive.list_candidates(state, limit=limit)
+                        for item in items:
+                            item["provenance"] = json.loads(item.pop("provenance_json"))
+                            validation = item.pop("validation_json")
+                            item["validation"] = json.loads(validation) if validation else None
+                except (ValueError, TypeError, __import__("sqlite3").Error) as exc:
                     self._send_invalid(exc)
                     return
                 self._send_json(200, {"items": items})
@@ -1175,6 +1253,83 @@ def make_handler(
                     self._send_invalid(exc)
                     return
                 self._send_json(200 if found else 404, {"updated": found})
+                return
+            cognitive_episode_forget_prefix = "/cognitive-memory/episodes/"
+            cognitive_episode_forget_suffix = "/forget"
+            if (request.path.startswith(cognitive_episode_forget_prefix)
+                    and request.path.endswith(cognitive_episode_forget_suffix)
+                    and not request.query):
+                episode_id = unquote(
+                    request.path[len(cognitive_episode_forget_prefix):-len(cognitive_episode_forget_suffix)]
+                )
+                try:
+                    payload = self._read_json()
+                    if set(payload) != {"reason"} or not isinstance(payload["reason"], str):
+                        raise ValueError("request needs a non-empty reason")
+                    cognitive = CognitiveMemory(
+                        self.user_memory.path,
+                        owner_id=self.user_memory.owner_id or "default",
+                    )
+                    result = cognitive.forget_episode(episode_id, reason=payload["reason"])
+                except (ValueError, TypeError, __import__("sqlite3").Error) as exc:
+                    self._send_invalid(exc)
+                    return
+                self.user_memory.log_tool_action(
+                    "cognitive_episode_forget", "completed", ["episode_id", "reason"],
+                    "Когнитивный эпизод удалён.",
+                )
+                self._send_json(200, result)
+                return
+            cognitive_candidate_forget_prefix = "/cognitive-memory/candidates/"
+            cognitive_candidate_forget_suffix = "/forget"
+            if (request.path.startswith(cognitive_candidate_forget_prefix)
+                    and request.path.endswith(cognitive_candidate_forget_suffix)
+                    and not request.query):
+                candidate_id = unquote(
+                    request.path[len(cognitive_candidate_forget_prefix):-len(cognitive_candidate_forget_suffix)]
+                )
+                try:
+                    payload = self._read_json()
+                    if set(payload) != {"reason"} or not isinstance(payload["reason"], str):
+                        raise ValueError("request needs a non-empty reason")
+                    cognitive = CognitiveMemory(
+                        self.user_memory.path,
+                        owner_id=self.user_memory.owner_id or "default",
+                    )
+                    result = cognitive.forget_candidate(candidate_id, reason=payload["reason"])
+                except (ValueError, TypeError, __import__("sqlite3").Error) as exc:
+                    self._send_invalid(exc)
+                    return
+                self.user_memory.log_tool_action(
+                    "cognitive_candidate_forget", "completed", ["candidate_id", "reason"],
+                    "Когнитивный кандидат удалён.",
+                )
+                self._send_json(200, result)
+                return
+            cognitive_reject_prefix = "/cognitive-memory/candidates/"
+            cognitive_reject_suffix = "/reject"
+            if (request.path.startswith(cognitive_reject_prefix)
+                    and request.path.endswith(cognitive_reject_suffix) and not request.query):
+                candidate_id = unquote(
+                    request.path[len(cognitive_reject_prefix):-len(cognitive_reject_suffix)]
+                )
+                try:
+                    payload = self._read_json()
+                    if set(payload) != {"reason"} or not isinstance(payload["reason"], str):
+                        raise ValueError("request needs a non-empty reason")
+                    cognitive = CognitiveMemory(
+                        self.user_memory.path,
+                        owner_id=self.user_memory.owner_id or "default",
+                    )
+                    result = cognitive.reject_candidate(candidate_id, payload["reason"])
+                except (ValueError, TypeError, __import__("sqlite3").Error) as exc:
+                    self._send_invalid(exc)
+                    return
+                self.user_memory.log_tool_action(
+                    "cognitive_candidate_reject", "completed", ["candidate_id", "reason"],
+                    "Когнитивный кандидат отклонён.",
+                )
+                self._send_json(200, result)
                 return
             if request.path == "/memory/suggestions/review" and not request.query:
                 try:
@@ -1976,7 +2131,14 @@ def make_handler(
             except ValueError as exc:
                 self._send_invalid(exc)
                 return
-            deleted = self.user_memory.delete_memory(item_id) if is_memory else self.user_memory.delete_task(item_id)
+            try:
+                deleted = (
+                    self.user_memory.delete_memory(item_id)
+                    if is_memory else self.user_memory.delete_task(item_id)
+                )
+            except ValueError as exc:
+                self._send_invalid(exc)
+                return
             if not deleted:
                 self._send_json(404, {"error": "item_not_found"})
                 return

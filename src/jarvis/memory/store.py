@@ -9,7 +9,7 @@ import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -459,6 +459,34 @@ class MemoryStore:
             ).fetchone()
         return None if row is None else self._memory_from_row(row)
 
+    @staticmethod
+    def _next_updated_at(previous: str) -> str:
+        now = datetime.now(UTC)
+        try:
+            previous_time = datetime.fromisoformat(previous)
+        except (TypeError, ValueError):
+            previous_time = None
+        if previous_time is not None and now <= previous_time:
+            now = previous_time + timedelta(microseconds=1)
+        return now.isoformat(timespec="microseconds")
+
+    def _cognitive_store_if_initialized(self):
+        """Return the existing cognitive store, upgrading older schemas only as needed."""
+        from jarvis.memory.cognitive import CognitiveMemory
+
+        owner_id = self.owner_id or "default"
+        cognitive = CognitiveMemory(self.path, owner_id=owner_id, initialize=False)
+        if cognitive._schema_available:
+            return cognitive
+        with self._session() as connection:
+            exists = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' "
+                "AND name='cognitive_candidates'"
+            ).fetchone()
+        if exists is None:
+            return None
+        return CognitiveMemory(self.path, owner_id=owner_id, initialize=True)
+
     def update_memory(
         self,
         memory_id: int,
@@ -470,51 +498,105 @@ class MemoryStore:
         confidence: float | object = _UNSET,
         tags: tuple[str, ...] | list[str] | object = _UNSET,
     ) -> MemoryItem | None:
-        current = self.get_memory(memory_id)
-        if current is None:
-            return None
-        new_title = current.title if title is _UNSET else self._clean_text(title, "title")
-        new_content = current.content if content is _UNSET else self._clean_text(content, "content")
-        new_project = current.project if project is _UNSET else project
-        new_source = current.source if source is _UNSET else source
-        if new_source is not None:
-            new_source = self._clean_text(new_source, "source")
-        new_confidence = current.confidence if confidence is _UNSET else confidence
-        if not isinstance(new_confidence, (int, float)) or not 0 <= new_confidence <= 1:
-            raise MemoryValidationError("confidence must be between 0 and 1")
-        raw_tags = current.tags if tags is _UNSET else tags
-        clean_tags = tuple(dict.fromkeys(self._clean_text(tag, "tag") for tag in raw_tags))
-        if current.kind == "knowledge" and new_source is None:
-            raise MemoryValidationError("knowledge memories require a source")
+        cognitive = self._cognitive_store_if_initialized()
         with self._session() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            row = connection.execute(
+                "SELECT * FROM memories WHERE id=? AND owner_id IS ?",
+                (memory_id, self.owner_id),
+            ).fetchone()
+            if row is None:
+                return None
+            current = self._memory_from_row(row)
+            new_title = current.title if title is _UNSET else self._clean_text(title, "title")
+            new_content = current.content if content is _UNSET else self._clean_text(content, "content")
+            new_project = current.project if project is _UNSET else project
+            new_source = current.source if source is _UNSET else source
+            if new_source is not None:
+                new_source = self._clean_text(new_source, "source")
+            new_confidence = current.confidence if confidence is _UNSET else confidence
+            if (
+                not isinstance(new_confidence, (int, float))
+                or isinstance(new_confidence, bool)
+                or not 0 <= new_confidence <= 1
+            ):
+                raise MemoryValidationError("confidence must be between 0 and 1")
+            raw_tags = current.tags if tags is _UNSET else tags
+            clean_tags = tuple(dict.fromkeys(self._clean_text(tag, "tag") for tag in raw_tags))
+            if current.kind == "knowledge" and new_source is None:
+                raise MemoryValidationError("knowledge memories require a source")
+
+            changed = (
+                new_title != current.title
+                or new_content != current.content
+                or new_project != current.project
+                or new_source != current.source
+                or float(new_confidence) != current.confidence
+                or clean_tags != current.tags
+            )
+            if not changed:
+                return current
+
+            now = self._next_updated_at(current.updated_at)
             connection.execute(
-                "UPDATE memories SET title=?, content=?, project=?, source=?, confidence=?, "
-                "tags=?, updated_at=? WHERE id=? AND owner_id IS ?",
+                "UPDATE memories SET title=?,content=?,project=?,source=?,confidence=?,"
+                "tags=?,updated_at=? WHERE id=? AND owner_id IS ?",
                 (
-                    new_title,
-                    new_content,
-                    new_project,
-                    new_source,
-                    float(new_confidence),
-                    json.dumps(clean_tags, ensure_ascii=False),
-                    self._now(),
-                    memory_id,
-                    self.owner_id,
+                    new_title, new_content, new_project, new_source,
+                    float(new_confidence), json.dumps(clean_tags, ensure_ascii=False),
+                    now, memory_id, self.owner_id,
                 ),
             )
-        return self.get_memory(memory_id)
+            if cognitive is not None:
+                cognitive.invalidate_legacy_memory_source(
+                    memory_id, reason="Legacy memory edited by user",
+                    connection=connection, occurred_at=now,
+                )
+            updated = connection.execute(
+                "SELECT * FROM memories WHERE id=? AND owner_id IS ?",
+                (memory_id, self.owner_id),
+            ).fetchone()
+            return self._memory_from_row(updated)
 
     def set_memory_archived(self, memory_id: int, archived: bool) -> bool:
         if not isinstance(archived, bool):
             raise MemoryValidationError("archived must be boolean")
+        cognitive = self._cognitive_store_if_initialized()
         with self._session() as connection:
-            cursor = connection.execute(
-                "UPDATE memories SET archived_at=?, updated_at=? WHERE id=? AND owner_id IS ?",
-                (self._now() if archived else None, self._now(), memory_id, self.owner_id),
+            connection.execute("BEGIN IMMEDIATE")
+            row = connection.execute(
+                "SELECT archived_at,updated_at FROM memories WHERE id=? AND owner_id IS ?",
+                (memory_id, self.owner_id),
+            ).fetchone()
+            if row is None:
+                return False
+            is_archived = row["archived_at"] is not None
+            if is_archived == archived:
+                return True
+            now = self._next_updated_at(row["updated_at"])
+            connection.execute(
+                "UPDATE memories SET archived_at=?,updated_at=? WHERE id=? AND owner_id IS ?",
+                (now if archived else None, now, memory_id, self.owner_id),
             )
-            return cursor.rowcount > 0
+            if cognitive is not None:
+                cognitive.invalidate_legacy_memory_source(
+                    memory_id,
+                    reason="Legacy memory archived by user" if archived
+                    else "Legacy memory restored by user",
+                    connection=connection, occurred_at=now,
+                )
+            return True
 
     def delete_memory(self, memory_id: int) -> bool:
+        # If any cognitive schema exists, upgrade it before applying the full
+        # source/candidate/artifact forget contract. Do not rely on latest-column
+        # detection here: older schemas still contain derived candidates to purge.
+        cognitive = self._cognitive_store_if_initialized()
+        if cognitive is not None:
+            result = cognitive.forget_legacy_memory_source(
+                memory_id, reason="Legacy memory deleted by user",
+            )
+            return result["deleted"]
         with self._session() as connection:
             cursor = connection.execute(
                 "DELETE FROM memories WHERE id = ? AND owner_id IS ?", (memory_id, self.owner_id)
@@ -701,8 +783,22 @@ class MemoryStore:
         new_status = current.status if status is _UNSET else status
         if new_status not in TASK_STATUSES:
             raise MemoryValidationError(f"status must be one of {', '.join(sorted(TASK_STATUSES))}")
-        completed_at = self._now() if new_status == "completed" else None
+        changed = (
+            new_title != current.title or new_description != current.description
+            or new_project != current.project or new_status != current.status
+        )
+        completed_at = (
+            self._now() if new_status == "completed" and
+            (current.status != "completed" or changed) else current.completed_at
+        ) if new_status == "completed" else None
+        cognitive = self._cognitive_store_if_initialized() if changed else None
         with self._session() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            if changed and cognitive is not None:
+                cognitive.invalidate_task_source(
+                    task_id, reason="Task source edited by user",
+                    connection=connection, occurred_at=self._now(),
+                )
             connection.execute(
                 "UPDATE tasks SET title=?, description=?, project=?, status=?, updated_at=?, "
                 "completed_at=? WHERE id=? AND owner_id IS ?",
@@ -720,7 +816,20 @@ class MemoryStore:
         return self.get_task(task_id)
 
     def delete_task(self, task_id: str) -> bool:
+        cognitive = self._cognitive_store_if_initialized()
         with self._session() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            exists = connection.execute(
+                "SELECT 1 FROM tasks WHERE id=? AND owner_id IS ?",
+                (task_id, self.owner_id),
+            ).fetchone()
+            if exists is None:
+                return False
+            if cognitive is not None:
+                cognitive.invalidate_task_source(
+                    task_id, reason="Task deleted by user",
+                    connection=connection, occurred_at=self._now(),
+                )
             cursor = connection.execute(
                 "DELETE FROM tasks WHERE id = ? AND owner_id IS ?", (task_id, self.owner_id)
             )
