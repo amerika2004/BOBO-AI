@@ -470,3 +470,5 @@
 - Evaluation pipeline also compares reviewer/evaluator identities case-insensitively after trimming whitespace; a regression rejects aliases of the evaluator identity.
 
 - Supersession now retires any active procedure version bound to the superseded candidate atomically. Rollback staging only accepts a retained retired target, and version registration is limited to draft/promoted procedure candidates. Procedure list limits reject booleans/non-integers.
+
+- Hardened rollback: it creates a new draft candidate copied from a retained historical snapshot, preserves lineage in provenance, checks forget tombstones, and requires the new candidate to pass promotion before its new version can activate. This supports rollback even after the original candidate has been superseded without mutating terminal candidate state.
