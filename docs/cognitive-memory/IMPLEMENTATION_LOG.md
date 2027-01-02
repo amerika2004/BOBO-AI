@@ -531,4 +531,4 @@
 - This is a small Knowledge Graph inspection capability, not a full graph visualization or graph editing interface.
 - CI is required on the resulting branch head; no local Windows run is claimed.
 
-- Added `tests/test_cognitive_api.py` HTTP integration coverage for owner isolation, foreign candidate non-disclosure, and schema-absent read-only behavior.
+- Added `tests/test_cognitive_api.py` HTTP integration coverage for owner isolation and foreign candidate non-disclosure; the schema-absent read-only case is covered at the store unit-test layer.
