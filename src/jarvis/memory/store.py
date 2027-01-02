@@ -515,6 +515,18 @@ class MemoryStore:
             return cursor.rowcount > 0
 
     def delete_memory(self, memory_id: int) -> bool:
+        # If cognitive memory exists, delete its source and all derived candidates
+        # in the same SQLite transaction so promoted copies cannot survive a forget.
+        from jarvis.memory.cognitive import CognitiveMemory
+
+        cognitive = CognitiveMemory(
+            self.path, owner_id=self.owner_id or "default", initialize=False,
+        )
+        if cognitive._schema_available:
+            result = cognitive.forget_legacy_memory_source(
+                memory_id, reason="Legacy memory deleted by user",
+            )
+            return result["deleted"]
         with self._session() as connection:
             cursor = connection.execute(
                 "DELETE FROM memories WHERE id = ? AND owner_id IS ?", (memory_id, self.owner_id)
