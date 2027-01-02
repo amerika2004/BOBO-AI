@@ -1543,6 +1543,159 @@ class CognitiveMemory:
             "source_records_deleted": source_records_deleted,
         }
 
+    def forget_legacy_memory_source(
+        self, memory_id: int, *, reason: str,
+    ) -> dict[str, Any]:
+        """Delete a legacy memory and its derived cognitive candidates atomically."""
+        if not isinstance(memory_id, int) or isinstance(memory_id, bool) or memory_id < 1:
+            raise CognitiveMemoryError("legacy memory id must be a positive integer")
+        if not isinstance(reason, str) or not reason.strip():
+            raise CognitiveMemoryError("a forget reason is required")
+        now = self._now()
+        reason_digest = hashlib.sha256(reason.strip().encode("utf-8")).hexdigest()
+        memory_owner = None if self.owner_id == "default" else self.owner_id
+        with self._session() as db:
+            db.execute("BEGIN IMMEDIATE")
+            source = db.execute(
+                "SELECT id FROM memories WHERE id=? AND owner_id IS ?",
+                (memory_id, memory_owner),
+            ).fetchone()
+            if source is None:
+                return {
+                    "deleted": False, "candidate_records_deleted": 0,
+                    "links_deleted": 0, "evaluation_artifacts_deleted": 0,
+                    "procedure_versions_deleted": 0, "tombstones_created": 0,
+                }
+
+            candidate_rows = db.execute(
+                "SELECT id,provenance_json FROM cognitive_candidates WHERE owner_id=?",
+                (self.owner_id,),
+            ).fetchall()
+            candidates = []
+            for row in candidate_rows:
+                try:
+                    provenance = json.loads(row["provenance_json"])
+                except (TypeError, json.JSONDecodeError) as exc:
+                    raise CognitiveMemoryError(
+                        "cannot forget legacy memory because candidate provenance is invalid"
+                    ) from exc
+                if not isinstance(provenance, dict):
+                    raise CognitiveMemoryError(
+                        "cannot forget legacy memory because candidate provenance is invalid"
+                    )
+                if (
+                    provenance.get("source_type") == "legacy_memory"
+                    and str(provenance.get("source_id")) == str(memory_id)
+                ):
+                    candidates.append((row["id"], provenance))
+
+            candidate_ids = {candidate_id for candidate_id, _ in candidates}
+            dependencies = 0
+            for row in candidate_rows:
+                if row["id"] in candidate_ids:
+                    continue
+                provenance = json.loads(row["provenance_json"])
+                if any(_contains_reference(provenance, item) for item in candidate_ids):
+                    dependencies += 1
+            episode_rows = db.execute(
+                "SELECT payload_json,provenance_json FROM cognitive_episodes WHERE owner_id=?",
+                (self.owner_id,),
+            ).fetchall()
+            for row in episode_rows:
+                try:
+                    payload = json.loads(row["payload_json"])
+                    provenance = json.loads(row["provenance_json"])
+                except (TypeError, json.JSONDecodeError) as exc:
+                    raise CognitiveMemoryError(
+                        "cannot verify legacy memory dependencies because episode data is invalid"
+                    ) from exc
+                if any(
+                    _contains_reference(value, item)
+                    for value in (payload, provenance)
+                    for item in candidate_ids
+                ):
+                    dependencies += 1
+            if dependencies:
+                raise CognitiveMemoryError(
+                    f"legacy memory is referenced by {dependencies} cognitive records; "
+                    "forget dependent records first"
+                )
+
+            evaluation_table = db.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' "
+                "AND name='cognitive_evaluations'"
+            ).fetchone()
+            links_deleted = 0
+            artifacts_deleted = 0
+            versions_deleted = 0
+            tombstones_created = 0
+            for candidate_id, provenance in candidates:
+                tombstones = _tombstone_fingerprints(
+                    "candidate", candidate_id, provenance,
+                )
+                for fingerprint in tombstones:
+                    cursor = db.execute(
+                        "INSERT OR IGNORE INTO cognitive_tombstones("
+                        "owner_id,record_type,fingerprint,reason_digest,created_at) "
+                        "VALUES (?,'candidate',?,?,?)",
+                        (self.owner_id, fingerprint, reason_digest, now),
+                    )
+                    tombstones_created += cursor.rowcount
+                links_deleted += db.execute(
+                    "DELETE FROM cognitive_links WHERE owner_id=? "
+                    "AND (source_id=? OR target_id=?)",
+                    (self.owner_id, candidate_id, candidate_id),
+                ).rowcount
+                versions_deleted += db.execute(
+                    "DELETE FROM cognitive_procedure_versions "
+                    "WHERE owner_id=? AND candidate_id=?",
+                    (self.owner_id, candidate_id),
+                ).rowcount
+                if evaluation_table is not None:
+                    artifacts_deleted += db.execute(
+                        "DELETE FROM cognitive_evaluations "
+                        "WHERE owner_id=? AND candidate_id=?",
+                        (self.owner_id, candidate_id),
+                    ).rowcount
+                db.execute(
+                    "DELETE FROM cognitive_candidates WHERE id=? AND owner_id=?",
+                    (candidate_id, self.owner_id),
+                )
+                self._audit(
+                    db, "candidate.forgotten", candidate_id,
+                    {
+                        "reason_sha256": reason_digest,
+                        "source_type": "legacy_memory",
+                        "source_id": str(memory_id),
+                    }, now,
+                )
+
+            deleted = db.execute(
+                "DELETE FROM memories WHERE id=? AND owner_id IS ?",
+                (memory_id, memory_owner),
+            ).rowcount
+            if deleted != 1:
+                raise CognitiveMemoryError("legacy memory deletion lost its state race")
+            self._audit(
+                db, "legacy_memory.forgotten", str(memory_id),
+                {
+                    "reason_sha256": reason_digest,
+                    "candidate_records_deleted": len(candidates),
+                    "links_deleted": links_deleted,
+                    "evaluation_artifacts_deleted": artifacts_deleted,
+                    "procedure_versions_deleted": versions_deleted,
+                    "tombstones_created": tombstones_created,
+                }, now,
+            )
+        return {
+            "deleted": True,
+            "candidate_records_deleted": len(candidates),
+            "links_deleted": links_deleted,
+            "evaluation_artifacts_deleted": artifacts_deleted,
+            "procedure_versions_deleted": versions_deleted,
+            "tombstones_created": tombstones_created,
+        }
+
     def list_candidates(self, state: str | None = None, *,
                         limit: int = 100) -> list[dict[str, Any]]:
         if state is not None and state not in CANDIDATE_STATES:
