@@ -530,3 +530,5 @@
 - Candidate cards now expose a relationship inspector that renders relation names and counterpart titles using DOM textContent; it does not interpret candidate content as HTML.
 - This is a small Knowledge Graph inspection capability, not a full graph visualization or graph editing interface.
 - CI is required on the resulting branch head; no local Windows run is claimed.
+
+- Added `tests/test_cognitive_api.py` HTTP integration coverage for owner isolation, foreign candidate non-disclosure, and schema-absent read-only behavior.
