@@ -191,6 +191,8 @@ LongMemEval, LoCoMo, PersonaMem и другие внешние наборы ис
 ## Automatic procedure extraction regressions
 
 - A completed task with at least two valid completed steps stages one owner/project-scoped `procedure` draft with preserved order and source provenance.
+- Editing or deleting a completed task atomically removes its derived episodes/links, supersedes dependent task-procedure and repeated-strategy candidates, clears evaluation artifacts, and retires active procedure versions.
+- Re-completing an edited task stages fresh revision-scoped episodes and candidates; old episode tombstones must not block the new revision.
 - Repeated consolidation is idempotent; changed step content produces a distinct candidate snapshot rather than mutating the previous draft.
 - A task with fewer than two valid completed steps does not stage a procedure.
 - Forgetting a task-derived procedure prevents subsequent consolidation from re-importing it through source tombstones.
