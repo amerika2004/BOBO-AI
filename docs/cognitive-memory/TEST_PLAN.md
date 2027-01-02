@@ -186,4 +186,11 @@ LongMemEval, LoCoMo, PersonaMem и другие внешние наборы ис
 - Repeated consolidation is idempotent; changed step content produces a distinct candidate snapshot rather than mutating the previous draft.
 - A task with fewer than two valid completed steps does not stage a procedure.
 - Forgetting a task-derived procedure prevents subsequent consolidation from re-importing it through source tombstones.
-- Background extraction never promotes or activates a procedure.
+- Background extraction never promotes or activates a procedure. 
+
+## Repeated strategy consolidation regressions
+
+- Fewer than three distinct completed tasks must not create a repeated-strategy candidate.
+- Three or more tasks with the same normalized ordered steps and project create exactly one draft; repeated runs remain idempotent.
+- Similar workflows in different projects must not combine their evidence.
+- Invalid limits and malformed/incomplete step sequences must fail closed or be excluded; background consolidation must never promote the resulting draft.
