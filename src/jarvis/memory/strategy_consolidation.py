@@ -110,6 +110,9 @@ def consolidate_repeated_strategies(
         candidate_id = "strategy:" + hashlib.sha256(
             f"{cognitive.owner_id}:{project_key}:{sequence_digest}:{evidence_digest}".encode()
         ).hexdigest()
+        # create_candidate is idempotent and returns the stable ID for an
+        # identical existing record. Count only genuinely new snapshots.
+        existing_candidate = cognitive.get_candidate(candidate_id)
         candidate = cognitive.create_candidate(
             candidate_id,
             kind="procedure",
@@ -129,6 +132,6 @@ def consolidate_repeated_strategies(
             },
             confidence=min(0.75, 0.45 + 0.05 * len(evidence["task_ids"])),
         )
-        if candidate is not None:
+        if candidate is not None and existing_candidate is None:
             created += 1
     return created
