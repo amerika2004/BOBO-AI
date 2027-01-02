@@ -294,6 +294,82 @@ class CognitiveMemoryTests(unittest.TestCase):
             title=memory.title, content=memory.content, provenance=provenance,
         ))
 
+    def test_legacy_memory_delete_removes_promoted_cognitive_copy(self):
+        store = MemoryStore(self.path, owner_id="alice")
+        memory = store.create_memory(
+            "long_term", "Promoted source fact", "The source must not outlive deletion.",
+        )
+        candidate_id = "promoted-legacy-memory-copy"
+        self.memory.create_candidate(
+            candidate_id, kind="semantic_fact", title=memory.title,
+            content=memory.content,
+            provenance={
+                "source_type": "legacy_memory",
+                "source_id": str(memory.id),
+                "memory_kind": "long_term",
+            },
+        )
+        artifact_id = self._artifact(self.memory, candidate_id)
+        self.memory.promote_candidate(candidate_id, artifact_id)
+        pipeline = ReplayEvaluationPipeline(self.path, owner_id="alice")
+        self.assertTrue(pipeline.verify(
+            artifact_id,
+            candidate_id=candidate_id,
+            candidate_text=self.memory.candidate_evaluation_text(
+                self.memory.get_candidate(candidate_id)
+            ),
+        ))
+        self.assertTrue(store.delete_memory(memory.id))
+        self.assertIsNone(store.get_memory(memory.id))
+        self.assertIsNone(self.memory.get_candidate(candidate_id))
+        self.assertFalse(pipeline.verify(
+            artifact_id,
+            candidate_id=candidate_id,
+            candidate_text="previously promoted snapshot",
+        ))
+
+    def test_legacy_memory_delete_fails_closed_when_derived_candidate_has_dependents(self):
+        store = MemoryStore(self.path, owner_id="alice")
+        memory = store.create_memory(
+            "long_term", "Referenced source fact", "Do not orphan dependent knowledge.",
+        )
+        self.memory.create_candidate(
+            "referenced-legacy-memory-copy", kind="semantic_fact",
+            title=memory.title, content=memory.content,
+            provenance={
+                "source_type": "legacy_memory",
+                "source_id": str(memory.id),
+            },
+        )
+        self.memory.create_candidate(
+            "dependent-on-legacy-copy", kind="semantic_fact",
+            title="Dependent knowledge", content="Derived from the source candidate.",
+            provenance={"derived_from_candidate": "referenced-legacy-memory-copy"},
+        )
+        with self.assertRaisesRegex(CognitiveMemoryError, "dependent records"):
+            store.delete_memory(memory.id)
+        self.assertIsNotNone(store.get_memory(memory.id))
+        self.assertIsNotNone(self.memory.get_candidate("referenced-legacy-memory-copy"))
+
+    def test_default_profile_memory_delete_forgets_default_cognitive_copy(self):
+        store = MemoryStore(self.path)
+        memory = store.create_memory(
+            "long_term", "Default source fact", "Default profile deletion must propagate.",
+        )
+        default_cognitive = CognitiveMemory(self.path, owner_id="default")
+        candidate_id = "default-promoted-legacy-memory-copy"
+        default_cognitive.create_candidate(
+            candidate_id, kind="semantic_fact", title=memory.title,
+            content=memory.content,
+            provenance={
+                "source_type": "legacy_memory",
+                "source_id": str(memory.id),
+            },
+        )
+        self.assertTrue(store.delete_memory(memory.id))
+        self.assertIsNone(store.get_memory(memory.id))
+        self.assertIsNone(default_cognitive.get_candidate(candidate_id))
+
     def test_legacy_memory_forget_is_owner_scoped(self):
         other_store = MemoryStore(self.path, owner_id="bob")
         other_memory = other_store.create_memory(
