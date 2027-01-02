@@ -441,3 +441,9 @@
 - Artifact verification now validates the exact top-level payload schema, replay-case structure and hash shapes, replay outcome consistency, reviewer-decision structure and stored gate values in addition to owner/candidate binding, expiry and digest.
 - Updated evaluation fixtures to use structured decisions and added a regression test proving that a boolean reviewer result is rejected.
 - This hardens the persisted evidence boundary; it does not create a production evaluator orchestrator or enable HTTP promotion.
+
+## 2027-01-02 — Prompt-boundary hardening
+
+- Chat context now serializes recalled cognitive records as compact JSON inside an explicit untrusted-data boundary.
+- JSON string delimiters and control characters prevent recalled text from injecting new prompt lines or closing the data boundary; content remains bounded by the existing context budget.
+- Added a regression test with an embedded closing-tag and newline payload.
