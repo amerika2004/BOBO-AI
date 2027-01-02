@@ -735,12 +735,14 @@ class CognitiveMemory:
                 raise CognitiveMemoryError("cannot invalidate task because episode provenance is invalid") from exc
             if not isinstance(provenance, dict):
                 raise CognitiveMemoryError("cannot invalidate task because episode provenance is invalid")
-            for fingerprint in _tombstone_fingerprints("episode", row["id"], provenance):
-                connection.execute(
-                    "INSERT OR IGNORE INTO cognitive_tombstones(owner_id,record_type,fingerprint,reason_digest,created_at) "
-                    "VALUES (?,'episode',?,?,?)",
-                    (self.owner_id, fingerprint, reason_digest, now),
-                )
+            fingerprint = hashlib.sha256(
+                f"episode\\0id\\0{row['id']}".encode()
+            ).hexdigest()
+            connection.execute(
+                "INSERT OR IGNORE INTO cognitive_tombstones(owner_id,record_type,fingerprint,reason_digest,created_at) "
+                "VALUES (?,'episode',?,?,?)",
+                (self.owner_id, fingerprint, reason_digest, now),
+            )
         if episode_ids:
             placeholders = ",".join("?" for _ in episode_ids)
             connection.execute(
