@@ -89,3 +89,5 @@
 - Activation atomically retires the previous active version and activates the selected draft version; retirement is explicit and audited.
 - Forgetting a candidate deletes all of its procedure-version records and evaluation artifacts in the same transaction. Procedure-version reads are owner-scoped.
 - This is a storage/lifecycle foundation. Automatic procedure extraction, replay-suite authoring, HTTP/UI management and rollback UX remain future work.
+
+- SQLite additionally enforces a single active version per owner/procedure key, valid draft→active→retired transitions, and immutable version identity; the application-level transaction is not the only guard.
