@@ -222,6 +222,24 @@ class CognitiveMemoryTests(unittest.TestCase):
             provenance=provenance,
         ))
 
+    def test_candidate_tombstones_do_not_cross_owner_boundaries(self):
+        provenance = {"source_type": "web", "source_id": "shared-source-id"}
+        self.memory.create_candidate(
+            "alice-source", kind="semantic_fact", title="Alice fact",
+            content="Alice source-backed fact.", provenance=provenance,
+        )
+        self.memory.forget_candidate(
+            "alice-source", reason="Forget Alice fact",
+        )
+        other = CognitiveMemory(self.path, owner_id="bob")
+        self.assertEqual(
+            other.create_candidate(
+                "bob-source", kind="semantic_fact", title="Bob fact",
+                content="Bob source-backed fact.", provenance=provenance,
+            ),
+            "bob-source",
+        )
+
     def test_forgotten_candidate_id_cannot_be_reused(self):
         provenance = {"source": "user"}
         self.memory.create_candidate(
