@@ -1536,6 +1536,21 @@ class CognitiveMemory:
             ).fetchall()
         return [dict(row) for row in rows]
 
+    def get_candidate(self, candidate_id: str) -> dict[str, Any] | None:
+        """Return one candidate owned by this memory store, without cross-owner lookup."""
+        if not isinstance(candidate_id, str) or not candidate_id.strip():
+            raise CognitiveMemoryError("candidate id is required")
+        if not self._schema_available:
+            return None
+        with self._session() as db:
+            row = db.execute(
+                "SELECT id,kind,title,content,project,state,confidence,provenance_json,"
+                "validation_json,created_at,updated_at,valid_from,valid_until "
+                "FROM cognitive_candidates WHERE owner_id=? AND id=?",
+                (self.owner_id, candidate_id.strip()),
+            ).fetchone()
+        return dict(row) if row is not None else None
+
     def link_candidates(self, source_id: str, target_id: str, *,
                         relation: str = "related_to") -> None:
         """Create an owner-scoped relationship between two existing candidates."""
