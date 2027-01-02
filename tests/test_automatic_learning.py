@@ -53,8 +53,10 @@ class AutomaticLearningTests(unittest.TestCase):
             self.assertTrue(all(item["state"] == "draft" for item in candidates))
             procedure = next(item for item in candidates if item["kind"] == "procedure")
             self.assertEqual(procedure["project"], "Project Alpha")
-            self.assertIn("1. Inspect inputs", procedure["content"])
-            self.assertIn("2. Verify output", procedure["content"])
+            self.assertEqual(
+                procedure["content"],
+                "1. Inspect inputs\\n2. Verify output",
+            )
             self.assertEqual(len(episodes), 4)
             tool_episode = next(
                 item for item in episodes if item["event_type"] == "tool.completed"
