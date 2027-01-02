@@ -292,9 +292,9 @@ class ReplayEvaluationPipeline:
                     )
                 )
                 and isinstance(case["passed"], bool)
-                and (
-                    not case["passed"]
-                    or case["actual_hash"] == case["expected_hash"]
+                and case["passed"] is (
+                    case["actual_hash"] is not None
+                    and case["actual_hash"] == case["expected_hash"]
                 )
                 for case in cases
             )
