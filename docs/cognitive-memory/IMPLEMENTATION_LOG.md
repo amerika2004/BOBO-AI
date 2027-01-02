@@ -462,3 +462,5 @@
 - Candidate forget now removes linked procedure-version rows together with evaluation artifacts.
 - Added migration, activation, rollover, owner-isolation, key-validation and forget-propagation tests.
 - No HTTP/UI activation endpoint or automatic procedure extraction was added; activation remains a trusted local API operation guarded by persisted evaluation evidence.
+
+- Added SQLite-level invariants: one active version per owner/key, immutable identity columns and legal draft→active→retired state transitions. Added a direct database regression for an invalid transition.
