@@ -98,6 +98,61 @@ class AutomaticLearningTests(unittest.TestCase):
                 len(CognitiveMemory(path, owner_id="two").list_candidates()), 0
             )
 
+    def test_explicit_long_term_memories_are_staged_as_owner_scoped_drafts(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "memory.sqlite3"
+            store = MemoryStore(path, owner_id="one")
+            memory = store.create_memory(
+                "long_term",
+                "Test phrase",
+                "NEBULA-742",
+                source="explicit user instruction",
+                confidence=1.0,
+            )
+
+            automatic_learning.run_cycle(path)
+            automatic_learning.run_cycle(path)
+
+            cognitive = CognitiveMemory(path, owner_id="one")
+            candidates = cognitive.list_candidates()
+            self.assertEqual(len(candidates), 1)
+            candidate = candidates[0]
+            self.assertEqual(candidate["id"], automatic_learning._stable_id(
+                "one", "memory", memory.id
+            ))
+            self.assertEqual(candidate["kind"], "semantic_fact")
+            self.assertEqual(candidate["title"], "Test phrase")
+            self.assertEqual(candidate["content"], "NEBULA-742")
+            self.assertEqual(candidate["state"], "draft")
+            self.assertEqual(candidate["confidence"], 1.0)
+            provenance = json.loads(candidate["provenance_json"])
+            self.assertEqual(provenance["source_type"], "legacy_memory")
+            self.assertEqual(provenance["source_id"], str(memory.id))
+            self.assertEqual(provenance["memory_kind"], "long_term")
+            self.assertEqual(
+                CognitiveMemory(path, owner_id="two").list_candidates(), []
+            )
+
+    def test_forgotten_explicit_memory_candidate_is_not_recreated(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "memory.sqlite3"
+            store = MemoryStore(path, owner_id="one")
+            store.create_memory(
+                "long_term", "Private fact", "Private content",
+                source="explicit user instruction",
+            )
+            automatic_learning.run_cycle(path)
+            cognitive = CognitiveMemory(path, owner_id="one")
+            candidate = cognitive.list_candidates()[0]
+
+            cognitive.forget_candidate(
+                candidate["id"], reason="User requested deletion"
+            )
+            automatic_learning.run_cycle(path)
+
+            self.assertIsNone(cognitive.get_candidate(candidate["id"]))
+            self.assertEqual(cognitive.list_candidates(), [])
+
     def test_forgotten_procedure_draft_is_not_recreated_by_consolidation(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "memory.sqlite3"
