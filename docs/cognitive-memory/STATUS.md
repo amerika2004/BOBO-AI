@@ -120,3 +120,4 @@
 - A shared procedure draft is staged only after the same workflow appears in at least three distinct completed tasks. One-off procedures remain available as task-specific evidence drafts; repeated-strategy drafts represent cross-task recurrence.
 - Provenance records the distinct task and completion-episode references plus the consolidation rule. Stable content-derived identity makes the pass idempotent; project boundaries are never merged.
 - This remains draft-only and does not imply statistical causality or correctness. Replay, regression and independent review are still required before activation.
+- Candidate identity includes both the normalized strategy digest and a digest of the supporting task-ID set. When new independent evidence appears, consolidation stages a new immutable evidence snapshot instead of colliding with an older candidate whose provenance differs.
