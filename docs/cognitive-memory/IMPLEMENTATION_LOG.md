@@ -532,3 +532,14 @@
 - CI is required on the resulting branch head; no local Windows run is claimed.
 
 - Added `tests/test_cognitive_api.py` HTTP integration coverage for owner isolation and foreign candidate non-disclosure; the schema-absent read-only case is covered at the store unit-test layer.
+
+## 2027-01-02 — Replay bounds and bidirectional legacy-memory forgetting
+
+- Bounded replay evaluation payloads before invoking trusted adapters: candidate snapshot ≤64,000 characters; 1–500 cases; case IDs ≤128 characters; each input/expected output ≤16,000 characters; aggregate input/expected text ≤1 MB. Replay outputs above 16,000 characters are recorded as failed outcomes without hashing the oversized value.
+- Hardened the independent Ollama reviewer so unexpected provider/transport exceptions fail closed; added a regression for an unexpected TypeError.
+- Closed a legacy-source deletion gap in both directions. Forgetting a cognitive candidate now deletes its owner-matched legacy memory row; deleting a legacy memory through MemoryStore.delete_memory() atomically removes every cognitive candidate derived from that source, its graph links, evaluation artifacts, procedure versions and source tombstones. Dependent cognitive records or malformed provenance block deletion. FTS/vector triggers and foreign-key cascades clean derived indexes.
+- Preserved default-profile mapping (owner_id IS NULL ↔ cognitive owner default) and strict owner isolation. The API returns a validation error when dependency checks prevent deletion.
+- Added regressions for bounded replay inputs/outputs, legacy-memory source deletion, promoted-candidate cleanup, artifact removal, vector cascade, default profile mapping, owner isolation, malformed source IDs and dependency fail-closed behavior.
+- Existing suggestions.review_suggestion() atomicity was re-confirmed: BEGIN IMMEDIATE covers owner/pending claim, memory write and status transition; concurrent double-accept test ensures one write. Architecture documentation was corrected to reflect this implemented behavior.
+- CI validation: GitHub Actions run 53308728857 on implementation commit 894b3d77da436bd326e66648b5c8baf582dfd51a completed SUCCESS: JavaScript syntax, Ruff, 395 Python tests, and PowerShell parsing all passed.
+- Local BoboAI runtime/database smoke tests have not been run. Production replay/regression adapters and protected regression corpus remain unconnected; no automatic promotion was enabled.
