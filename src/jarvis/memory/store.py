@@ -471,7 +471,13 @@ class MemoryStore:
         return now.isoformat(timespec="microseconds")
 
     def _cognitive_store_if_initialized(self):
-        """Return an initialized cognitive store only when its schema already exists."""
+        """Return the existing cognitive store, upgrading older schemas only as needed."""
+        from jarvis.memory.cognitive import CognitiveMemory
+
+        owner_id = self.owner_id or "default"
+        cognitive = CognitiveMemory(self.path, owner_id=owner_id, initialize=False)
+        if cognitive._schema_available:
+            return cognitive
         with self._session() as connection:
             exists = connection.execute(
                 "SELECT 1 FROM sqlite_master WHERE type='table' "
@@ -479,11 +485,7 @@ class MemoryStore:
             ).fetchone()
         if exists is None:
             return None
-        from jarvis.memory.cognitive import CognitiveMemory
-
-        return CognitiveMemory(
-            self.path, owner_id=self.owner_id or "default", initialize=True,
-        )
+        return CognitiveMemory(self.path, owner_id=owner_id, initialize=True)
 
     def update_memory(
         self,
