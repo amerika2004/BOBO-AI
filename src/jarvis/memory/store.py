@@ -783,8 +783,22 @@ class MemoryStore:
         new_status = current.status if status is _UNSET else status
         if new_status not in TASK_STATUSES:
             raise MemoryValidationError(f"status must be one of {', '.join(sorted(TASK_STATUSES))}")
-        completed_at = self._now() if new_status == "completed" else None
+        changed = (
+            new_title != current.title or new_description != current.description
+            or new_project != current.project or new_status != current.status
+        )
+        completed_at = (
+            self._now() if new_status == "completed" and
+            (current.status != "completed" or changed) else current.completed_at
+        ) if new_status == "completed" else None
+        cognitive = self._cognitive_store_if_initialized() if changed else None
         with self._session() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            if changed and cognitive is not None:
+                cognitive.invalidate_task_source(
+                    task_id, reason="Task source edited by user",
+                    connection=connection, occurred_at=self._now(),
+                )
             connection.execute(
                 "UPDATE tasks SET title=?, description=?, project=?, status=?, updated_at=?, "
                 "completed_at=? WHERE id=? AND owner_id IS ?",
@@ -802,7 +816,20 @@ class MemoryStore:
         return self.get_task(task_id)
 
     def delete_task(self, task_id: str) -> bool:
+        cognitive = self._cognitive_store_if_initialized()
         with self._session() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            exists = connection.execute(
+                "SELECT 1 FROM tasks WHERE id=? AND owner_id IS ?",
+                (task_id, self.owner_id),
+            ).fetchone()
+            if exists is None:
+                return False
+            if cognitive is not None:
+                cognitive.invalidate_task_source(
+                    task_id, reason="Task deleted by user",
+                    connection=connection, occurred_at=self._now(),
+                )
             cursor = connection.execute(
                 "DELETE FROM tasks WHERE id = ? AND owner_id IS ?", (task_id, self.owner_id)
             )
