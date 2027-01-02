@@ -104,8 +104,11 @@ def consolidate_repeated_strategies(
             "\\0".join(normalized).encode()
         ).hexdigest()
         project_key = project or "global"
+        evidence_digest = hashlib.sha256(
+            "\\0".join(sorted(evidence["task_ids"])).encode()
+        ).hexdigest()
         candidate_id = "strategy:" + hashlib.sha256(
-            f"{cognitive.owner_id}:{project_key}:{sequence_digest}".encode()
+            f"{cognitive.owner_id}:{project_key}:{sequence_digest}:{evidence_digest}".encode()
         ).hexdigest()
         candidate = cognitive.create_candidate(
             candidate_id,
