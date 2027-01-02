@@ -169,3 +169,12 @@ LongMemEval, LoCoMo, PersonaMem и другие внешние наборы ис
 - Verify superseding an active procedure candidate retires its active version atomically; verify rollback refuses active/draft targets and rejected/superseded candidates cannot be newly versioned.
 
 - Verify rollback from a superseded historical candidate clones a new draft candidate, preserves provenance lineage, checks tombstones, requires fresh candidate promotion and then requires a fresh artifact for procedure activation.
+
+
+## Candidate promotion service regressions
+
+- A valid owned draft is promoted only after replay, regression and structured independent review all pass.
+- A failed regression/replay/reviewer gate leaves the candidate in draft state and surfaces persisted failure evidence.
+- Missing reviewer identity and reviewer/evaluator identity aliases are rejected before evaluation.
+- Candidate snapshot mutation between evaluation and promotion invalidates the artifact; cross-owner candidate lookup returns no record.
+- The service has no permissive defaults and does not execute candidate text as code; trusted runner adapters must enforce timeouts and resource bounds.
