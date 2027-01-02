@@ -189,6 +189,41 @@ class CognitiveMemoryTests(unittest.TestCase):
             content="A source-backed fact.", provenance=provenance,
         ))
 
+    def test_forgotten_candidate_source_id_cannot_be_reimported(self):
+        provenance = {
+            "source_type": "web",
+            "source_id": "article-2027-001",
+        }
+        self.memory.create_candidate(
+            "candidate-source-id-before", kind="semantic_fact",
+            title="Web fact", content="A source-backed fact.",
+            provenance=provenance,
+        )
+        self.memory.forget_candidate(
+            "candidate-source-id-before", reason="Forget source-backed fact",
+        )
+        self.assertIsNone(self.memory.create_candidate(
+            "candidate-source-id-after", kind="semantic_fact",
+            title="Web fact", content="A source-backed fact.",
+            provenance=provenance,
+        ))
+
+    def test_forgotten_candidate_id_cannot_be_reused(self):
+        provenance = {"source": "user"}
+        self.memory.create_candidate(
+            "candidate-id-tombstone", kind="preference",
+            title="Preference", content="A private preference.",
+            provenance=provenance,
+        )
+        self.memory.forget_candidate(
+            "candidate-id-tombstone", reason="Forget preference",
+        )
+        self.assertIsNone(self.memory.create_candidate(
+            "candidate-id-tombstone", kind="preference",
+            title="Preference", content="A private preference.",
+            provenance=provenance,
+        ))
+
     def test_episode_forget_blocks_when_candidate_provenance_depends_on_it(self):
         self.memory.record_episode(
             "source-episode", event_type="task.completed", payload={},
