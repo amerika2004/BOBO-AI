@@ -80,7 +80,9 @@ class OllamaCandidateReviewer:
             decision = reviewer.structured_chat(
                 messages, _REVIEW_SCHEMA, response_tokens=512, _resource_priority=20
             )
-        except (RuntimeError, ValueError, OSError, TimeoutError, KeyError, AttributeError):
+        except Exception:
+            # Provider and transport implementations may raise different
+            # exception types; reviewer unavailability must never fail open.
             return False
         if not isinstance(decision, dict):
             return False
