@@ -243,6 +243,22 @@ class ReplayEvaluationTests(unittest.TestCase):
             artifact_hash, candidate_id="forged-case", candidate_text=candidate_text,
         ))
 
+    def test_reviewer_identity_alias_of_evaluator_is_rejected(self):
+        with self.assertRaises(ValueError):
+            self.pipeline.evaluate(
+                "identity-alias",
+                "candidate",
+                [ReplayCase("case", "input", "expected")],
+                replay=lambda candidate, value: "expected",
+                regression=lambda: True,
+                independent_review=lambda candidate, outcomes: {
+                    "approved": True,
+                    "rationale": "Identity alias must be rejected before review.",
+                    "risks": [],
+                },
+                reviewer_id=" RUNNER-V1 ",
+            )
+
     def test_boolean_reviewer_decision_fails_closed(self):
         result = self.pipeline.evaluate(
             "boolean-review",
