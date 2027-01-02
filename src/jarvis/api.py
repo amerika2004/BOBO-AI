@@ -578,6 +578,7 @@ def make_handler(
                     cognitive = CognitiveMemory(
                         self.user_memory.path,
                         owner_id=self.user_memory.owner_id or "default",
+                        initialize=False,
                     )
                     items = cognitive.retrieve_promoted(
                         search_text, limit=limit, project=project,
@@ -599,6 +600,7 @@ def make_handler(
                     cognitive = CognitiveMemory(
                         self.user_memory.path,
                         owner_id=self.user_memory.owner_id or "default",
+                        initialize=False,
                     )
                     items = cognitive.list_episode_links(episode_id)
                 except (ValueError, TypeError, __import__("sqlite3").Error) as exc:
@@ -613,6 +615,7 @@ def make_handler(
                     cognitive = CognitiveMemory(
                         self.user_memory.path,
                         owner_id=self.user_memory.owner_id or "default",
+                        initialize=False,
                     )
                     if request.path.endswith("/episodes"):
                         items = cognitive.list_episodes(limit=limit)
