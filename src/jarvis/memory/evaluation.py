@@ -114,7 +114,7 @@ class ReplayEvaluationPipeline:
         *,
         replay: Callable[[str, str], str],
         regression: Callable[[], bool],
-        independent_review: Callable[[str, tuple[dict[str, object], ...]], bool],
+        independent_review: Callable[[str, tuple[dict[str, object], ...]], bool | dict[str, object]],
         reviewer_id: str,
         ttl_seconds: int = 3600,
     ) -> EvaluationResult:
