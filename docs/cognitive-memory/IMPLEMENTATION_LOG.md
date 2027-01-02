@@ -468,3 +468,5 @@
 - Added audited rollback staging from a retained historical version into a new draft version; rollback activation still requires a fresh matching persisted evaluation artifact. Added a full version-1→2→3 rollback regression.
 - SQLite also freezes evaluation-artifact/activation fields after activation and retirement timestamps after retirement; a regression rejects direct artifact rewriting.
 - Evaluation pipeline also compares reviewer/evaluator identities case-insensitively after trimming whitespace; a regression rejects aliases of the evaluator identity.
+
+- Supersession now retires any active procedure version bound to the superseded candidate atomically. Rollback staging only accepts a retained retired target, and version registration is limited to draft/promoted procedure candidates. Procedure list limits reject booleans/non-integers.
