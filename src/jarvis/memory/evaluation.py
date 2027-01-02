@@ -160,16 +160,7 @@ class ReplayEvaluationPipeline:
         replay_passed = all(item["passed"] is True for item in outcomes)
         regression_passed = regression() is True
         raw_review = independent_review(candidate_text, tuple(outcomes))
-        if isinstance(raw_review, bool):
-            reviewer_decision = {
-                "approved": raw_review,
-                "rationale": (
-                    "Reviewer approved the candidate."
-                    if raw_review else "Reviewer rejected the candidate."
-                ),
-                "risks": [],
-            }
-        elif isinstance(raw_review, dict):
+        if isinstance(raw_review, dict):
             approved = raw_review.get("approved")
             rationale = raw_review.get("rationale")
             risks = raw_review.get("risks")
@@ -202,7 +193,7 @@ class ReplayEvaluationPipeline:
         else:
             reviewer_decision = {
                 "approved": False,
-                "rationale": "Reviewer returned an unsupported decision type.",
+                "rationale": "Reviewer must return a structured decision object.",
                 "risks": ["unsupported_reviewer_decision"],
             }
         review_passed = (
