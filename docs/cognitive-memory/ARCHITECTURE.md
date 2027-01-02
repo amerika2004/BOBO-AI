@@ -138,3 +138,5 @@ Evaluation artifact rows reject UPDATE at the database layer. The reviewer ratio
 ### Procedural version lifecycle (schema v8)
 
 Procedure candidates may be registered as immutable, owner-scoped version records. A procedure key has monotonically increasing integer versions. Records bind a candidate snapshot hash and, on activation, a verified evaluation artifact. Only promoted procedure candidates can activate; activation retires the previous active version atomically. Retired versions remain available for audit/history. Candidate forget removes associated procedure-version records and evaluation artifacts. This lifecycle does not yet generate procedures automatically or expose management endpoints.
+
+The database also enforces one active version per owner/procedure key with a partial unique index, immutable version identity, and legal draft→active→retired transitions. These constraints protect the lifecycle even if a future caller bypasses the current service methods.
