@@ -264,7 +264,60 @@ class ReplayEvaluationPipeline:
             payload = json.loads(row["artifact_json"])
         except (TypeError, json.JSONDecodeError):
             return False
+        expected_fields = {
+            "owner_id", "candidate_id", "candidate_hash", "evaluator_version",
+            "reviewer_id", "reviewer_decision", "replay_passed",
+            "regression_passed", "independent_review_passed", "cases", "expires_at",
+        }
+        cases = payload.get("cases") if isinstance(payload, dict) else None
+        cases_valid = (
+            isinstance(cases, list)
+            and 1 <= len(cases) <= 500
+            and all(
+                isinstance(case, dict)
+                and set(case) == {
+                    "case_id", "input_hash", "expected_hash", "actual_hash", "passed",
+                }
+                and isinstance(case["case_id"], str)
+                and bool(case["case_id"].strip())
+                and isinstance(case["input_hash"], str)
+                and len(case["input_hash"]) == 64
+                and isinstance(case["expected_hash"], str)
+                and len(case["expected_hash"]) == 64
+                and (
+                    case["actual_hash"] is None
+                    or (
+                        isinstance(case["actual_hash"], str)
+                        and len(case["actual_hash"]) == 64
+                    )
+                )
+                and isinstance(case["passed"], bool)
+                for case in cases
+            )
+        )
+        decision = payload.get("reviewer_decision") if isinstance(payload, dict) else None
+        risks = decision.get("risks") if isinstance(decision, dict) else None
+        reviewer_decision_valid = (
+            isinstance(decision, dict)
+            and set(decision) == {"approved", "rationale", "risks"}
+            and isinstance(decision.get("approved"), bool)
+            and isinstance(decision.get("rationale"), str)
+            and 0 < len(decision["rationale"].strip()) <= 4000
+            and isinstance(risks, list)
+            and len(risks) <= 32
+            and all(
+                isinstance(risk, str) and 0 < len(risk.strip()) <= 1000
+                for risk in risks
+            )
+        )
         return (
+            isinstance(payload, dict)
+            and set(payload) == expected_fields
+            and cases_valid
+            and reviewer_decision_valid
+            and payload.get("replay_passed") is all(
+                case["passed"] for case in cases
+            )
             _digest(row["artifact_json"]) == row["artifact_hash"]
             == artifact_id
             and payload.get("owner_id") == self.owner_id
