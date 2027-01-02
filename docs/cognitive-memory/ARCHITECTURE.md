@@ -158,3 +158,4 @@ The consolidation worker stages a `procedure` draft only when a completed task h
 ### Repeated strategy discovery
 
 In addition to task-specific procedure evidence, the consolidation worker groups completed workflows by exact normalized ordered step sequence and project. A shared strategy candidate is staged only when at least three distinct completed tasks exhibit the same sequence. Its stable owner-scoped identity is derived from the sequence and project, and provenance records the supporting task and completion-episode IDs. Project scopes are never combined. This is a conservative recurrence signal, not proof that the strategy caused success or is universally correct; it remains a draft and must pass replay, regression and independent review before activation.
+Candidate identity also binds the supporting task-ID set. New evidence therefore produces a distinct immutable draft snapshot rather than attempting to mutate provenance on an existing candidate ID.
