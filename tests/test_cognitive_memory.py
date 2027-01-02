@@ -633,14 +633,13 @@ class CognitiveMemoryTests(unittest.TestCase):
             content="A guarded procedure.", provenance={"source": "test"},
         )
         self.memory.create_procedure_version("guarded.procedure", "procedure-state")
-        with self.assertRaises(sqlite3.IntegrityError):
-            with self.memory._session() as db:
-                db.execute(
-                    "UPDATE cognitive_procedure_versions SET status='retired',"
-                    "retired_at='2027-01-02T00:00:00+00:00' "
-                    "WHERE owner_id='alice' AND procedure_key='guarded.procedure' "
-                    "AND version=1"
-                )
+        with self.assertRaises(sqlite3.IntegrityError), self.memory._session() as db:
+            db.execute(
+                "UPDATE cognitive_procedure_versions SET status='retired',"
+                "retired_at='2027-01-02T00:00:00+00:00' "
+                "WHERE owner_id='alice' AND procedure_key='guarded.procedure' "
+                "AND version=1"
+            )
 
     def test_active_procedure_evaluation_evidence_cannot_be_rewritten(self):
         self.memory.create_candidate(
@@ -651,12 +650,11 @@ class CognitiveMemoryTests(unittest.TestCase):
         self.memory.promote_candidate("procedure-evidence", artifact)
         self.memory.create_procedure_version("evidence.guard", "procedure-evidence")
         self.memory.activate_procedure_version("evidence.guard", 1, artifact)
-        with self.assertRaises(sqlite3.IntegrityError):
-            with self.memory._session() as db:
-                db.execute(
-                    "UPDATE cognitive_procedure_versions SET evaluation_artifact_id='forged' "
-                    "WHERE owner_id='alice' AND procedure_key='evidence.guard' AND version=1"
-                )
+        with self.assertRaises(sqlite3.IntegrityError), self.memory._session() as db:
+            db.execute(
+                "UPDATE cognitive_procedure_versions SET evaluation_artifact_id='forged' "
+                "WHERE owner_id='alice' AND procedure_key='evidence.guard' AND version=1"
+            )
 
     def test_procedure_key_and_version_validation(self):
         self.memory.create_candidate(
