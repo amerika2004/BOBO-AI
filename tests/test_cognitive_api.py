@@ -4,9 +4,9 @@ import threading
 import unittest
 from http.server import ThreadingHTTPServer
 from pathlib import Path
+from unittest.mock import Mock
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
-from unittest.mock import Mock
 
 from jarvis.api import make_handler
 from jarvis.config import Settings
