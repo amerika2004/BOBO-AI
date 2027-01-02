@@ -1451,6 +1451,30 @@ class CognitiveMemory:
                 )
             legacy_owner = "" if self.owner_id == "default" else self.owner_id
             source_records_deleted = 0
+            if provenance.get("source_type") == "legacy_memory":
+                source_id = provenance.get("source_id")
+                try:
+                    if isinstance(source_id, bool):
+                        raise ValueError("boolean memory ID")
+                    memory_id = int(source_id)
+                    if memory_id < 1:
+                        raise ValueError("memory ID must be positive")
+                except (TypeError, ValueError) as exc:
+                    raise CognitiveMemoryError(
+                        "cannot forget legacy memory because its source ID is invalid"
+                    ) from exc
+                memory_table = db.execute(
+                    "SELECT 1 FROM sqlite_master WHERE type='table' AND name='memories'"
+                ).fetchone()
+                if memory_table is None:
+                    raise CognitiveMemoryError(
+                        "cannot forget legacy memory because the source table is unavailable"
+                    )
+                memory_owner = None if self.owner_id == "default" else self.owner_id
+                source_records_deleted += db.execute(
+                    "DELETE FROM memories WHERE id=? AND owner_id IS ?",
+                    (memory_id, memory_owner),
+                ).rowcount
             for provenance_key, table in (
                 ("learning_entry_id", "learning_entries"),
                 ("suggestion_id", "memory_suggestions"),
