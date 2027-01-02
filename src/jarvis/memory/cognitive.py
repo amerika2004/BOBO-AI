@@ -1189,12 +1189,29 @@ class CognitiveMemory:
                     f"{self.owner_id}:{key}:{target_version}:{now}".encode("utf-8")
                 ).hexdigest()[:24]
             )
-            provenance = json.loads(candidate["provenance_json"])
+            try:
+                provenance = json.loads(candidate["provenance_json"])
+            except (TypeError, json.JSONDecodeError) as exc:
+                raise CognitiveMemoryError("rollback target provenance is invalid") from exc
+            if not isinstance(provenance, dict):
+                raise CognitiveMemoryError("rollback target provenance is invalid")
             provenance.update({
                 "rollback_of_candidate_id": target["candidate_id"],
                 "rollback_of_version": target_version,
                 "rollback_reason": reason.strip()[:1000],
             })
+            tombstones = _tombstone_fingerprints(
+                "candidate", rollback_candidate_id, provenance,
+            )
+            placeholders = ",".join("?" for _ in tombstones)
+            blocked = db.execute(
+                "SELECT 1 FROM cognitive_tombstones WHERE owner_id=? "
+                "AND record_type='candidate' "
+                f"AND fingerprint IN ({placeholders}) LIMIT 1",
+                (self.owner_id, *tombstones),
+            ).fetchone()
+            if blocked is not None:
+                raise CognitiveMemoryError("rollback candidate is blocked by a forget tombstone")
             db.execute(
                 "INSERT INTO cognitive_candidates("
                 "id,owner_id,kind,title,content,project,state,provenance_json,"
