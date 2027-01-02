@@ -523,6 +523,11 @@ class MemoryStore:
             self.path, owner_id=self.owner_id or "default", initialize=False,
         )
         if cognitive._schema_available:
+            # A write path may safely upgrade an older cognitive schema before
+            # applying the full tombstone/artifact/procedure deletion contract.
+            cognitive = CognitiveMemory(
+                self.path, owner_id=self.owner_id or "default", initialize=True,
+            )
             result = cognitive.forget_legacy_memory_source(
                 memory_id, reason="Legacy memory deleted by user",
             )
