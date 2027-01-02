@@ -171,3 +171,5 @@
 - Добавлен owner-scoped GET /cognitive-memory/candidate-links?candidate_id=....
 - В карточках кандидатов появилась кнопка просмотра входящих/исходящих связей; названия связанных кандидатов выводятся через textContent, неизвестные/удалённые ID отображаются как ID.
 - Это инспектор связей, а не полноценная визуальная карта графа. Полноценный интерактивный Knowledge Graph остаётся незавершённым.
+
+- Добавлен HTTP integration regression `tests/test_cognitive_api.py`: проверяет owner-scoped выдачу связей, отказ в раскрытии чужого candidate ID и read-only поведение при отсутствии cognitive schema.
