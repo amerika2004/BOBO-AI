@@ -1813,10 +1813,15 @@ class CognitiveMemory:
             ).fetchall()
         previous = "0" * 64
         for row in rows:
-            details = json.loads(row["details_json"])
-            body = self._json([self.owner_id, row["event"], row["subject_id"],
-                               details, previous, row["created_at"]])
-            digest = hashlib.sha256(body.encode("utf-8")).hexdigest()
+            try:
+                details = json.loads(row["details_json"])
+                body = self._json([self.owner_id, row["event"], row["subject_id"],
+                                   details, previous, row["created_at"]])
+                digest = hashlib.sha256(body.encode("utf-8")).hexdigest()
+            except (TypeError, ValueError):
+                # Corrupt or non-canonical audit payloads are verification
+                # failures, not exceptions that callers must interpret.
+                return False
             if row["previous_hash"] != previous or row["event_hash"] != digest:
                 return False
             previous = digest
