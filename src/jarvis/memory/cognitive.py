@@ -760,6 +760,17 @@ class CognitiveMemory:
             raise CognitiveMemoryError("valid_until must be later than valid_from")
         now = self._now()
         with self._session() as db:
+            db.execute("BEGIN IMMEDIATE")
+            tombstones = _tombstone_fingerprints("candidate", candidate_id, provenance)
+            placeholders = ",".join("?" for _ in tombstones)
+            blocked = db.execute(
+                "SELECT 1 FROM cognitive_tombstones WHERE owner_id=? "
+                "AND record_type='candidate' "
+                f"AND fingerprint IN ({placeholders}) LIMIT 1",
+                (self.owner_id, *tombstones),
+            ).fetchone()
+            if blocked is not None:
+                return None
             cursor = db.execute(
                 "INSERT OR IGNORE INTO cognitive_candidates("
                 "id,owner_id,kind,title,content,project,state,"
@@ -1108,7 +1119,7 @@ class CognitiveMemory:
                 }, now,
             )
         return {
-            "id": candidate_id, "state": "forgotten",
+            "id": candidate_id, "state": "forgotten", "deleted": True,
             "links_deleted": links, "evaluation_artifacts_deleted": artifacts,
             "tombstones_created": len(tombstones),
             "source_records_deleted": source_records_deleted,
