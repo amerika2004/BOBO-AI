@@ -11,9 +11,9 @@
 | Этап 0: baseline-аудит памяти | **В ПРОЦЕССЕ** | Core, project index, часть UI, API routes и расширенный набор тестов просмотрены; полный lifecycle/security audit продолжается |
 | Этап 1: Memory Foundation | **В ПРОЦЕССЕ** | Task/tool episodes, ordered task-step causal links, project-scoped candidates, owner scope, audit chain, read/reject/forget API, read-only episode-link explorer и durable forget tombstones подключены; production evaluator policy ещё не завершена |
 | Этап 2: Retrieval & Governance | **В ПРОЦЕССЕ** | Добавлен FTS5/BM25 + lexical + optional dense cosine retrieval promoted candidates с transactional index triggers, one-hop graph expansion, trace, temporal validity и bounded project-aware chat-context integration; dense cosine recall теперь доступен через асинхронный candidate vector cache; calibrated fusion и полный governance ещё не завершены |
-| Этап 3: Consolidation & Scaffold Learning | **В ПРОЦЕССЕ** | Добавлен `CandidatePromotionService`: он связывает replay, regression и отдельный structured reviewer с persisted artifact и атомарным promotion неизменённого draft; runtime adapters, bounded execution policy и автоматическое извлечение процедур ещё не подключены |
-| Этап 4: Operations UI | **НЕ ГОТОВО** | Есть базовые Memory и Learning views с project metadata и episode-link counts; интерактивный Knowledge Graph и полные observability panels ещё отсутствуют; базовый Retrieval Debugger добавлен |
-| Этап 5: Sleep / Parameter Learning | **НЕ ГОТОВО** | Периодический consolidation worker есть; parameter-level learning не обнаружено |
+| Этап 3: Consolidation & Scaffold Learning | **В ПРОЦЕССЕ** | Работают draft-only извлечение процедур из завершённых multi-step задач и повторяющихся стратегий; `CandidatePromotionService` связывает replay/regression/independent review с persisted artifact и атомарным promotion. Production adapters, bounded execution policy и защищённый regression corpus ещё не подключены |
+| Этап 4: Operations UI | **В ПРОЦЕССЕ** | Базовые Memory/Learning views, project metadata, episode links и Retrieval Debugger реализованы; интерактивный Knowledge Graph, аудит-панель, lifecycle управления процедурами и полные observability panels отсутствуют |
+| Этап 5: Sleep / Parameter Learning | **В ПРОЦЕССЕ** | Периодический worker собирает эпизоды и создаёт draft-кандидаты; полноценный sleep/replay pipeline, parameter-level learning и PEFT/LoRA отсутствуют |
 | Этап 6: Recursive Harness Improvement | **НЕ ГОТОВО** | Поздний этап после устойчивых regression/security gates |
 
 ## Первые изменения новой реализации (ветка cognitive-memory-modernization)
@@ -77,7 +77,7 @@
 
 ## Следующий этап
 
-Следующий этап: заменить тестовые/injected evaluation callbacks на изолированные production adapters, задать воспроизводимые regression suites и независимый critic boundary, затем расширить dense+sparse retrieval и подключить cognitive recall к chat context. Параллельно продолжить полный forget propagation для episode provenance, legacy memories, caches и derived indexes; после этого — controlled legacy migration с dry-run/verification. Автоматический accept отключён.
+Следующий приоритет: (1) завершить production replay/regression/reviewer adapters с bounded execution и защищённым regression corpus; (2) продолжить аудит полного forget propagation, включая legacy memories, conversation_records, caches и derived indexes; (3) проверить весь auth/owner-scope и background-worker lifecycle; (4) добавить Knowledge Graph и audit/observability UI; (5) провести controlled legacy migration только после dry-run и verification. Затем — sleep consolidation и отдельный parameter-learning контур. Автоматический accept отключён.
 
 Локальный baseline до начала изменений был предоставлен пользователем: `run_jarvis.cmd --check` — Ruff PASS, 284 tests OK (25 skipped из-за optional dependencies). На commit `71116cfd` GitHub Actions PR run #584 прошёл: JavaScript syntax, Ruff, Python unit tests и PowerShell parse — SUCCESS. На актуальной ветке добавлены UTC normalization, candidate-bound replay artifacts, expiry, immutable update guard, promotion integration, reviewer rationale/risk audit, explicit evaluation connection closure и owner-scoped FTS5/BM25 retrieval с transactional forget propagation. CI для каждого commit запускается автоматически; итог текущего head ожидается. Локальный Windows gate не запускался.
 
@@ -121,3 +121,12 @@
 - Provenance records the distinct task and completion-episode references plus the consolidation rule. Stable content-derived identity makes the pass idempotent; project boundaries are never merged.
 - This remains draft-only and does not imply statistical causality or correctness. Replay, regression and independent review are still required before activation.
 - Candidate identity includes both the normalized strategy digest and a digest of the supporting task-ID set. When new independent evidence appears, consolidation stages a new immutable evidence snapshot instead of colliding with an older candidate whose provenance differs.
+
+
+## Анализ готовности и последние изменения (2 января 2027)
+
+- Повторная консолидация стратегий покрыта тестами на минимальное число независимых задач, идемпотентность, изоляцию проектов, новый evidence snapshot и валидацию аргументов. Provenance в тесте читается из фактического storage-поля `provenance_json`; CI ранее выявил несовпадение тестового ожидания с контрактом хранения, исправление внесено.
+- Проверка audit hash-chain уже существовала и покрыта обычными integrity-тестами. Дополнительно закрыт fail-open edge case: повреждённый JSON в audit details теперь возвращает `False`, а не выбрасывает исключение; добавлен regression test на malformed payload.
+- Head commit: `0f4fd6a02871c84464f24cda4752580924ce95d0`. GitHub Actions run `53297596572` на момент обновления находится в процессе; JavaScript/Ruff/Python/PowerShell результаты для этого head ещё не подтверждены.
+- Предыдущие запуски на промежуточных commit были отменены новыми push и не считаются успешной проверкой. Локальные Windows проверки не запускались.
+- PR #16 остаётся Draft; `main` не изменялась и merge не выполнялся.
