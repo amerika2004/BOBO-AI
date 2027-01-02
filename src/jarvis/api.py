@@ -593,6 +593,21 @@ def make_handler(
                     200, {"query": search_text, "project": project, "items": items}
                 )
                 return
+            if request.path == "/cognitive-memory/candidate-links":
+                query = parse_qs(request.query)
+                try:
+                    candidate_id = query.get("candidate_id", [""])[0]
+                    cognitive = CognitiveMemory(
+                        self.user_memory.path,
+                        owner_id=self.user_memory.owner_id or "default",
+                        initialize=False,
+                    )
+                    items = cognitive.list_candidate_links(candidate_id)
+                except (ValueError, TypeError, __import__("sqlite3").Error) as exc:
+                    self._send_invalid(exc)
+                    return
+                self._send_json(200, {"items": items})
+                return
             if request.path == "/cognitive-memory/episode-links":
                 query = parse_qs(request.query)
                 try:
