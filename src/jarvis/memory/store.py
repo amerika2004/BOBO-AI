@@ -586,19 +586,11 @@ class MemoryStore:
             return True
 
     def delete_memory(self, memory_id: int) -> bool:
-        # If cognitive memory exists, delete its source and all derived candidates
-        # in the same SQLite transaction so promoted copies cannot survive a forget.
-        from jarvis.memory.cognitive import CognitiveMemory
-
-        cognitive = CognitiveMemory(
-            self.path, owner_id=self.owner_id or "default", initialize=False,
-        )
-        if cognitive._schema_available:
-            # A write path may safely upgrade an older cognitive schema before
-            # applying the full tombstone/artifact/procedure deletion contract.
-            cognitive = CognitiveMemory(
-                self.path, owner_id=self.owner_id or "default", initialize=True,
-            )
+        # If any cognitive schema exists, upgrade it before applying the full
+        # source/candidate/artifact forget contract. Do not rely on latest-column
+        # detection here: older schemas still contain derived candidates to purge.
+        cognitive = self._cognitive_store_if_initialized()
+        if cognitive is not None:
             result = cognitive.forget_legacy_memory_source(
                 memory_id, reason="Legacy memory deleted by user",
             )
