@@ -515,3 +515,10 @@
 **Change:** Replaced the escaped textual separators with actual Python newline and NUL escape sequences. The existing test asserting the exact multiline procedure content now exercises the corrected behavior.
 
 **Validation:** On the failing head, JavaScript syntax and Ruff passed; Python unit tests failed with 1 failure / 380 tests / 25 skipped, and PowerShell parsing was skipped after the failure. A new full CI run was started for commit `235a2e6af6c289a35ab66d730ed53e1e18591944`; results were pending at the time of this entry. No local test run is claimed.
+
+
+## 2027-01-02 — Повторный полный CI после исправления сериализации
+
+- На head `77ca92ef4d4e485f36e03966c0a8f8336c5707ba` завершились успешными оба независимых workflow run: push `53298113640` и pull_request `53298117434`.
+- В обоих прогонах прошли JavaScript syntax, Ruff, полный Python unit suite и PowerShell parsing. Предыдущая ошибка процедуры с буквальными разделителями устранена; regression test проверяет реальное многострочное содержимое.
+- Локальный Windows release gate не запускался; успешный CI не подменяет его. PR #16 остаётся Draft, `main` не затрагивалась.
