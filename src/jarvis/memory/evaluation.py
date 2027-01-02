@@ -292,8 +292,13 @@ class ReplayEvaluationPipeline:
                     )
                 )
                 and isinstance(case["passed"], bool)
+                and (
+                    not case["passed"]
+                    or case["actual_hash"] == case["expected_hash"]
+                )
                 for case in cases
             )
+            and len({case["case_id"] for case in cases}) == len(cases)
         )
         decision = payload.get("reviewer_decision") if isinstance(payload, dict) else None
         risks = decision.get("risks") if isinstance(decision, dict) else None
