@@ -144,3 +144,10 @@ LongMemEval, LoCoMo, PersonaMem и другие внешние наборы ис
 - Verify that forgotten episodes cannot be recreated by episode ID or source identity.
 - Verify that an uninitialized cognitive store can be queried without creating a SQLite file or schema.
 - Verify that cognitive GET routes use non-initializing store access and that owner scope remains enforced.
+
+
+## Evaluation and prompt-injection regressions
+
+- Boolean-only independent-review callbacks must fail closed; only a bounded structured decision with rationale and risk list can pass.
+- Evaluation artifact verification must reject malformed top-level fields, malformed replay cases, duplicate case IDs, inconsistent replay hashes and malformed reviewer decisions.
+- Cognitive context must JSON-encode recalled records and escape `<`, `>` and `&`; stored content containing newlines or a closing data-boundary marker must remain data and must not alter the prompt boundary.
