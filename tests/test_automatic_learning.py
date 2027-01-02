@@ -118,7 +118,7 @@ class AutomaticLearningTests(unittest.TestCase):
             self.assertEqual(len(candidates), 1)
             candidate = candidates[0]
             self.assertEqual(candidate["id"], automatic_learning._stable_id(
-                "one", "memory", memory.id
+                "one", "memory", f"{memory.id}:{memory.updated_at}"
             ))
             self.assertEqual(candidate["kind"], "semantic_fact")
             self.assertEqual(candidate["title"], "Test phrase")
@@ -185,6 +185,93 @@ class AutomaticLearningTests(unittest.TestCase):
                 [item for item in cognitive.list_candidates() if item["kind"] == "procedure"],
                 [],
             )
+
+    def test_legacy_memory_edit_supersedes_old_candidate_and_stages_new_revision(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "memory.sqlite3"
+            store = MemoryStore(path, owner_id="one")
+            memory = store.create_memory(
+                "long_term", "Preference", "Old value", confidence=1.0,
+            )
+            automatic_learning.consolidate(store)
+            cognitive = CognitiveMemory(path, owner_id="one")
+            old_candidate = cognitive.list_candidates()[0]
+
+            updated = store.update_memory(memory.id, content="New value")
+            self.assertIsNotNone(updated)
+            self.assertGreater(updated.updated_at, memory.updated_at)
+            self.assertEqual(cognitive.get_candidate(old_candidate["id"])["state"], "superseded")
+
+            automatic_learning.consolidate(store)
+            candidates = cognitive.list_candidates()
+            new_candidate = next(
+                item for item in candidates
+                if item["state"] == "draft" and item["content"] == "New value"
+            )
+            self.assertNotEqual(new_candidate["id"], old_candidate["id"])
+            self.assertEqual(new_candidate["state"], "draft")
+            self.assertEqual(
+                json.loads(new_candidate["provenance_json"])["source_id"],
+                str(memory.id),
+            )
+
+    def test_legacy_memory_archive_and_restore_invalidate_each_source_revision(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "memory.sqlite3"
+            store = MemoryStore(path, owner_id="one")
+            memory = store.create_memory(
+                "long_term", "Preference", "Remember this", confidence=1.0,
+            )
+            automatic_learning.consolidate(store)
+            cognitive = CognitiveMemory(path, owner_id="one")
+            first = cognitive.list_candidates()[0]
+
+            self.assertTrue(store.set_memory_archived(memory.id, True))
+            self.assertEqual(cognitive.get_candidate(first["id"])["state"], "superseded")
+            automatic_learning.consolidate(store)
+            self.assertEqual(
+                [item for item in cognitive.list_candidates() if item["state"] == "draft"],
+                [],
+            )
+
+            self.assertTrue(store.set_memory_archived(memory.id, False))
+            automatic_learning.consolidate(store)
+            drafts = [
+                item for item in cognitive.list_candidates()
+                if item["state"] == "draft"
+            ]
+            self.assertEqual(len(drafts), 1)
+            self.assertNotEqual(drafts[0]["id"], first["id"])
+            self.assertEqual(drafts[0]["content"], "Remember this")
+
+    def test_legacy_memory_invalidation_is_owner_scoped(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "memory.sqlite3"
+            first_store = MemoryStore(path, owner_id="one")
+            second_store = MemoryStore(path, owner_id="two")
+            first_memory = first_store.create_memory(
+                "long_term", "Shared title", "Owner one",
+            )
+            second_memory = second_store.create_memory(
+                "long_term", "Shared title", "Owner two",
+            )
+            automatic_learning.consolidate(first_store)
+            automatic_learning.consolidate(second_store)
+            first_cognitive = CognitiveMemory(path, owner_id="one")
+            second_cognitive = CognitiveMemory(path, owner_id="two")
+            first_candidate = first_cognitive.list_candidates()[0]
+            second_candidate = second_cognitive.list_candidates()[0]
+
+            first_store.update_memory(first_memory.id, content="Changed owner one")
+            self.assertEqual(
+                first_cognitive.get_candidate(first_candidate["id"])["state"],
+                "superseded",
+            )
+            self.assertEqual(
+                second_cognitive.get_candidate(second_candidate["id"])["state"],
+                "draft",
+            )
+            self.assertEqual(second_memory.content, "Owner two")
 
     def test_single_step_task_does_not_create_procedure_candidate(self):
         with tempfile.TemporaryDirectory() as directory:
