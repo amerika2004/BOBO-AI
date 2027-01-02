@@ -255,6 +255,66 @@ class CognitiveMemoryTests(unittest.TestCase):
         )
         self.assertTrue(result["deleted"])
 
+    def test_candidate_forget_deletes_legacy_memory_and_derived_vector(self):
+        from jarvis.memory.semantic import _cache
+
+        store = MemoryStore(self.path, owner_id="alice")
+        memory = store.create_memory(
+            "long_term", "Private test fact", "This source must be fully forgotten.",
+        )
+        _cache(store)
+        with store._session() as db:
+            db.execute(
+                "INSERT INTO memory_vectors(memory_id,model,fingerprint,vector) "
+                "VALUES (?,?,?,?)",
+                (memory.id, "test-embedding", "fingerprint", "[0.1,0.2]"),
+            )
+        provenance = {
+            "source_type": "legacy_memory",
+            "source_id": str(memory.id),
+            "memory_kind": "long_term",
+        }
+        self.memory.create_candidate(
+            "legacy-memory-candidate", kind="semantic_fact",
+            title=memory.title, content=memory.content, provenance=provenance,
+        )
+        result = self.memory.forget_candidate(
+            "legacy-memory-candidate", reason="Forget legacy-backed fact",
+        )
+        self.assertEqual(result["source_records_deleted"], 1)
+        self.assertIsNone(store.get_memory(memory.id))
+        with store._session() as db:
+            vector = db.execute(
+                "SELECT 1 FROM memory_vectors WHERE memory_id=?",
+                (memory.id,),
+            ).fetchone()
+        self.assertIsNone(vector)
+        self.assertIsNone(self.memory.create_candidate(
+            "legacy-memory-candidate-reimport", kind="semantic_fact",
+            title=memory.title, content=memory.content, provenance=provenance,
+        ))
+
+    def test_default_owner_candidate_forget_deletes_unowned_legacy_memory(self):
+        store = MemoryStore(self.path)
+        memory = store.create_memory(
+            "long_term", "Default profile fact", "This default source must be forgotten.",
+        )
+        default_cognitive = CognitiveMemory(self.path, owner_id="default")
+        provenance = {
+            "source_type": "legacy_memory",
+            "source_id": str(memory.id),
+            "memory_kind": "long_term",
+        }
+        default_cognitive.create_candidate(
+            "default-legacy-memory-candidate", kind="semantic_fact",
+            title=memory.title, content=memory.content, provenance=provenance,
+        )
+        result = default_cognitive.forget_candidate(
+            "default-legacy-memory-candidate", reason="Forget default profile fact",
+        )
+        self.assertEqual(result["source_records_deleted"], 1)
+        self.assertIsNone(store.get_memory(memory.id))
+
     def test_candidate_forget_removes_pending_dialogue_suggestion_source(self):
         store = MemoryStore(self.path, owner_id="alice")
         suggestions._initialize(store)
