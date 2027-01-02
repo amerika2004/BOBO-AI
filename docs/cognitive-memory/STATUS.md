@@ -88,7 +88,7 @@
 - A version can be registered only from an owned `procedure` candidate. Activation requires that candidate to be promoted and the exact persisted evaluation artifact to verify against the unchanged candidate snapshot.
 - Activation atomically retires the previous active version and activates the selected draft version; retirement is explicit and audited.
 - Forgetting a candidate deletes all of its procedure-version records and evaluation artifacts in the same transaction. Procedure-version reads are owner-scoped.
-- This is a storage/lifecycle foundation. Automatic procedure extraction, replay-suite authoring, HTTP/UI management and rollback UX remain future work.
+- This is a storage/lifecycle foundation. Automatic extraction now stages draft procedures from completed multi-step tasks; trusted replay-suite authoring, runtime promotion wiring, HTTP/UI management and rollback UX remain future work.
 
 - SQLite additionally enforces a single active version per owner/procedure key, valid draft→active→retired transitions, and immutable version identity; the application-level transaction is not the only guard.
 
@@ -105,3 +105,11 @@
 - Added `CandidatePromotionService`: it requires explicit replay, regression and structured independent-review adapters, captures the canonical owned-draft snapshot, persists evaluation evidence and invokes the existing atomic promotion gate only when all three gates pass.
 - Added `CandidatePromotionRejected` to expose failed gate evidence without changing the candidate state. Failed replay/regression/review attempts remain draft-only; evaluation artifacts remain available for audit until expiry/forget.
 - No default allow callbacks or HTTP promotion route were added. Replay/regression adapters are trusted infrastructure and must enforce their own execution/time/resource limits; production configuration and a protected regression corpus remain outstanding.
+
+
+## Automatic procedural draft extraction
+
+- Completed tasks with at least two valid completed steps now produce an owner-scoped `procedure` candidate in `draft` state. Step order is preserved, content is bounded, and provenance points to the source task and completion episode.
+- Candidate identity includes the normalized procedure content digest, so changed workflows stage a distinct revision rather than silently mutating an existing draft.
+- Extraction never promotes or activates a procedure. Existing replay, regression and independent-review gates remain mandatory.
+- Explicit forget creates a source tombstone keyed to the task procedure source, preventing the background worker from recreating the forgotten draft. Single-step tasks do not become procedures.
