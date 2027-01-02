@@ -49,8 +49,12 @@ class AutomaticLearningTests(unittest.TestCase):
             cognitive = CognitiveMemory(path, owner_id="one")
             candidates = cognitive.list_candidates()
             episodes = cognitive.list_episodes()
-            self.assertEqual(len(candidates), 1)
-            self.assertEqual(candidates[0]["state"], "draft")
+            self.assertEqual(len(candidates), 2)
+            self.assertTrue(all(item["state"] == "draft" for item in candidates))
+            procedure = next(item for item in candidates if item["kind"] == "procedure")
+            self.assertEqual(procedure["project"], "Project Alpha")
+            self.assertIn("1. Inspect inputs", procedure["content"])
+            self.assertIn("2. Verify output", procedure["content"])
             self.assertEqual(len(episodes), 4)
             tool_episode = next(
                 item for item in episodes if item["event_type"] == "tool.completed"
@@ -90,6 +94,59 @@ class AutomaticLearningTests(unittest.TestCase):
             )
             self.assertEqual(
                 len(CognitiveMemory(path, owner_id="two").list_candidates()), 0
+            )
+
+    def test_forgotten_procedure_draft_is_not_recreated_by_consolidation(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "memory.sqlite3"
+            store = MemoryStore(path, owner_id="one")
+            task = store.create_task("Private workflow", project="Project Alpha")
+            task_execution.set_steps(
+                store, task.id, ["Read private input", "Validate result"]
+            )
+            with store._session() as db:
+                db.execute(
+                    "UPDATE task_steps SET status='completed' WHERE task_id=?",
+                    (task.id,),
+                )
+            store.update_task(task.id, status="completed")
+            automatic_learning.run_cycle(path)
+
+            cognitive = CognitiveMemory(path, owner_id="one")
+            procedure = next(
+                item for item in cognitive.list_candidates()
+                if item["kind"] == "procedure"
+            )
+            self.assertEqual(
+                json.loads(procedure["provenance_json"])["source_type"],
+                "task_procedure",
+            )
+            cognitive.forget_candidate(procedure["id"], reason="User requested deletion")
+            automatic_learning.run_cycle(path)
+            self.assertIsNone(cognitive.get_candidate(procedure["id"]))
+            self.assertEqual(
+                [item for item in cognitive.list_candidates() if item["kind"] == "procedure"],
+                [],
+            )
+
+    def test_single_step_task_does_not_create_procedure_candidate(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "memory.sqlite3"
+            store = MemoryStore(path, owner_id="one")
+            task = store.create_task("Single action")
+            task_execution.set_steps(store, task.id, ["Perform one action"])
+            with store._session() as db:
+                db.execute(
+                    "UPDATE task_steps SET status='completed' WHERE task_id=?",
+                    (task.id,),
+                )
+            store.update_task(task.id, status="completed")
+            automatic_learning.run_cycle(path)
+
+            candidates = CognitiveMemory(path, owner_id="one").list_candidates()
+            self.assertEqual(
+                [item for item in candidates if item["kind"] == "procedure"],
+                [],
             )
 
     def test_deleted_conversation_keeps_host_record(self):
